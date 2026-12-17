@@ -1,5 +1,6 @@
 package com.farmbook.app.core.designsystem.component
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +45,8 @@ import com.farmbook.app.core.designsystem.icon.ProjectGlyph
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 /**
@@ -93,6 +97,11 @@ private fun DesignGalleryContent(
     var showSheet by remember { mutableStateOf(false) }
     var selectedPeriod by remember { mutableStateOf(ChartPeriod.D30) }
     var eggsCount by remember { mutableIntStateOf(420) }
+    var demoWeightKg by remember { mutableDoubleStateOf(312.4) }
+    var demoWeightUnit by remember { mutableStateOf<TapeUnit>(TapeUnit.Kg) }
+    var demoDeltaVisible by remember { mutableStateOf(false) }
+    var demoGirthCm by remember { mutableDoubleStateOf(165.0) }
+    var demoGirthUnit by remember { mutableStateOf<TapeUnit>(TapeUnit.Cm) }
 
     val snackbarMsg = stringResource(R.string.gallery_sample_snackbar_msg)
     val undoLabel = stringResource(R.string.action_undo)
@@ -146,6 +155,51 @@ private fun DesignGalleryContent(
             contentPadding = PaddingValues(FarmTheme.spacing.screenPadding),
             verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.md)
         ) {
+            item(key = "tape_dial") {
+                GallerySectionTitle(stringResource(R.string.gallery_section_tape_dial))
+                Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+                TapeDial(
+                    label = stringResource(R.string.gallery_tape_weight_label),
+                    valueCanonical = demoWeightKg,
+                    onValueCanonicalChange = { demoWeightKg = it },
+                    previousCanonical = 309.0,
+                    unit = demoWeightUnit,
+                    onUnitChange = { demoWeightUnit = it },
+                    accentColor = FarmTheme.colors.cow.accent,
+                    onDragFinished = { demoDeltaVisible = true }
+                )
+                AnimatedVisibility(visible = demoDeltaVisible) {
+                    val delta = demoWeightKg - 309.0
+                    val dir = when {
+                        delta > 0.05 -> DeltaDirection.GAIN
+                        delta < -0.05 -> DeltaDirection.LOSS
+                        else -> DeltaDirection.NEUTRAL
+                    }
+                    val sign = if (delta > 0) {
+                        "+"
+                    } else if (delta < 0) {
+                        "-"
+                    } else {
+                        ""
+                    }
+                    val deltaLabel = "$sign${String.format(Locale.US, "%.1f", abs(delta))} kg"
+                    Row(modifier = Modifier.padding(top = FarmTheme.spacing.xs)) {
+                        DeltaPill(text = deltaLabel, direction = dir, caption = "vs 12 Nov")
+                    }
+                }
+                Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
+                TapeDial(
+                    label = stringResource(R.string.gallery_tape_length_label),
+                    valueCanonical = demoGirthCm,
+                    onValueCanonicalChange = { demoGirthCm = it },
+                    minCanonical = 80.0,
+                    maxCanonical = 250.0,
+                    unit = demoGirthUnit,
+                    onUnitChange = { demoGirthUnit = it },
+                    accentColor = FarmTheme.colors.cow.accent
+                )
+            }
+
             item(key = "tokens") {
                 GallerySectionTitle(stringResource(R.string.gallery_section_tokens))
                 Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))

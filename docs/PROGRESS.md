@@ -3,9 +3,9 @@
 | Phase | Status | Verified | Notes |
 |---|---|---|---|
 | 0 Setup | done | assembleDebug, testDebugUnitTest (1/1), connectedDebugAndroidTest (1/1), ktlintCheck, detekt | Package `com.farmbook.app`, Gradle 9.6.0, AGP 9.5.3, Hilt, Room, Compose, Navigation, Vico, Coil, WorkManager, DataStore |
-| 1 Design system | done | assembleDebug, testDebugUnitTest (4/4 incl. WCAG contrast checks), connectedDebugAndroidTest (2/2 incl. touch targets, dark, high-sun, 200% font scale), ktlintCheck, detekt | `FarmColors` (light/dark/high-sun), `FarmTypography` (Bricolage + Figtree + `tnum`), `FarmShapes`/`FarmSpacing`, custom `ProjectGlyph`, all core components + `DesignGalleryScreen` |
-| 2 Tape Dial | in_progress | | Next step |
-| 3 Database & domain | todo | | |
+| 1 Design system | done | assembleDebug, testDebugUnitTest (4/4), connectedDebugAndroidTest (2/2), ktlintCheck, detekt | `FarmColors` (light/dark/high-sun), `FarmTypography`, `FarmShapes`/`FarmSpacing`, `ProjectGlyph`, core components + `DesignGalleryScreen` |
+| 2 Tape Dial | done | assembleDebug, testDebugUnitTest (9/9), connectedDebugAndroidTest (4/4), ktlintCheck, detekt | `TapeDial` (0.1/1.0 ticks, fling/snap, haptics hook, unit toggle kg/lb & cm/in, keypad fallback, ghost marker, reduced motion, TalkBack actions) + `UnitConversions`; physical vibration & frame-jank macrobenchmark not yet verified (scheduled Phase 11) |
+| 3 Database & domain | in_progress | | Next step |
 | 4 Shell & navigation | todo | | |
 | 5 Finance engine | todo | | |
 | 6 Cow module | todo | | |

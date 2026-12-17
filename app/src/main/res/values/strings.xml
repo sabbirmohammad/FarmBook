@@ -54,4 +54,21 @@
     <string name="gallery_empty_title">No weights yet</string>
     <string name="gallery_empty_message">No weights yet. Add the first one to see growth.</string>
     <string name="gallery_empty_cta">Add your first cow</string>
+
+    <!-- Tape Dial -->
+    <string name="tape_dial_type_instead">Type instead</string>
+    <string name="tape_dial_unit_kg">kg</string>
+    <string name="tape_dial_unit_lb">lb</string>
+    <string name="tape_dial_unit_cm">cm</string>
+    <string name="tape_dial_unit_in">in</string>
+    <string name="tape_dial_previous_marker">Prev %1$s</string>
+    <string name="tape_dial_enter_title">Enter %1$s</string>
+    <string name="tape_dial_range_hint">Range %1$s – %2$s %3$s</string>
+    <string name="tape_dial_step_inc_minor">Increase by %1$s</string>
+    <string name="tape_dial_step_dec_minor">Decrease by %1$s</string>
+    <string name="tape_dial_step_inc_major">Increase by 1</string>
+    <string name="tape_dial_step_dec_major">Decrease by 1</string>
+    <string name="gallery_section_tape_dial">Tape Dial (signature input)</string>
+    <string name="gallery_tape_weight_label">Cow weight</string>
+    <string name="gallery_tape_length_label">Heart girth</string>
 </resources>
