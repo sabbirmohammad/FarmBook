@@ -58,8 +58,8 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
             id = "seed-farm-1",
             name = "Green Meadow Farm",
             ownerName = "Demo Farmer",
-            currency = "USD",
-            defaultAreaUnit = AreaUnit.ACRE,
+            currency = "BDT",
+            defaultAreaUnit = AreaUnit.DECIMAL,
             defaultWeightUnit = WeightUnit.KG
         )
         db.farmDao().upsertFarm(farm.toEntity())
@@ -70,7 +70,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
             type = ProjectModuleType.COW,
             name = "Dairy & Fattening Barn",
             startDate = today.minusMonths(14),
-            budgetTotalMinor = 450_000L
+            budgetTotalMinor = 45_000_000L
         )
         val poultryProject = Project(
             id = "seed-proj-poultry",
@@ -78,7 +78,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
             type = ProjectModuleType.POULTRY,
             name = "Broiler & Layer House",
             startDate = today.minusMonths(8),
-            budgetTotalMinor = 250_000L
+            budgetTotalMinor = 25_000_000L
         )
         val fishProject = Project(
             id = "seed-proj-fish",
@@ -86,7 +86,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
             type = ProjectModuleType.FISH,
             name = "North Pond Aquaculture",
             startDate = today.minusMonths(6),
-            budgetTotalMinor = 300_000L
+            budgetTotalMinor = 30_000_000L
         )
         val cropProject = Project(
             id = "seed-proj-crop",
@@ -94,7 +94,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
             type = ProjectModuleType.CROP,
             name = "South Paddy & Maize",
             startDate = today.minusMonths(6),
-            budgetTotalMinor = 180_000L
+            budgetTotalMinor = 18_000_000L
         )
         listOf(cowProject, poultryProject, fishProject, cropProject).forEach {
             db.farmDao().upsertProject(it.toEntity())
@@ -136,7 +136,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
                 mode = mode,
                 source = if (index % 2 == 0) AnimalSource.BORN else AnimalSource.PURCHASED,
                 purchaseDate = if (index % 2 == 1) today.minusMonths(13) else null,
-                purchasePriceMinor = if (index % 2 == 1) 85_000L + index * 2_000L else null,
+                purchasePriceMinor = if (index % 2 == 1) 8_500_000L + index * 250_000L else null,
                 groupName = if (mode == AnimalMode.DAIRY) "Milking Shed A" else "Fattening Pen",
                 targetWeightKg = when (mode) {
                     AnimalMode.BEEF -> 420.0
@@ -238,7 +238,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
                 name = "Mastitis course",
                 dose = "10 ml",
                 vet = "Dr. Karim",
-                costMinor = 2_400L,
+                costMinor = 180_000L,
                 nextDueDate = today.plusDays(12),
                 withdrawalMilkDays = 5,
                 withdrawalMeatDays = 14
@@ -252,7 +252,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
                 date = today,
                 feedName = "Dairy concentrate + Napier",
                 qtyKg = 145.0,
-                costMinor = 4_800L
+                costMinor = 520_000L
             ).toEntity()
         )
 
@@ -294,7 +294,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
                         ProjectModuleType.FISH -> "Fish harvest"
                         ProjectModuleType.CROP -> "Grain sale"
                     },
-                    amountMinor = 95_000L + (5 - m) * 7_500L - idx * 8_000L,
+                    amountMinor = 7_500_000L + (5 - m) * 600_000L - idx * 500_000L,
                     date = date
                 )
                 entries += LedgerEntry(
@@ -302,7 +302,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
                     projectId = project.id,
                     kind = LedgerKind.EXPENSE,
                     category = if (project.type == ProjectModuleType.CROP) "Fertilizer" else "Feed",
-                    amountMinor = 42_000L + idx * 3_500L,
+                    amountMinor = 4_200_000L + idx * 350_000L,
                     date = date.minusDays(3)
                 )
             }
@@ -314,9 +314,9 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
                 id = "seed-asset-1",
                 projectId = "seed-proj-cow",
                 name = "Milking parlour & shed",
-                costMinor = 240_000L,
+                costMinor = 28_000_000L,
                 purchaseDate = today.minusMonths(12),
-                salvageValueMinor = 24_000L,
+                salvageValueMinor = 3_000_000L,
                 lifeMonths = 60,
                 assetClass = "Construction"
             ).toEntity()
@@ -328,7 +328,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
             name = "Rafiq Islam",
             phone = "+8801700000000",
             payType = PayType.DAILY,
-            rateMinor = 1_500L
+            rateMinor = 65_000L
         )
         db.labourInventoryDao().upsertWorker(worker.toEntity())
         db.labourInventoryDao().upsertAttendance(
@@ -357,7 +357,7 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
                 itemId = feedItem.id,
                 projectId = "seed-proj-cow",
                 qtyDelta = 85.0,
-                unitCostMinor = 45L,
+                unitCostMinor = 5_800L,
                 date = today.minusDays(2),
                 reason = StockReason.PURCHASE
             ).toEntity()

@@ -355,4 +355,38 @@ object DatabaseMigrations {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_crop_harvests_dateEpochDay` ON `crop_harvests` (`dateEpochDay`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_crop_harvests_deletedAt` ON `crop_harvests` (`deletedAt`)")
     }
+
+    val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE `farms` SET `currency` = 'BDT'")
+            MONEY_AUDIT_TABLES.forEach { table ->
+                db.execSQL("ALTER TABLE `$table` ADD COLUMN `enteredCurrency` TEXT")
+                db.execSQL("ALTER TABLE `$table` ADD COLUMN `enteredAmountMinor` INTEGER")
+                db.execSQL("ALTER TABLE `$table` ADD COLUMN `fxRateUsed` REAL")
+            }
+        }
+    }
+
+    private val MONEY_AUDIT_TABLES = listOf(
+        "projects",
+        "ledger_entries",
+        "capital_assets",
+        "workers",
+        "wage_payments",
+        "stock_movements",
+        "animals",
+        "health_events",
+        "feed_logs",
+        "batches",
+        "egg_records",
+        "batch_health_events",
+        "stockings",
+        "fish_feed_logs",
+        "pond_events",
+        "fish_harvests",
+        "plots",
+        "crop_cycles",
+        "crop_activities",
+        "crop_harvests"
+    )
 }

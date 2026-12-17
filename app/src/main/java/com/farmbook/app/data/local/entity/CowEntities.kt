@@ -56,7 +56,10 @@ data class AnimalEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -178,7 +181,10 @@ data class HealthEventEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -206,7 +212,10 @@ data class FeedLogEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -239,7 +248,8 @@ fun AnimalEntity.toDomain() = Animal(
     purchaseDateEpochDay?.let(LocalDate::ofEpochDay), purchasePriceMinor,
     damId, sireId, groupName, targetWeightKg, status,
     statusDateEpochDay?.let(LocalDate::ofEpochDay),
-    createdAt, updatedAt, deletedAt, syncState
+    createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun Animal.toEntity() = AnimalEntity(
@@ -248,7 +258,8 @@ fun Animal.toEntity() = AnimalEntity(
     purchaseDate?.toEpochDay(), purchasePriceMinor,
     damId, sireId, groupName, targetWeightKg, status,
     statusDate?.toEpochDay(),
-    createdAt, updatedAt, deletedAt, syncState
+    createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun AnimalWeightEntity.toDomain() = AnimalWeight(
@@ -293,24 +304,28 @@ fun HealthEventEntity.toDomain() = HealthEvent(
     id, animalId, LocalDate.ofEpochDay(dateEpochDay), type, name, dose, vet,
     costMinor, nextDueDateEpochDay?.let(LocalDate::ofEpochDay),
     withdrawalMilkDays, withdrawalMeatDays, note,
-    createdAt, updatedAt, deletedAt, syncState
+    createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun HealthEvent.toEntity() = HealthEventEntity(
     id, animalId, date.toEpochDay(), type, name, dose, vet,
     costMinor, nextDueDate?.toEpochDay(),
     withdrawalMilkDays, withdrawalMeatDays, note,
-    createdAt, updatedAt, deletedAt, syncState
+    createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun FeedLogEntity.toDomain() = FeedLog(
     id, projectId, animalId, groupName, LocalDate.ofEpochDay(dateEpochDay),
-    itemId, feedName, qtyKg, costMinor, createdAt, updatedAt, deletedAt, syncState
+    itemId, feedName, qtyKg, costMinor, createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun FeedLog.toEntity() = FeedLogEntity(
     id, projectId, animalId, groupName, date.toEpochDay(),
-    itemId, feedName, qtyKg, costMinor, createdAt, updatedAt, deletedAt, syncState
+    itemId, feedName, qtyKg, costMinor, createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun TargetCurveEntity.toDomain() = TargetCurve(

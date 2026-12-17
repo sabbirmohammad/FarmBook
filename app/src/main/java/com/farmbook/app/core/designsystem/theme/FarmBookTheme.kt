@@ -12,12 +12,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.common.locale.AppLocaleHelper
 
 private val LocalFarmColors = staticCompositionLocalOf { LightFarmColors }
 private val LocalFarmTypography = staticCompositionLocalOf { farmTypography() }
 private val LocalFarmShapes = staticCompositionLocalOf { FarmShapes() }
 private val LocalFarmSpacing = staticCompositionLocalOf { FarmSpacing() }
+private val LocalFormatConfig = staticCompositionLocalOf { FormatConfig() }
 
 /**
  * Central design system accessor exposed inside [FarmBookTheme].
@@ -43,6 +47,11 @@ object FarmTheme {
         @ReadOnlyComposable
         get() = LocalFarmSpacing.current
 
+    val formatConfig: FormatConfig
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalFormatConfig.current
+
     @Composable
     @ReadOnlyComposable
     fun projectAccent(type: ProjectModuleType): ProjectAccent = colors.projectAccent(type)
@@ -56,6 +65,8 @@ fun FarmBookTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     highSunMode: Boolean = false,
     dynamicColor: Boolean = false,
+    isBangla: Boolean = AppLocaleHelper.isBanglaConfiguration(LocalConfiguration.current),
+    formatConfig: FormatConfig = FormatConfig(isBangla = isBangla),
     content: @Composable () -> Unit
 ) {
     val farmColors = when {
@@ -63,7 +74,7 @@ fun FarmBookTheme(
         darkTheme -> DarkFarmColors
         else -> LightFarmColors
     }
-    val typography = farmTypography(highSun = highSunMode)
+    val typography = farmTypography(highSun = highSunMode, isBangla = isBangla)
     val shapes = FarmShapes()
     val spacing = FarmSpacing()
 
@@ -80,7 +91,8 @@ fun FarmBookTheme(
         LocalFarmColors provides farmColors,
         LocalFarmTypography provides typography,
         LocalFarmShapes provides shapes,
-        LocalFarmSpacing provides spacing
+        LocalFarmSpacing provides spacing,
+        LocalFormatConfig provides formatConfig
     ) {
         MaterialTheme(
             colorScheme = materialScheme,

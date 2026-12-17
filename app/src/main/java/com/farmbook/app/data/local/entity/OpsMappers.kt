@@ -12,12 +12,14 @@ import java.time.LocalDate
 
 fun WorkerEntity.toDomain() = Worker(
     id, farmId, name, phone, payType, rateMinor, photoUri, active,
-    createdAt, updatedAt, deletedAt, syncState
+    createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun Worker.toEntity() = WorkerEntity(
     id, farmId, name, phone, payType, rateMinor, photoUri, active,
-    createdAt, updatedAt, deletedAt, syncState
+    createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun AttendanceEntity.toDomain() = Attendance(
@@ -32,12 +34,14 @@ fun Attendance.toEntity() = AttendanceEntity(
 
 fun WagePaymentEntity.toDomain() = WagePayment(
     id, workerId, projectId, amountMinor, LocalDate.ofEpochDay(dateEpochDay),
-    type, note, createdAt, updatedAt, deletedAt, syncState
+    type, note, createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun WagePayment.toEntity() = WagePaymentEntity(
     id, workerId, projectId, amountMinor, date.toEpochDay(),
-    type, note, createdAt, updatedAt, deletedAt, syncState
+    type, note, createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun InventoryItemEntity.toDomain() = InventoryItem(
@@ -50,12 +54,14 @@ fun InventoryItem.toEntity() = InventoryItemEntity(
 
 fun StockMovementEntity.toDomain() = StockMovement(
     id, itemId, projectId, qtyDelta, unitCostMinor, LocalDate.ofEpochDay(dateEpochDay),
-    reason, linkedLogId, createdAt, updatedAt, deletedAt, syncState
+    reason, linkedLogId, createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun StockMovement.toEntity() = StockMovementEntity(
     id, itemId, projectId, qtyDelta, unitCostMinor, date.toEpochDay(),
-    reason, linkedLogId, createdAt, updatedAt, deletedAt, syncState
+    reason, linkedLogId, createdAt, updatedAt, deletedAt, syncState,
+    enteredCurrency, enteredAmountMinor, fxRateUsed
 )
 
 fun TaskEntity.toDomain() = TaskItem(

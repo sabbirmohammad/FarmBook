@@ -26,7 +26,10 @@ data class Animal(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class AnimalWeight(
@@ -102,7 +105,10 @@ data class HealthEvent(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class FeedLog(
@@ -118,7 +124,10 @@ data class FeedLog(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class TargetCurve(

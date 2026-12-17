@@ -3,8 +3,6 @@
     <string name="app_name">FarmBook</string>
     <string name="today_title">Today</string>
     <string name="today_blank_subtitle">Offline-first farm ledger &amp; tracking</string>
-
-    <!-- Design system & common labels -->
     <string name="offline_chip_label">Offline · all saved on this phone</string>
     <string name="action_undo">Undo</string>
     <string name="action_delete">Delete</string>
@@ -31,8 +29,6 @@
     <string name="action_apply">Apply</string>
     <string name="action_cancel">Cancel</string>
     <string name="missing_value_dash">—</string>
-
-    <!-- Design gallery -->
     <string name="gallery_title">Design gallery</string>
     <string name="gallery_subtitle">Field Instrument tokens &amp; components</string>
     <string name="gallery_toggle_dark">Dark</string>
@@ -55,8 +51,6 @@
     <string name="gallery_empty_title">No weights yet</string>
     <string name="gallery_empty_message">No weights yet. Add the first one to see growth.</string>
     <string name="gallery_empty_cta">Add your first cow</string>
-
-    <!-- Tape Dial -->
     <string name="tape_dial_type_instead">Type instead</string>
     <string name="tape_dial_unit_kg">kg</string>
     <string name="tape_dial_unit_lb">lb</string>
@@ -72,15 +66,11 @@
     <string name="gallery_section_tape_dial">Tape Dial (signature input)</string>
     <string name="gallery_tape_weight_label">Cow weight</string>
     <string name="gallery_tape_length_label">Heart girth</string>
-
-    <!-- Bottom bar & Shell -->
     <string name="nav_today">Today</string>
     <string name="nav_projects">Projects</string>
     <string name="nav_quick_add">Quick add</string>
     <string name="nav_money">Money</string>
     <string name="nav_more">More</string>
-
-    <!-- Onboarding -->
     <string name="onboarding_tagline">Know what every animal, pond and field earns.</string>
     <string name="onboarding_get_started">Get started</string>
     <string name="onboarding_restore_drive">Restore from Google Drive</string>
@@ -112,8 +102,6 @@
     <string name="action_continue">Continue</string>
     <string name="validation_required_field">Enter a name to continue.</string>
     <string name="validation_pick_project">Pick at least one project type.</string>
-
-    <!-- Today -->
     <string name="today_net_profit_label">Net profit this month</string>
     <string name="today_income_label">Income</string>
     <string name="today_cost_label">Costs</string>
@@ -137,8 +125,6 @@
     <string name="today_empty_message">No projects yet. Create your first project to track profit and daily logs.</string>
     <string name="today_empty_cta">New project</string>
     <string name="cd_complete_task">Complete task %1$s</string>
-
-    <!-- Projects & Hub -->
     <string name="projects_title">Projects</string>
     <string name="projects_new">New project</string>
     <string name="projects_search_hint">Search projects</string>
@@ -178,8 +164,6 @@
     <string name="unit_batch">Batch</string>
     <string name="unit_pond">Pond</string>
     <string name="unit_plot">Plot</string>
-
-    <!-- Quick Add & Actions -->
     <string name="quick_add_title">Quick add</string>
     <string name="quick_add_context_subtitle">Prioritized for %1$s</string>
     <string name="quick_add_all_subtitle">Choose what to record</string>
@@ -206,8 +190,6 @@
     <string name="qa_saved_entry">Entry saved</string>
     <string name="qa_saved_task">Task added</string>
     <string name="qa_coming_in_module">Full %1$s workflow arrives in its dedicated module phase.</string>
-
-    <!-- More & Money shell -->
     <string name="more_title">More</string>
     <string name="more_reports">Reports (PDF &amp; Excel)</string>
     <string name="more_workers">Workers &amp; labour</string>
@@ -219,8 +201,6 @@
     <string name="more_demo_loaded">Demo farm data loaded</string>
     <string name="drive_backup_pending">Google Drive backup &amp; restore arrives in Phase 10.</string>
     <string name="more_disclaimer">General reference only: consult a qualified vet, fisheries, or agriculture officer before acting on health, feed, or water alerts.</string>
-
-    <!-- Finance / Money / Labour / Inventory -->
     <string name="money_tab_ledger">Ledger</string>
     <string name="money_tab_pnl">P&amp;L</string>
     <string name="money_tab_assets">Assets</string>
@@ -298,8 +278,6 @@
     <string name="inv_on_hand">%1$s %2$s on hand</string>
     <string name="inv_empty_title">No inventory items yet</string>
     <string name="inv_empty_message">Track feed, medicine, seed, and fertilizer stock levels with low-stock alerts.</string>
-
-    <!-- Phase 6: Cow Module -->
     <string name="cow_search_hint">Search tag, name, or breed</string>
     <string name="cow_weigh_group">Weigh group</string>
     <string name="cow_add_animal">Add animal</string>
@@ -326,8 +304,6 @@
     <string name="cow_age_months">%1$d mo</string>
     <string name="cow_adg_format">%1$.2f kg/d</string>
     <string name="cow_days_ago">%1$d d ago</string>
-
-    <!-- Record Weight & Tape Wizard -->
     <string name="cow_record_weight_title">Record weight</string>
     <string name="cow_method_scale">Scale</string>
     <string name="cow_method_tape">Tape</string>
@@ -357,8 +333,6 @@
     <string name="cow_weigh_group_skip">Skip</string>
     <string name="cow_weigh_group_save_next">Save &amp; next</string>
     <string name="cow_weigh_group_done">Group weighing complete</string>
-
-    <!-- Add / Edit Animal -->
     <string name="cow_tag_label">Ear tag / ID</string>
     <string name="cow_name_label">Name (optional)</string>
     <string name="cow_breed_label">Breed</string>
@@ -374,8 +348,6 @@
     <string name="cow_photo_pick">Attach photo</string>
     <string name="cow_photo_attached">Photo attached</string>
     <string name="cow_animal_saved">Animal saved</string>
-
-    <!-- Milk Tab -->
     <string name="cow_milk_today_total">Today\'s milk</string>
     <string name="cow_milk_am">AM (L)</string>
     <string name="cow_milk_pm">PM (L)</string>
@@ -388,8 +360,6 @@
     <string name="cow_milk_empty_message">Add active female dairy cows to log AM/PM milk yields in seconds.</string>
     <string name="cow_milk_table_litres">Litres</string>
     <string name="cow_milk_withdrawal_block">Withdrawal active: milk safe from %1$s</string>
-
-    <!-- Breeding Tab -->
     <string name="cow_breeding_add">Log breeding event</string>
     <string name="cow_breeding_stage_heat">Heat</string>
     <string name="cow_breeding_stage_served">Served</string>
@@ -406,8 +376,6 @@
     <string name="cow_breeding_saved">Breeding event logged</string>
     <string name="cow_breeding_empty_title">No breeding events yet</string>
     <string name="cow_breeding_empty_message">Log heat detection, AI service, pregnancy checks, dry-off, or calving.</string>
-
-    <!-- Health Tab -->
     <string name="cow_health_add">Log health event</string>
     <string name="cow_health_type_vaccine">Vaccine</string>
     <string name="cow_health_type_deworm">Deworm</string>
@@ -427,8 +395,6 @@
     <string name="cow_health_saved">Health event saved</string>
     <string name="cow_health_empty_title">No health events recorded</string>
     <string name="cow_health_empty_message">Track vaccines, deworming, treatments, and automatic milk or meat withdrawal dates.</string>
-
-    <!-- Feed Tab & Insights -->
     <string name="cow_feed_add">Log feed</string>
     <string name="cow_feed_inventory_source">From inventory (optional)</string>
     <string name="cow_feed_none_custom">Custom / direct purchase</string>
@@ -442,8 +408,6 @@
     <string name="cow_feed_empty_message">Log daily concentrates, silage, or roughage to compute cost per litre and beef FCR.</string>
     <string name="cow_insights_adg_ranking">Herd ADG ranking</string>
     <string name="cow_insights_summary">Compare daily gain across active animals to spot top performers early.</string>
-
-    <!-- Animal Detail Screen -->
     <string name="animal_tab_growth">Growth</string>
     <string name="animal_tab_family">Family</string>
     <string name="animal_tab_notes">Notes &amp; photos</string>
@@ -475,8 +439,6 @@
     <string name="animal_action_add_event">Add event</string>
     <string name="animal_action_add_expense">Add expense</string>
     <string name="animal_profit_summary">Animal P&amp;L</string>
-
-    <!-- Phase 7: Poultry Module -->
     <string name="poultry_start_batch">Start new batch</string>
     <string name="poultry_filter_active">Active</string>
     <string name="poultry_filter_closed">Closed</string>
@@ -542,8 +504,6 @@
     <string name="poultry_standard_target_fmt">Std target: %1$.0f g</string>
     <string name="poultry_batch_closed_badge">Closed on %1$s</string>
     <string name="poultry_standard_curves_title">Breed standards comparison</string>
-
-    <!-- Phase 8: Fish Pond Module -->
     <string name="fish_add_pond">Add pond</string>
     <string name="fish_new_cycle">New cycle</string>
     <string name="fish_pond_name_label">Pond name</string>
@@ -577,7 +537,7 @@
     <string name="fish_sample_total_kg">Total sample weight (kg)</string>
     <string name="fish_sample_saved">Growth sample saved</string>
     <string name="fish_feed_add">Log pond feed</string>
-    <string name="fish_feed_protein_pct" formatted="false">Protein % (optional)</string>
+    <string name="fish_feed_protein_pct">Protein % (optional)</string>
     <string name="fish_feed_saved">Fish feed logged</string>
     <string name="fish_event_add">Log pond event</string>
     <string name="fish_event_action_label">Product or action</string>
@@ -593,8 +553,6 @@
     <string name="fish_kpi_sgr">SGR %/d</string>
     <string name="fish_kpi_feed_pct">% of biomass</string>
     <string name="fish_water_due_chip">Water alert</string>
-
-    <!-- Phase 9: Crop Module -->
     <string name="crop_add_plot">Add plot</string>
     <string name="crop_new_cycle">New crop cycle</string>
     <string name="crop_plot_name_label">Plot name</string>
@@ -690,8 +648,6 @@
     <string name="crop_scout_weed">Weed</string>
     <string name="crop_scout_nutrient">Nutrient</string>
     <string name="crop_scout_other">Other</string>
-
-    <!-- Phase 10: Reports, Reminders, Settings, Backup -->
     <string name="reports_title">Reports &amp; exports</string>
     <string name="reports_template_label">Report template</string>
     <string name="reports_project_label">Project</string>
@@ -709,12 +665,10 @@
     <string name="reports_preview_title">Report preview</string>
     <string name="reports_empty_rows">No matching records for the selected project and period.</string>
     <string name="reports_exported_fmt">Exported %1$s</string>
-
     <string name="notif_channel_reminders_name">Farm reminders</string>
     <string name="notif_channel_reminders_desc">Vaccinations, weighings, water tests, withdrawals, and tasks</string>
     <string name="notif_channel_backup_name">Backup alerts</string>
     <string name="notif_channel_backup_desc">Backup status after consecutive failures</string>
-
     <string name="settings_title">Settings</string>
     <string name="settings_farm_profile">Farm profile</string>
     <string name="settings_farm_name_saved">Farm name updated</string>
@@ -736,7 +690,6 @@
     <string name="settings_curves_section">Editable breed standard curves</string>
     <string name="settings_curve_saved">Curve standard saved</string>
     <string name="settings_saved">Settings saved</string>
-
     <string name="backup_title">Backup &amp; restore</string>
     <string name="backup_not_connected_message">Keep your farm records safe. Back up to your Google Drive.</string>
     <string name="backup_connect_drive">Connect Google Drive</string>
@@ -770,13 +723,123 @@
     <string name="backup_error_newer_schema">Update FarmBook to restore this backup.</string>
     <string name="backup_error_damaged">This backup file is damaged or incomplete. Try an earlier backup.</string>
     <string name="backup_error_drive_setup">Google Drive OAuth client IDs are not configured in local.properties yet. Use local .farmbook export/import now, or add Google OAuth credentials.</string>
-
-    <!-- Phase 11: Extracted labels -->
     <string name="cow_dam_chip">Dam: %1$s</string>
     <string name="cow_sire_chip">Sire: %1$s</string>
-    <string name="crop_n_pct_label" formatted="false">N %</string>
-    <string name="crop_p_pct_label" formatted="false">P %</string>
-    <string name="crop_k_pct_label" formatted="false">K %</string>
+    <string name="crop_n_pct_label">N %</string>
+    <string name="crop_p_pct_label">P %</string>
+    <string name="crop_k_pct_label">K %</string>
     <string name="unit_gram_short">g</string>
     <string name="today_vs_last_month">vs last mo</string>
+    <string name="settings_language_section">Language &amp; digits</string>
+    <string name="settings_language_label">App language</string>
+    <string name="language_option_bangla">বাংলা</string>
+    <string name="language_option_english">English</string>
+    <string name="language_option_follow_phone">Follow phone</string>
+    <string name="onboarding_choose_language_title">Choose your language</string>
+    <string name="onboarding_choose_language_subtitle">You can switch anytime in Settings without losing any data.</string>
+    <string name="settings_digit_style_label">Number style</string>
+    <string name="digit_style_auto">Automatic (follows language)</string>
+    <string name="digit_style_bengali">Bengali digits ০১২৩</string>
+    <string name="digit_style_english">English digits 0123</string>
+    <string name="currency_bdt_label">Bangladeshi Taka (৳)</string>
+    <string name="currency_usd_label">US Dollar ($)</string>
+    <string name="fx_rate_entry_title">Set Dollar exchange rate</string>
+    <string name="fx_rate_entry_subtitle">Records stay saved in Taka. Enter the conversion rate to show Dollar values.</string>
+    <string name="fx_rate_input_label">1 USD = ৳</string>
+    <string name="fx_rate_input_hint">e.g. 120</string>
+    <string name="fx_rate_save_cta">Save rate</string>
+    <string name="fx_rate_banner_fmt">Rate: ৳%1$s · updated on %2$s</string>
+    <string name="fx_rate_not_set_banner">Dollar mode active · set 1 USD rate in Taka to convert</string>
+    <string name="fx_rate_edit_cta">Edit</string>
+    <string name="fx_rate_invalid_error">Enter a valid positive rate.</string>
+    <string name="unit_weight_kg">kg</string>
+    <string name="unit_weight_g">Gram (g)</string>
+    <string name="unit_weight_maund">Maund</string>
+    <string name="unit_weight_lb">Pound (lb)</string>
+    <string name="unit_area_decimal">Decimal</string>
+    <string name="unit_area_acre">Acre</string>
+    <string name="unit_area_bigha">Bigha</string>
+    <string name="unit_area_hectare">Hectare</string>
+    <string name="unit_area_sqm">Square meter (m²)</string>
+    <string name="unit_egg_piece">Piece</string>
+    <string name="unit_egg_hali">Hali (4)</string>
+    <string name="unit_egg_dozen">Dozen (12)</string>
+    <string name="unit_egg_tray">Tray</string>
+    <string name="unit_feed_kg">Kilogram (kg)</string>
+    <string name="unit_feed_bag">Feed bag</string>
+    <string name="unit_milk_litre">Litre</string>
+    <string name="settings_egg_unit_label">Egg unit</string>
+    <string name="settings_feed_unit_label">Feed unit</string>
+    <string name="settings_length_unit_label">Length unit</string>
+    <string name="settings_temp_unit_label">Temperature unit</string>
+    <string name="settings_maund_kg_label">1 maund weight (kg)</string>
+    <string name="settings_bigha_decimals_label">1 bigha size (decimals)</string>
+    <string name="settings_egg_tray_label">Eggs per tray</string>
+    <string name="settings_feed_bag_kg_label">Feed bag weight (kg)</string>
+    <string name="popup_discard_title">Discard changes?</string>
+    <string name="popup_discard_message">Unsaved entries will be lost if you close this form.</string>
+    <string name="popup_discard_confirm">Discard</string>
+    <string name="popup_keep_editing">Keep editing</string>
+    <string name="popup_got_it">Got it</string>
+    <string name="popup_allow">Allow</string>
+    <string name="popup_not_now">Not now</string>
+    <string name="popup_open_settings">Open settings</string>
+    <string name="popup_add_new">Add new</string>
+    <string name="popup_search_hint">Search options</string>
+    <string name="popup_snooze">Snooze</string>
+    <string name="picker_today">Today</string>
+    <string name="picker_yesterday">Yesterday</string>
+    <string name="picker_pick_date">Pick date</string>
+    <string name="picker_time_label">Pick time</string>
+    <string name="popup_delete_animal_title">Delete this animal?</string>
+    <string name="popup_delete_animal_msg">All weight, milk, and health records for this animal will be removed.</string>
+    <string name="popup_delete_animal_cta">Delete cow</string>
+    <string name="popup_keep_cta">Keep</string>
+    <string name="popup_permission_camera_title">Camera needed to take photos</string>
+    <string name="popup_permission_camera_body">Take photos of cows, crop leaves, or receipts to attach directly to your records.</string>
+    <string name="popup_gallery_title">Pop-up system gallery</string>
+    <string name="breed_local">Local</string>
+    <string name="breed_sahiwal">Sahiwal</string>
+    <string name="breed_red_chittagong">Red Chittagong</string>
+    <string name="breed_holstein_cross">Holstein-Friesian cross</string>
+    <string name="breed_jersey_cross">Jersey cross</string>
+    <string name="species_rohu">Rohu</string>
+    <string name="species_catla">Catla</string>
+    <string name="species_mrigal">Mrigal</string>
+    <string name="species_silver_carp">Silver carp</string>
+    <string name="species_tilapia">Tilapia</string>
+    <string name="species_pangas">Pangas</string>
+    <string name="species_shing">Stinging catfish (Shing)</string>
+    <string name="species_magur">Magur</string>
+    <string name="species_koi">Climbing perch (Koi)</string>
+    <string name="species_golda">Giant freshwater prawn (Golda)</string>
+    <string name="species_bagda">Black tiger shrimp (Bagda)</string>
+    <string name="season_aus">Aus</string>
+    <string name="season_aman">Aman</string>
+    <string name="season_boro">Boro</string>
+    <string name="season_rabi">Rabi</string>
+    <string name="season_kharif_1">Kharif-1</string>
+    <string name="season_kharif_2">Kharif-2</string>
+    <string name="season_custom">Custom</string>
+    <string name="poultry_type_sonali">Sonali / Cock</string>
+    <plurals name="plural_tasks_due_today">
+        <item quantity="one">%1$s farm task due today</item>
+        <item quantity="other">%1$s farm tasks due today</item>
+    </plurals>
+    <plurals name="plural_animals_overdue">
+        <item quantity="one">%1$s animal overdue for weighing</item>
+        <item quantity="other">%1$s animals overdue for weighing</item>
+    </plurals>
+    <plurals name="plural_records_count">
+        <item quantity="one">%1$s record</item>
+        <item quantity="other">%1$s records</item>
+    </plurals>
+    <plurals name="plural_days_ago">
+        <item quantity="one">%1$s day ago</item>
+        <item quantity="other">%1$s days ago</item>
+    </plurals>
+    <plurals name="plural_eggs_count">
+        <item quantity="one">%1$s egg</item>
+        <item quantity="other">%1$s eggs</item>
+    </plurals>
 </resources>

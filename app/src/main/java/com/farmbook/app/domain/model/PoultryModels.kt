@@ -31,7 +31,10 @@ data class Batch(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class BatchDaily(
@@ -82,7 +85,10 @@ data class EggRecord(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 ) {
     val totalCount: Int get() = goodCount + crackedCount + brokenCount
 }
@@ -100,7 +106,10 @@ data class BatchHealthEvent(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class StandardCurve(

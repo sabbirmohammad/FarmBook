@@ -69,7 +69,10 @@ data class BatchEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -156,7 +159,10 @@ data class EggRecordEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -184,7 +190,10 @@ data class BatchHealthEventEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -246,7 +255,10 @@ fun BatchEntity.toDomain() = Batch(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun Batch.toEntity() = BatchEntity(
@@ -265,7 +277,10 @@ fun Batch.toEntity() = BatchEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun BatchDailyEntity.toDomain() = BatchDaily(
@@ -351,7 +366,10 @@ fun EggRecordEntity.toDomain() = EggRecord(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun EggRecord.toEntity() = EggRecordEntity(
@@ -367,7 +385,10 @@ fun EggRecord.toEntity() = EggRecordEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun BatchHealthEventEntity.toDomain() = BatchHealthEvent(
@@ -383,7 +404,10 @@ fun BatchHealthEventEntity.toDomain() = BatchHealthEvent(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun BatchHealthEvent.toEntity() = BatchHealthEventEntity(
@@ -399,7 +423,10 @@ fun BatchHealthEvent.toEntity() = BatchHealthEventEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun StandardCurveEntity.toDomain() = StandardCurve(

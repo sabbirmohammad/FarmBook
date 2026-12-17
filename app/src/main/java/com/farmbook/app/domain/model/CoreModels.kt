@@ -10,8 +10,8 @@ data class Farm(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
     val ownerName: String,
-    val currency: String = "USD",
-    val defaultAreaUnit: AreaUnit = AreaUnit.ACRE,
+    val currency: String = "BDT",
+    val defaultAreaUnit: AreaUnit = AreaUnit.DECIMAL,
     val defaultWeightUnit: WeightUnit = WeightUnit.KG,
     val logoUri: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
@@ -34,7 +34,10 @@ data class Project(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class LedgerEntry(
@@ -57,7 +60,10 @@ data class LedgerEntry(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class Category(
@@ -85,7 +91,10 @@ data class CapitalAsset(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class Worker(
@@ -100,7 +109,10 @@ data class Worker(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class Attendance(
@@ -128,7 +140,10 @@ data class WagePayment(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class InventoryItem(
@@ -156,7 +171,10 @@ data class StockMovement(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class TaskItem(

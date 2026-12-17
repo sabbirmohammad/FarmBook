@@ -76,7 +76,10 @@ data class ProjectEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -117,7 +120,10 @@ data class LedgerEntryEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(tableName = "categories", indices = [Index("farmId"), Index("kind"), Index("deletedAt")])
@@ -158,7 +164,10 @@ data class CapitalAssetEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(tableName = "workers", indices = [Index("farmId"), Index("deletedAt")])
@@ -174,7 +183,10 @@ data class WorkerEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -232,7 +244,10 @@ data class WagePaymentEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(tableName = "inventory_items", indices = [Index("farmId"), Index("deletedAt")])
@@ -273,7 +288,10 @@ data class StockMovementEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(

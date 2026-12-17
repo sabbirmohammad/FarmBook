@@ -97,7 +97,10 @@ data class StockingEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -203,7 +206,10 @@ data class FishFeedLogEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -230,7 +236,10 @@ data class PondEventEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -259,7 +268,10 @@ data class FishHarvestEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 fun PondEntity.toDomain() = Pond(
@@ -331,7 +343,10 @@ fun StockingEntity.toDomain() = Stocking(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun Stocking.toEntity() = StockingEntity(
@@ -347,7 +362,10 @@ fun Stocking.toEntity() = StockingEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun WaterQualityEntity.toDomain() = WaterQuality(
@@ -463,7 +481,10 @@ fun FishFeedLogEntity.toDomain() = FishFeedLog(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun FishFeedLog.toEntity() = FishFeedLogEntity(
@@ -479,7 +500,10 @@ fun FishFeedLog.toEntity() = FishFeedLogEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun PondEventEntity.toDomain() = PondEvent(
@@ -494,7 +518,10 @@ fun PondEventEntity.toDomain() = PondEvent(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun PondEvent.toEntity() = PondEventEntity(
@@ -509,7 +536,10 @@ fun PondEvent.toEntity() = PondEventEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun FishHarvestEntity.toDomain() = FishHarvest(
@@ -526,7 +556,10 @@ fun FishHarvestEntity.toDomain() = FishHarvest(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun FishHarvest.toEntity() = FishHarvestEntity(
@@ -543,5 +576,8 @@ fun FishHarvest.toEntity() = FishHarvestEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )

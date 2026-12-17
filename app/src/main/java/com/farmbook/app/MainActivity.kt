@@ -2,9 +2,9 @@ package com.farmbook.app
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +72,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.farmbook.app.core.common.locale.AppLocaleHelper
 import com.farmbook.app.core.designsystem.component.DesignGalleryScreen
 import com.farmbook.app.core.designsystem.component.FarmUndoSnackbarHost
 import com.farmbook.app.core.designsystem.component.PrimaryButton
@@ -104,7 +106,7 @@ import kotlinx.coroutines.launch
  * Single-activity host for FarmBook navigation, 5-slot bottom bar, Quick Add sheet, and edge-to-edge UI.
  */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private val deepLinkIntentState = mutableStateOf<Pair<String?, String?>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -127,11 +129,20 @@ class MainActivity : ComponentActivity() {
                     WorkScheduler.syncReminderSchedule(applicationContext, appState.preferences.notificationsEnabled)
                 }
             }
+            LaunchedEffect(appState.isReady, appState.preferences.languageMode) {
+                if (appState.isReady) {
+                    AppLocaleHelper.applyLanguageMode(appState.preferences.languageMode)
+                }
+            }
+            val isBangla = AppLocaleHelper.isBanglaConfiguration(LocalConfiguration.current)
+            val formatConfig = appState.preferences.toFormatConfig(isBangla)
 
             FarmBookTheme(
                 darkTheme = darkTheme,
                 highSunMode = appState.preferences.highSunMode,
-                dynamicColor = appState.preferences.dynamicColor
+                dynamicColor = appState.preferences.dynamicColor,
+                isBangla = isBangla,
+                formatConfig = formatConfig
             ) {
                 when {
                     !appState.isReady -> Box(

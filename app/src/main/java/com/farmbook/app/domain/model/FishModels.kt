@@ -46,7 +46,10 @@ data class Stocking(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class WaterQuality(
@@ -112,7 +115,10 @@ data class FishFeedLog(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class PondEvent(
@@ -127,7 +133,10 @@ data class PondEvent(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class FishHarvest(
@@ -144,7 +153,10 @@ data class FishHarvest(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 data class PondSnapshot(

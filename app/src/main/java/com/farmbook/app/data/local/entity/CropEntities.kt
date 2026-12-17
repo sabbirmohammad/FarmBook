@@ -48,7 +48,10 @@ data class PlotEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -78,7 +81,10 @@ data class CropCycleEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -112,7 +118,10 @@ data class CropActivityEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 @Entity(
@@ -224,7 +233,10 @@ data class CropHarvestEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val enteredCurrency: String? = null,
+    val enteredAmountMinor: Long? = null,
+    val fxRateUsed: Double? = null
 )
 
 fun PlotEntity.toDomain() = Plot(
@@ -243,7 +255,10 @@ fun PlotEntity.toDomain() = Plot(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun Plot.toEntity() = PlotEntity(
@@ -262,7 +277,10 @@ fun Plot.toEntity() = PlotEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun CropCycleEntity.toDomain() = CropCycle(
@@ -280,7 +298,10 @@ fun CropCycleEntity.toDomain() = CropCycle(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun CropCycle.toEntity() = CropCycleEntity(
@@ -298,7 +319,10 @@ fun CropCycle.toEntity() = CropCycleEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun CropActivityEntity.toDomain() = CropActivity(
@@ -320,7 +344,10 @@ fun CropActivityEntity.toDomain() = CropActivity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun CropActivity.toEntity() = CropActivityEntity(
@@ -342,7 +369,10 @@ fun CropActivity.toEntity() = CropActivityEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun ScoutingEntity.toDomain() = Scouting(
@@ -451,7 +481,10 @@ fun CropHarvestEntity.toDomain() = CropHarvest(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )
 
 fun CropHarvest.toEntity() = CropHarvestEntity(
@@ -470,5 +503,8 @@ fun CropHarvest.toEntity() = CropHarvestEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    enteredCurrency = enteredCurrency,
+    enteredAmountMinor = enteredAmountMinor,
+    fxRateUsed = fxRateUsed
 )

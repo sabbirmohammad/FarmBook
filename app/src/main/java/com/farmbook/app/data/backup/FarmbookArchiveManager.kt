@@ -11,12 +11,22 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import com.farmbook.app.BuildConfig
+import com.farmbook.app.core.common.format.DigitStylePreference
+import com.farmbook.app.core.common.format.DisplayCurrency
+import com.farmbook.app.core.common.units.AreaUnit
+import com.farmbook.app.core.common.units.EggUnit
+import com.farmbook.app.core.common.units.FeedUnit
+import com.farmbook.app.core.common.units.LengthUnit
+import com.farmbook.app.core.common.units.TemperatureUnit
+import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.data.local.db.DatabaseMigrations
 import com.farmbook.app.data.local.db.FarmBookDatabase
 import com.farmbook.app.domain.backup.BackupException
 import com.farmbook.app.domain.backup.BackupFailureReason
 import com.farmbook.app.domain.backup.BackupManifest
+import com.farmbook.app.domain.backup.BackupSettingsSnapshot
 import com.farmbook.app.domain.backup.RestorePreview
+import com.farmbook.app.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileOutputStream
@@ -29,6 +39,7 @@ import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -36,8 +47,10 @@ import kotlinx.serialization.json.Json
 @Singleton
 class FarmbookArchiveManager @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val database: FarmBookDatabase
+    private val database: FarmBookDatabase,
+    private val preferencesRepository: UserPreferencesRepository?
 ) {
+    constructor(context: Context, database: FarmBookDatabase) : this(context, database, null)
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -77,6 +90,7 @@ class FarmbookArchiveManager @Inject constructor(
             }
 
             onProgress(0.6f)
+            val settingsSnapshot = readCurrentSettingsSnapshot()
             val manifest = BackupManifest(
                 appVersion = BuildConfig.VERSION_NAME,
                 schemaVersion = FarmBookDatabase.SCHEMA_VERSION,
@@ -88,7 +102,8 @@ class FarmbookArchiveManager @Inject constructor(
                 projectCount = counts["projects"] ?: 0,
                 recordCount = counts.values.sum(),
                 tableCounts = counts,
-                mediaHashes = mediaHashes
+                mediaHashes = mediaHashes,
+                settings = settingsSnapshot
             )
             val rawZip = File(workDir, "raw.zip")
             writeZipArchive(rawZip, manifest, snapshotDb, stagedMedia)
@@ -146,6 +161,7 @@ class FarmbookArchiveManager @Inject constructor(
                 context.getDatabasePath(FarmBookDatabase.DB_NAME).copyTo(rollbackFile, overwrite = true)
                 swapTablesAtomically(preview.dbFile)
                 copyRestoredMedia(preview.mediaDir)
+                applyRestoredSettingsSnapshot(preview.manifest.settings)
                 database.invalidationTracker.refreshVersionsAsync()
                 rollbackFile.delete()
                 Result.success(preview.manifest)
@@ -220,6 +236,7 @@ class FarmbookArchiveManager @Inject constructor(
                         if (oldVersion < 2 && newVersion >= 2) DatabaseMigrations.MIGRATION_1_2.migrate(db)
                         if (oldVersion < 3 && newVersion >= 3) DatabaseMigrations.MIGRATION_2_3.migrate(db)
                         if (oldVersion < 4 && newVersion >= 4) DatabaseMigrations.MIGRATION_3_4.migrate(db)
+                        if (oldVersion < 5 && newVersion >= 5) DatabaseMigrations.MIGRATION_4_5.migrate(db)
                     }
                 }
             )
@@ -291,6 +308,55 @@ class FarmbookArchiveManager @Inject constructor(
         database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { c ->
             c.moveToFirst()
         }
+    }
+
+    private suspend fun readCurrentSettingsSnapshot(): BackupSettingsSnapshot? {
+        val prefs = preferencesRepository?.preferences?.firstOrNull() ?: return null
+        return BackupSettingsSnapshot(
+            displayCurrency = prefs.displayCurrency.code,
+            usdToBdtRate = prefs.usdToBdtRate,
+            usdRateUpdatedAtMillis = prefs.usdRateUpdatedAtMillis,
+            languageTag = prefs.languageTag,
+            digitStyle = prefs.digitStyle.name,
+            weightUnit = prefs.weightUnit.name,
+            lengthUnit = prefs.lengthUnit.name,
+            areaUnit = prefs.areaUnit.name,
+            temperatureUnit = prefs.temperatureUnit.name,
+            eggUnit = prefs.eggUnit.name,
+            feedUnit = prefs.feedUnit.name,
+            maundKg = prefs.maundKg,
+            bighaDecimals = prefs.bighaDecimals,
+            eggTrayCount = prefs.eggTrayCount,
+            feedBagKg = prefs.feedBagKg
+        )
+    }
+
+    private suspend fun applyRestoredSettingsSnapshot(snapshot: BackupSettingsSnapshot?) {
+        val repo = preferencesRepository ?: return
+        if (snapshot == null) return
+        repo.setLanguageTag(snapshot.languageTag)
+        val digitStyle = runCatching { DigitStylePreference.valueOf(snapshot.digitStyle) }
+            .getOrDefault(DigitStylePreference.AUTO)
+        repo.setDigitStyle(digitStyle)
+        val currency = DisplayCurrency.fromCode(snapshot.displayCurrency)
+        repo.setDisplayCurrencyAndRate(currency, snapshot.usdToBdtRate, snapshot.usdRateUpdatedAtMillis)
+        repo.setUnitsAndCurrency(
+            currencyCode = currency.code,
+            weightUnit = runCatching { WeightUnit.valueOf(snapshot.weightUnit) }.getOrDefault(WeightUnit.KG),
+            areaUnit = runCatching { AreaUnit.valueOf(snapshot.areaUnit) }.getOrDefault(AreaUnit.DECIMAL),
+            lengthUnit = runCatching { LengthUnit.valueOf(snapshot.lengthUnit) }.getOrDefault(LengthUnit.CM),
+            temperatureUnit = runCatching {
+                TemperatureUnit.valueOf(snapshot.temperatureUnit)
+            }.getOrDefault(TemperatureUnit.CELSIUS)
+        )
+        repo.setLocalConversionSettings(
+            eggUnit = runCatching { EggUnit.valueOf(snapshot.eggUnit) }.getOrDefault(EggUnit.PIECE),
+            feedUnit = runCatching { FeedUnit.valueOf(snapshot.feedUnit) }.getOrDefault(FeedUnit.KG),
+            maundKg = snapshot.maundKg,
+            bighaDecimals = snapshot.bighaDecimals,
+            eggTrayCount = snapshot.eggTrayCount,
+            feedBagKg = snapshot.feedBagKg
+        )
     }
 
     private fun readTableCounts(dbFile: File): Map<String, Int> {
