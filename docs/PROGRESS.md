@@ -23,3 +23,12 @@
 
 ## Open questions / needs from the owner
 - Google Cloud Android + Web OAuth client IDs and signing key SHA-1 in `local.properties` (needed before Phase 10 Drive backup verification).
+- **Upgrade Step 1 -> Step 2 STOP gate (Doc 06 §3 + `AGENTS.md`)**:
+  1. Current app stored money defaulting to `"USD"` (`Farm.currency = "USD"`, `UserPreferences.currencyCode = "USD"`, `SeedDataGenerator` amounts in USD cents, plus un-converted switching between `USD`/`BDT`/`INR`/`EUR`/`GBP` in Settings & Onboarding). Owner decision needed on how to migrate existing stored rows into the single Taka (`BDT`) poisha base currency and whether to update `SeedDataGenerator` to realistic Taka amounts.
+  2. Approval to add `androidx.appcompat:appcompat` (for `AppCompatDelegate.setApplicationLocales` in Step 2).
+
+## Upgrade Progress (`06_Upgrade_Bangla_Currency_Popups.md`)
+
+| Step | Status | Verified | NOT verified | Notes / Next |
+|---|---|---|---|---|
+| Upgrade step 1: Audit | done | Static scan of 147 Kotlin files, Room `4.json` (43 entities), `strings.xml` (`730` strings), `testDebugUnitTest`, `ktlintCheck`, `detekt`; wrote [UPGRADE_AUDIT.md](file:///Users/sabbir/Dev/Project%20Management/docs/UPGRADE_AUDIT.md) & updated [AGENTS.md](file:///Users/sabbir/Dev/Project%20Management/AGENTS.md) | Code changes not started yet (Step 2 blocked on §3 base-currency decision + `appcompat` library approval) | Next: **Upgrade step 2: Infrastructure** (once owner confirms existing-data currency migration rule and `androidx.appcompat` library) |
