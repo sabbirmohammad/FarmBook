@@ -51,6 +51,9 @@ import com.farmbook.app.domain.module.QuickAction
 import com.farmbook.app.feature.cow.AddAnimalBottomSheet
 import com.farmbook.app.feature.cow.LogMilkBottomSheet
 import com.farmbook.app.feature.cow.RecordWeightBottomSheet
+import com.farmbook.app.feature.poultry.FastDailyLogBottomSheet
+import com.farmbook.app.feature.poultry.LogEggsBottomSheet
+import com.farmbook.app.feature.poultry.SampleWeighBottomSheet
 
 private enum class QuickAddMode(val titleRes: Int) {
     MENU(R.string.quick_add_title),
@@ -59,8 +62,23 @@ private enum class QuickAddMode(val titleRes: Int) {
     TASK(R.string.qa_add_task),
     COW_WEIGHT(R.string.qa_record_weight),
     COW_MILK(R.string.qa_log_milk),
-    COW_ADD(R.string.qa_add_animal)
+    COW_ADD(R.string.qa_add_animal),
+    POULTRY_DAILY(R.string.qa_daily_poultry),
+    POULTRY_WEIGH(R.string.qa_sample_weigh),
+    POULTRY_EGGS(R.string.qa_log_eggs)
 }
+
+private val quickAddModeById = mapOf(
+    "add_expense" to QuickAddMode.EXPENSE,
+    "add_income" to QuickAddMode.INCOME,
+    "add_task" to QuickAddMode.TASK,
+    "cow_weight" to QuickAddMode.COW_WEIGHT,
+    "cow_milk" to QuickAddMode.COW_MILK,
+    "cow_add" to QuickAddMode.COW_ADD,
+    "poultry_daily" to QuickAddMode.POULTRY_DAILY,
+    "poultry_weigh" to QuickAddMode.POULTRY_WEIGH,
+    "poultry_eggs" to QuickAddMode.POULTRY_EGGS
+)
 
 @Composable
 fun QuickAddModalSheet(
@@ -78,56 +96,28 @@ fun QuickAddModalSheet(
     val weightSavedMsg = stringResource(R.string.cow_weight_saved)
     val milkSavedMsg = stringResource(R.string.cow_milk_saved_batch)
     val animalSavedMsg = stringResource(R.string.cow_animal_saved)
+    val pDailySavedMsg = stringResource(R.string.poultry_daily_saved)
+    val pWeighSavedMsg = stringResource(R.string.poultry_weigh_saved)
+    val pEggsSavedMsg = stringResource(R.string.poultry_eggs_saved)
 
-    when (mode) {
-        QuickAddMode.COW_WEIGHT -> {
-            RecordWeightBottomSheet(
-                animals = state.cowRows,
-                preselectedAnimalId = null,
-                weightUnit = state.weightUnit,
-                lengthUnit = state.lengthUnit,
-                hapticsEnabled = state.hapticsEnabled,
-                onDismiss = onDismiss,
-                onSave = { weight, dualKg ->
-                    viewModel.saveCowWeight(weight, dualKg) {
-                        onFeedback(weightSavedMsg)
-                    }
-                }
+    if (handleDirectModuleQuickAdd(
+            mode = mode,
+            state = state,
+            contextProjectId = contextProjectId,
+            viewModel = viewModel,
+            onDismiss = onDismiss,
+            onFeedback = onFeedback,
+            messages = listOf(
+                weightSavedMsg,
+                milkSavedMsg,
+                animalSavedMsg,
+                pDailySavedMsg,
+                pWeighSavedMsg,
+                pEggsSavedMsg
             )
-            return
-        }
-
-        QuickAddMode.COW_MILK -> {
-            LogMilkBottomSheet(
-                candidates = state.milkingCandidates,
-                milkWithdrawals = state.milkWithdrawals,
-                onDismiss = onDismiss,
-                onSaveBatch = { date, entries ->
-                    viewModel.saveMilkBatch(date, entries) {
-                        onFeedback(milkSavedMsg)
-                    }
-                }
-            )
-            return
-        }
-
-        QuickAddMode.COW_ADD -> {
-            val cowProjId = state.cowProjectId ?: contextProjectId ?: state.projects.firstOrNull()?.id.orEmpty()
-            AddAnimalBottomSheet(
-                projectId = cowProjId,
-                existingAnimals = state.cowRows.map { it.animal },
-                currencyCode = state.currencyCode,
-                onDismiss = onDismiss,
-                onSave = { animal ->
-                    viewModel.saveCowAnimal(animal) {
-                        onFeedback(animalSavedMsg)
-                    }
-                }
-            )
-            return
-        }
-
-        else -> Unit
+        )
+    ) {
+        return
     }
 
     val subtitle = state.activeProject?.let {
@@ -178,23 +168,12 @@ private fun QuickAddSheetContent(
         QuickAddMode.MENU -> QuickAddActionGrid(
             actions = state.prioritizedActions,
             onActionClick = { action ->
-                when (action.id) {
-                    "add_expense" -> onModeChange(QuickAddMode.EXPENSE)
-
-                    "add_income" -> onModeChange(QuickAddMode.INCOME)
-
-                    "add_task" -> onModeChange(QuickAddMode.TASK)
-
-                    "cow_weight" -> onModeChange(QuickAddMode.COW_WEIGHT)
-
-                    "cow_milk" -> onModeChange(QuickAddMode.COW_MILK)
-
-                    "cow_add" -> onModeChange(QuickAddMode.COW_ADD)
-
-                    else -> {
-                        onDismiss()
-                        onFeedback(action.id)
-                    }
+                val target = quickAddModeById[action.id]
+                if (target != null) {
+                    onModeChange(target)
+                } else {
+                    onDismiss()
+                    onFeedback(action.id)
                 }
             }
         )
@@ -390,4 +369,86 @@ private fun QuickTaskForm(state: QuickAddUiState, onBack: () -> Unit, onSave: (S
             )
         }
     }
+}
+
+@Composable
+private fun handleDirectModuleQuickAdd(
+    mode: QuickAddMode,
+    state: QuickAddUiState,
+    contextProjectId: String?,
+    viewModel: QuickAddViewModel,
+    onDismiss: () -> Unit,
+    onFeedback: (String) -> Unit,
+    messages: List<String>
+): Boolean = when (mode) {
+    QuickAddMode.COW_WEIGHT -> {
+        RecordWeightBottomSheet(
+            animals = state.cowRows,
+            preselectedAnimalId = null,
+            weightUnit = state.weightUnit,
+            lengthUnit = state.lengthUnit,
+            hapticsEnabled = state.hapticsEnabled,
+            onDismiss = onDismiss,
+            onSave = { weight, dualKg -> viewModel.saveCowWeight(weight, dualKg) { onFeedback(messages[0]) } }
+        )
+        true
+    }
+
+    QuickAddMode.COW_MILK -> {
+        LogMilkBottomSheet(
+            candidates = state.milkingCandidates,
+            milkWithdrawals = state.milkWithdrawals,
+            onDismiss = onDismiss,
+            onSaveBatch = { date, entries -> viewModel.saveMilkBatch(date, entries) { onFeedback(messages[1]) } }
+        )
+        true
+    }
+
+    QuickAddMode.COW_ADD -> {
+        val cowProjId = state.cowProjectId ?: contextProjectId ?: state.projects.firstOrNull()?.id.orEmpty()
+        AddAnimalBottomSheet(
+            projectId = cowProjId,
+            existingAnimals = state.cowRows.map { it.animal },
+            currencyCode = state.currencyCode,
+            onDismiss = onDismiss,
+            onSave = { animal -> viewModel.saveCowAnimal(animal) { onFeedback(messages[2]) } }
+        )
+        true
+    }
+
+    QuickAddMode.POULTRY_DAILY -> {
+        FastDailyLogBottomSheet(
+            batches = state.poultryBatches,
+            existingDailies = state.poultryDailies,
+            feedInventory = state.poultryFeedInventory,
+            preselectedBatchId = null,
+            onDismiss = onDismiss,
+            onSave = { daily, _ -> viewModel.savePoultryDaily(daily) { onFeedback(messages[3]) } }
+        )
+        true
+    }
+
+    QuickAddMode.POULTRY_WEIGH -> {
+        SampleWeighBottomSheet(
+            batches = state.poultryBatches,
+            preselectedBatchId = null,
+            onDismiss = onDismiss,
+            onSave = { bId, cnt, kg, list ->
+                viewModel.savePoultryWeighing(bId, cnt, kg, list) { onFeedback(messages[4]) }
+            }
+        )
+        true
+    }
+
+    QuickAddMode.POULTRY_EGGS -> {
+        LogEggsBottomSheet(
+            batches = state.poultryBatches,
+            currencyCode = state.currencyCode,
+            onDismiss = onDismiss,
+            onSave = { rec -> viewModel.savePoultryEggs(rec) { onFeedback(messages[5]) } }
+        )
+        true
+    }
+
+    else -> false
 }

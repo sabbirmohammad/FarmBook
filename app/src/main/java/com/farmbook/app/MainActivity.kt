@@ -72,6 +72,7 @@ import com.farmbook.app.feature.home.QuickAddModalSheet
 import com.farmbook.app.feature.home.TodayRoute
 import com.farmbook.app.feature.more.MoreRoute
 import com.farmbook.app.feature.onboarding.OnboardingRoute
+import com.farmbook.app.feature.poultry.BatchDetailRoute
 import com.farmbook.app.feature.projects.ProjectHubRoute
 import com.farmbook.app.feature.projects.ProjectsRoute
 import dagger.hilt.android.AndroidEntryPoint
@@ -199,6 +200,9 @@ private fun FarmBookShell(onboardingDone: Boolean) {
                     },
                     onAnimalClick = { projId, animalId ->
                         navController.navigate(FarmBookRoute.AnimalDetail(projId, animalId))
+                    },
+                    onBatchClick = { projId, batchId ->
+                        navController.navigate(FarmBookRoute.BatchDetail(projId, batchId))
                     }
                 )
             }
@@ -210,6 +214,12 @@ private fun FarmBookShell(onboardingDone: Boolean) {
                     onNavigateToAnimal = { targetAnimalId ->
                         navController.navigate(FarmBookRoute.AnimalDetail(route.projectId, targetAnimalId))
                     }
+                )
+            }
+            composable<FarmBookRoute.BatchDetail> {
+                BatchDetailRoute(
+                    snackbarHostState = snackbarHostState,
+                    onBackClick = { navController.popBackStack() }
                 )
             }
             composable<FarmBookRoute.Money> { entry ->

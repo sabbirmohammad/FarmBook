@@ -7,6 +7,8 @@ import com.farmbook.app.data.local.dao.CowEventDao
 import com.farmbook.app.data.local.dao.FarmDao
 import com.farmbook.app.data.local.dao.LabourInventoryDao
 import com.farmbook.app.data.local.dao.LedgerDao
+import com.farmbook.app.data.local.dao.PoultryCareDao
+import com.farmbook.app.data.local.dao.PoultryDao
 import com.farmbook.app.data.local.dao.TaskNoteDao
 import com.farmbook.app.data.local.dao.WeightMilkDao
 import dagger.Module
@@ -26,7 +28,9 @@ object DatabaseModule {
         context,
         FarmBookDatabase::class.java,
         FarmBookDatabase.DB_NAME
-    ).build()
+    )
+        .addMigrations(DatabaseMigrations.MIGRATION_1_2)
+        .build()
 
     @Provides fun provideFarmDao(db: FarmBookDatabase): FarmDao = db.farmDao()
 
@@ -41,4 +45,8 @@ object DatabaseModule {
     @Provides fun provideWeightMilkDao(db: FarmBookDatabase): WeightMilkDao = db.weightMilkDao()
 
     @Provides fun provideCowEventDao(db: FarmBookDatabase): CowEventDao = db.cowEventDao()
+
+    @Provides fun providePoultryDao(db: FarmBookDatabase): PoultryDao = db.poultryDao()
+
+    @Provides fun providePoultryCareDao(db: FarmBookDatabase): PoultryCareDao = db.poultryCareDao()
 }

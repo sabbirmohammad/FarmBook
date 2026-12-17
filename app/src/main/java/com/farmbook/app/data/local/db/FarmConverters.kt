@@ -10,12 +10,15 @@ import com.farmbook.app.domain.model.AnimalSource
 import com.farmbook.app.domain.model.AnimalStatus
 import com.farmbook.app.domain.model.AttachmentKind
 import com.farmbook.app.domain.model.AttendanceStatus
+import com.farmbook.app.domain.model.BatchHealthEventType
+import com.farmbook.app.domain.model.BatchStatus
 import com.farmbook.app.domain.model.BreedingEventType
 import com.farmbook.app.domain.model.HealthEventType
 import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.OwnerType
 import com.farmbook.app.domain.model.PayType
+import com.farmbook.app.domain.model.PoultryBatchType
 import com.farmbook.app.domain.model.ProjectStatus
 import com.farmbook.app.domain.model.StockReason
 import com.farmbook.app.domain.model.SyncState
@@ -121,4 +124,18 @@ class CowConverters {
     @TypeConverter fun fromHealthEventType(v: HealthEventType): String = v.name
 
     @TypeConverter fun toHealthEventType(v: String): HealthEventType = HealthEventType.valueOf(v)
+}
+
+class PoultryConverters {
+    @TypeConverter fun fromPoultryBatchType(v: PoultryBatchType): String = v.name
+
+    @TypeConverter fun toPoultryBatchType(v: String): PoultryBatchType = PoultryBatchType.valueOf(v)
+
+    @TypeConverter fun fromBatchStatus(v: BatchStatus): String = v.name
+
+    @TypeConverter fun toBatchStatus(v: String): BatchStatus = BatchStatus.valueOf(v)
+
+    @TypeConverter fun fromBatchHealthEventType(v: BatchHealthEventType): String = v.name
+
+    @TypeConverter fun toBatchHealthEventType(v: String): BatchHealthEventType = BatchHealthEventType.valueOf(v)
 }

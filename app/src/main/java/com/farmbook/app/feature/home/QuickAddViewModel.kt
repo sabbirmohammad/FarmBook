@@ -8,22 +8,31 @@ import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.formulas.CowFormulas
-import com.farmbook.app.domain.formulas.FarmFormulas
+import com.farmbook.app.domain.formulas.PoultryFormulas
 import com.farmbook.app.domain.model.Animal
 import com.farmbook.app.domain.model.AnimalStatus
 import com.farmbook.app.domain.model.AnimalWeight
+import com.farmbook.app.domain.model.Batch
+import com.farmbook.app.domain.model.BatchDaily
+import com.farmbook.app.domain.model.BatchWeighing
+import com.farmbook.app.domain.model.EggRecord
+import com.farmbook.app.domain.model.InventoryBalance
+import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.MilkRecord
 import com.farmbook.app.domain.model.Project
 import com.farmbook.app.domain.model.TaskItem
-import com.farmbook.app.domain.model.WeightMethod
+import com.farmbook.app.domain.model.UnitType
 import com.farmbook.app.domain.module.ProjectModuleRegistry
 import com.farmbook.app.domain.module.QuickAction
 import com.farmbook.app.domain.repository.CowCareRepository
 import com.farmbook.app.domain.repository.CowRepository
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
+import com.farmbook.app.domain.repository.LabourInventoryRepository
+import com.farmbook.app.domain.repository.PoultryCareRepository
+import com.farmbook.app.domain.repository.PoultryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import com.farmbook.app.feature.cow.AnimalSummaryRow
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,7 +60,23 @@ data class QuickAddUiState(
     val cowRows: List<AnimalSummaryRow> = emptyList(),
     val milkingCandidates: List<Animal> = emptyList(),
     val milkWithdrawals: Map<String, LocalDate> = emptyMap(),
+    val poultryBatches: List<Batch> = emptyList(),
+    val poultryDailies: List<BatchDaily> = emptyList(),
+    val poultryFeedInventory: List<InventoryBalance> = emptyList(),
     val prioritizedActions: List<QuickAction> = emptyList()
+)
+
+private data class QuickAddCowData(
+    val projectId: String? = null,
+    val rows: List<AnimalSummaryRow> = emptyList(),
+    val candidates: List<Animal> = emptyList(),
+    val withdrawals: Map<String, LocalDate> = emptyMap()
+)
+
+private data class QuickAddPoultryData(
+    val batches: List<Batch> = emptyList(),
+    val dailies: List<BatchDaily> = emptyList(),
+    val feedInventory: List<InventoryBalance> = emptyList()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,6 +86,9 @@ class QuickAddViewModel @Inject constructor(
     private val financeRepository: FinanceRepository,
     private val cowRepository: CowRepository,
     private val cowCareRepository: CowCareRepository,
+    private val poultryRepository: PoultryRepository,
+    private val poultryCareRepository: PoultryCareRepository,
+    private val labourInventoryRepository: LabourInventoryRepository,
     private val moduleRegistry: ProjectModuleRegistry,
     preferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
@@ -77,11 +105,41 @@ class QuickAddViewModel @Inject constructor(
 
     val uiState: StateFlow<QuickAddUiState> = baseProjectsFlow.flatMapLatest { (projects, prefs, activeId) ->
         val activeProject = projects.firstOrNull { it.id == activeId }
-        val cowProj = if (activeProject?.type == ProjectModuleType.COW) {
-            activeProject
-        } else {
-            projects.firstOrNull { it.type == ProjectModuleType.COW }
+        val cowProj = selectModuleProject(projects, activeProject, ProjectModuleType.COW)
+        val poultryProj = selectModuleProject(projects, activeProject, ProjectModuleType.POULTRY)
+        val actions = buildPrioritizedActions(projects, activeProject)
+
+        combine(
+            observeCowContext(cowProj?.id),
+            observePoultryContext(poultryProj?.id)
+        ) { cowData, poultryData ->
+            QuickAddUiState(
+                projects = projects,
+                activeProject = activeProject,
+                currencyCode = prefs.currencyCode,
+                weightUnit = prefs.weightUnit,
+                lengthUnit = prefs.lengthUnit,
+                hapticsEnabled = prefs.hapticsEnabled,
+                cowProjectId = cowData.projectId,
+                cowRows = cowData.rows,
+                milkingCandidates = cowData.candidates,
+                milkWithdrawals = cowData.withdrawals,
+                poultryBatches = poultryData.batches,
+                poultryDailies = poultryData.dailies,
+                poultryFeedInventory = poultryData.feedInventory,
+                prioritizedActions = actions
+            )
         }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = QuickAddUiState()
+    )
+
+    private fun selectModuleProject(projects: List<Project>, active: Project?, type: ProjectModuleType): Project? =
+        if (active?.type == type) active else projects.firstOrNull { it.type == type }
+
+    private fun buildPrioritizedActions(projects: List<Project>, activeProject: Project?): List<QuickAction> {
         val commonActions = listOf(
             QuickAction("add_expense", R.string.qa_add_expense, null),
             QuickAction("add_income", R.string.qa_add_income, null),
@@ -92,64 +150,52 @@ class QuickAddViewModel @Inject constructor(
         } else {
             projects.map { it.type }.distinct().flatMap { moduleRegistry.moduleFor(it).quickActions.take(2) }
         }
-        if (cowProj == null) {
-            flowOf(
-                QuickAddUiState(
-                    projects = projects,
-                    activeProject = activeProject,
-                    currencyCode = prefs.currencyCode,
-                    weightUnit = prefs.weightUnit,
-                    lengthUnit = prefs.lengthUnit,
-                    hapticsEnabled = prefs.hapticsEnabled,
-                    prioritizedActions = projectActions + commonActions
-                )
-            )
-        } else {
-            combine(
-                cowRepository.observeAnimals(cowProj.id),
-                cowRepository.observeProjectWeights(cowProj.id),
-                cowCareRepository.observeProjectHealthEvents(cowProj.id)
-            ) { animals, weights, health ->
-                val today = LocalDate.now()
-                val byAnimal = weights.groupBy { it.animalId }
-                val rows = animals.filter { it.status == AnimalStatus.ACTIVE }.map { animal ->
-                    val list = byAnimal[animal.id].orEmpty().sortedBy { it.date }
-                    val latest = list.lastOrNull()
-                    val prev = if (list.size >= 2) list[list.size - 2] else null
-                    AnimalSummaryRow(
-                        animal = animal,
-                        latestWeight = latest,
-                        previousWeight = prev,
-                        deltaKg = if (latest != null && prev != null) latest.weightKg - prev.weightKg else null,
-                        adgKgPerDay = null,
-                        daysSinceLastWeighing = latest?.let { ChronoUnit.DAYS.between(it.date, today).toInt() },
-                        isOverdueWeighing = false,
-                        calibrationFactor = list.lastOrNull { it.calibrationFactor != null }?.calibrationFactor
-                    )
-                }
-                val wds = health.groupBy { it.animalId }.mapNotNull { (id, ev) ->
-                    CowFormulas.activeMilkWithdrawalEndDate(ev, today)?.let { id to it }
-                }.toMap()
-                QuickAddUiState(
-                    projects = projects,
-                    activeProject = activeProject,
-                    currencyCode = prefs.currencyCode,
-                    weightUnit = prefs.weightUnit,
-                    lengthUnit = prefs.lengthUnit,
-                    hapticsEnabled = prefs.hapticsEnabled,
-                    cowProjectId = cowProj.id,
-                    cowRows = rows,
-                    milkingCandidates = animals.filter { CowFormulas.isDairyMilkingCandidate(it) },
-                    milkWithdrawals = wds,
-                    prioritizedActions = projectActions + commonActions
+        return projectActions + commonActions
+    }
+
+    private fun observeCowContext(projectId: String?) = if (projectId == null) {
+        flowOf(QuickAddCowData())
+    } else {
+        combine(
+            cowRepository.observeAnimals(projectId),
+            cowRepository.observeProjectWeights(projectId),
+            cowCareRepository.observeProjectHealthEvents(projectId)
+        ) { animals, weights, health ->
+            val today = LocalDate.now()
+            val byAnimal = weights.groupBy { it.animalId }
+            val rows = animals.filter { it.status == AnimalStatus.ACTIVE }.map { animal ->
+                val list = byAnimal[animal.id].orEmpty().sortedBy { it.date }
+                val latest = list.lastOrNull()
+                val prev = list.getOrNull(list.size - 2)
+                AnimalSummaryRow(
+                    animal = animal,
+                    latestWeight = latest,
+                    previousWeight = prev,
+                    deltaKg = if (latest != null && prev != null) latest.weightKg - prev.weightKg else null,
+                    adgKgPerDay = null,
+                    daysSinceLastWeighing = latest?.let { ChronoUnit.DAYS.between(it.date, today).toInt() },
+                    isOverdueWeighing = false,
+                    calibrationFactor = list.lastOrNull { it.calibrationFactor != null }?.calibrationFactor
                 )
             }
+            val wds = health.groupBy { it.animalId }.mapNotNull { (id, ev) ->
+                CowFormulas.activeMilkWithdrawalEndDate(ev, today)?.let { id to it }
+            }.toMap()
+            QuickAddCowData(projectId, rows, animals.filter { CowFormulas.isDairyMilkingCandidate(it) }, wds)
         }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = QuickAddUiState()
-    )
+    }
+
+    private fun observePoultryContext(projectId: String?) = if (projectId == null) {
+        flowOf(QuickAddPoultryData())
+    } else {
+        combine(
+            poultryRepository.observeBatches(projectId),
+            poultryRepository.observeProjectDailies(projectId),
+            labourInventoryRepository.observeInventoryBalances()
+        ) { batches, dailies, inv ->
+            QuickAddPoultryData(batches, dailies, inv.filter { it.item.category == InventoryCategory.FEED })
+        }
+    }
 
     fun setContextProject(projectId: String?) {
         activeProjectIdFlow.value = projectId
@@ -217,6 +263,67 @@ class QuickAddViewModel @Inject constructor(
                 MilkRecord(animalId = animalId, date = date, amLitres = am, pmLitres = pm)
             }
             if (records.isNotEmpty()) cowCareRepository.saveMilkRecords(records)
+            onSaved()
+        }
+    }
+
+    fun savePoultryDaily(daily: BatchDaily, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            val existing = poultryRepository.getDailyForDate(daily.batchId, daily.date)
+            poultryRepository.saveDaily(if (existing != null) daily.copy(id = existing.id) else daily)
+            onSaved()
+        }
+    }
+
+    fun savePoultryWeighing(
+        batchId: String,
+        sampleCount: Int,
+        totalWeightKg: Double,
+        individualWeightsG: List<Double>,
+        onSaved: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val batch = uiState.value.poultryBatches.firstOrNull { it.id == batchId } ?: return@launch
+            val date = LocalDate.now()
+            val ageDays = ChronoUnit.DAYS.between(batch.placementDate, date).toInt().coerceAtLeast(1)
+            val stats = PoultryFormulas.analyzeIndividualWeightsG(individualWeightsG)
+            val count = stats?.sampleCount ?: sampleCount
+            val kg = stats?.totalWeightKg ?: totalWeightKg
+            val avgG = stats?.avgWeightG ?: PoultryFormulas.sampleAvgWeightG(kg, count) ?: return@launch
+            poultryRepository.saveWeighing(
+                BatchWeighing(
+                    batchId = batchId,
+                    date = date,
+                    ageDays = ageDays,
+                    sampleCount = count,
+                    totalWeightKg = kg,
+                    avgWeightG = avgG,
+                    uniformityPct = stats?.uniformityPct,
+                    cvPct = stats?.cvPct
+                )
+            )
+            onSaved()
+        }
+    }
+
+    fun savePoultryEggs(record: EggRecord, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            poultryCareRepository.saveEggRecord(record)
+            val sale = record.saleAmountMinor
+            val projId = uiState.value.poultryBatches.firstOrNull { it.id == record.batchId }?.projectId
+            if (sale != null && sale > 0L && projId != null) {
+                financeRepository.saveEntry(
+                    LedgerEntry(
+                        projectId = projId,
+                        unitType = UnitType.BATCH,
+                        unitId = record.batchId,
+                        kind = LedgerKind.INCOME,
+                        category = "Egg sales",
+                        amountMinor = sale,
+                        date = record.date
+                    )
+                )
+            }
             onSaved()
         }
     }

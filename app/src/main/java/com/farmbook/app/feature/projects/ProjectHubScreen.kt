@@ -63,7 +63,26 @@ import com.farmbook.app.feature.cow.CowHubViewModel
 import com.farmbook.app.feature.cow.LogMilkBottomSheet
 import com.farmbook.app.feature.cow.WeighGroupBottomSheet
 import com.farmbook.app.feature.cow.cowHubTabItems
+import com.farmbook.app.feature.poultry.AddBatchHealthBottomSheet
+import com.farmbook.app.feature.poultry.FastDailyLogBottomSheet
+import com.farmbook.app.feature.poultry.LogEggsBottomSheet
+import com.farmbook.app.feature.poultry.PoultryHubActions
+import com.farmbook.app.feature.poultry.PoultryHubUiState
+import com.farmbook.app.feature.poultry.PoultryHubViewModel
+import com.farmbook.app.feature.poultry.SampleWeighBottomSheet
+import com.farmbook.app.feature.poultry.StartBatchBottomSheet
+import com.farmbook.app.feature.poultry.poultryHubTabItems
 import kotlinx.coroutines.launch
+
+private enum class PoultryHubSheet {
+    NONE,
+    START_BATCH,
+    DAILY_LOG,
+    SAMPLE_WEIGH,
+    LOG_EGGS,
+    ADD_HEALTH,
+    TABLE
+}
 
 private enum class CowHubSheet {
     NONE,
@@ -82,20 +101,26 @@ fun ProjectHubRoute(
     onBackClick: () -> Unit,
     onQuickAddForProject: (String) -> Unit,
     onAnimalClick: (String, String) -> Unit,
+    onBatchClick: (String, String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProjectHubViewModel = hiltViewModel(),
-    cowViewModel: CowHubViewModel = hiltViewModel()
+    cowViewModel: CowHubViewModel = hiltViewModel(),
+    poultryViewModel: PoultryHubViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cowState by cowViewModel.uiState.collectAsStateWithLifecycle()
+    val poultryState by poultryViewModel.uiState.collectAsStateWithLifecycle()
     ProjectHubScreen(
         state = state,
         cowState = cowState,
+        poultryState = poultryState,
         onBackClick = onBackClick,
         onTabSelected = viewModel::selectTab,
         onQuickAddClick = { onQuickAddForProject(viewModel.projectId) },
         onAnimalClick = { animalId -> onAnimalClick(viewModel.projectId, animalId) },
+        onBatchClick = { batchId -> onBatchClick(viewModel.projectId, batchId) },
         cowViewModel = cowViewModel,
+        poultryViewModel = poultryViewModel,
         modifier = modifier
     )
 }
@@ -104,11 +129,14 @@ fun ProjectHubRoute(
 fun ProjectHubScreen(
     state: ProjectHubUiState,
     cowState: CowHubUiState,
+    poultryState: PoultryHubUiState,
     onBackClick: () -> Unit,
     onTabSelected: (Int) -> Unit,
     onQuickAddClick: () -> Unit,
     onAnimalClick: (String) -> Unit,
+    onBatchClick: (String) -> Unit,
     cowViewModel: CowHubViewModel?,
+    poultryViewModel: PoultryHubViewModel?,
     modifier: Modifier = Modifier
 ) {
     val project = state.project
@@ -136,11 +164,14 @@ fun ProjectHubScreen(
             project = project,
             state = state,
             cowState = cowState,
+            poultryState = poultryState,
             onBackClick = onBackClick,
             onTabSelected = onTabSelected,
             onQuickAddClick = onQuickAddClick,
             onAnimalClick = onAnimalClick,
+            onBatchClick = onBatchClick,
             cowViewModel = cowViewModel,
+            poultryViewModel = poultryViewModel,
             modifier = modifier
         )
     }
@@ -151,11 +182,14 @@ private fun ProjectHubScaffold(
     project: Project,
     state: ProjectHubUiState,
     cowState: CowHubUiState,
+    poultryState: PoultryHubUiState,
     onBackClick: () -> Unit,
     onTabSelected: (Int) -> Unit,
     onQuickAddClick: () -> Unit,
     onAnimalClick: (String) -> Unit,
+    onBatchClick: (String) -> Unit,
     cowViewModel: CowHubViewModel?,
+    poultryViewModel: PoultryHubViewModel?,
     modifier: Modifier = Modifier
 ) {
     val accent = FarmTheme.projectAccent(project.type)
@@ -163,8 +197,10 @@ private fun ProjectHubScaffold(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var cowSheet by remember { mutableStateOf(CowHubSheet.NONE) }
+    var poultrySheet by remember { mutableStateOf(PoultryHubSheet.NONE) }
     var milkPeriod by remember { mutableStateOf(ChartPeriod.D30) }
     var tableRows by remember { mutableStateOf<List<ChartTableRow>>(emptyList()) }
+    var tableHeaders by remember { mutableStateOf(Triple("", "", null as String?)) }
     val collapsed by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 40 }
     }
@@ -175,6 +211,11 @@ private fun ProjectHubScaffold(
     val healthSavedMsg = stringResource(R.string.cow_health_saved)
     val feedSavedMsg = stringResource(R.string.cow_feed_saved)
     val weighGroupDoneMsg = stringResource(R.string.cow_weigh_group_done)
+    val batchSavedMsg = stringResource(R.string.poultry_batch_saved)
+    val dailySavedMsg = stringResource(R.string.poultry_daily_saved)
+    val weighSavedMsg = stringResource(R.string.poultry_weigh_saved)
+    val eggsSavedMsg = stringResource(R.string.poultry_eggs_saved)
+    val pHealthSavedMsg = stringResource(R.string.poultry_health_saved)
 
     val cowActions = remember(cowViewModel, onAnimalClick) {
         CowHubActions(
@@ -194,6 +235,25 @@ private fun ProjectHubScaffold(
             onOpenMoneyTable = { rows ->
                 tableRows = rows
                 cowSheet = CowHubSheet.MONEY_TABLE
+            }
+        )
+    }
+
+    val poultryActions = remember(poultryViewModel, onBatchClick) {
+        PoultryHubActions(
+            onBatchClick = onBatchClick,
+            onOpenStartBatch = { poultrySheet = PoultryHubSheet.START_BATCH },
+            onOpenDailyLog = { poultrySheet = PoultryHubSheet.DAILY_LOG },
+            onOpenSampleWeigh = { poultrySheet = PoultryHubSheet.SAMPLE_WEIGH },
+            onOpenLogEggs = { poultrySheet = PoultryHubSheet.LOG_EGGS },
+            onOpenAddHealth = { poultrySheet = PoultryHubSheet.ADD_HEALTH },
+            onLoadVaccinePlan = { bId -> poultryViewModel?.loadStandardVaccineSchedule(bId) },
+            onToggleHealthDone = { ev -> poultryViewModel?.toggleHealthDone(ev) },
+            onStatusFilterChange = { st -> poultryViewModel?.setStatusFilter(st) },
+            onOpenTable = { title, primary, secondary, rows ->
+                tableHeaders = Triple(title, primary, secondary)
+                tableRows = rows
+                poultrySheet = PoultryHubSheet.TABLE
             }
         )
     }
@@ -234,15 +294,21 @@ private fun ProjectHubScaffold(
             contentPadding = PaddingValues(FarmTheme.spacing.screenPadding),
             verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.md)
         ) {
-            if (project.type == ProjectModuleType.COW && activeTab != null) {
-                cowHubTabItems(
+            when {
+                project.type == ProjectModuleType.COW && activeTab != null -> cowHubTabItems(
                     tabKey = activeTab.key,
                     state = cowState,
                     milkPeriod = milkPeriod,
                     actions = cowActions
                 )
-            } else {
-                item(key = "hub_summary") {
+
+                project.type == ProjectModuleType.POULTRY && activeTab != null -> poultryHubTabItems(
+                    tabKey = activeTab.key,
+                    state = poultryState,
+                    actions = poultryActions
+                )
+
+                else -> item(key = "hub_summary") {
                     FarmCard(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = activeTab?.let { stringResource(it.labelRes) } ?: project.name,
@@ -299,6 +365,101 @@ private fun ProjectHubScaffold(
                 cowViewModel.saveFeedLog(log, createExp)
                 scope.launch { snackbarHostState.showSnackbar(feedSavedMsg) }
             }
+        )
+    }
+
+    if (poultryViewModel != null) {
+        PoultryHubSheetsHost(
+            sheet = poultrySheet,
+            projectId = project.id,
+            poultryState = poultryState,
+            tableHeaders = tableHeaders,
+            tableRows = tableRows,
+            onDismiss = { poultrySheet = PoultryHubSheet.NONE },
+            onSaveBatch = { batch ->
+                poultryViewModel.saveBatch(batch)
+                scope.launch { snackbarHostState.showSnackbar(batchSavedMsg) }
+            },
+            onSaveDaily = { daily, feedItemId ->
+                poultryViewModel.saveDaily(daily, feedItemId)
+                scope.launch { snackbarHostState.showSnackbar(dailySavedMsg) }
+            },
+            onSaveWeighing = { bId, cnt, kg, list ->
+                poultryViewModel.saveWeighing(bId, cnt, kg, list)
+                scope.launch { snackbarHostState.showSnackbar(weighSavedMsg) }
+            },
+            onSaveEggs = { rec ->
+                poultryViewModel.saveEggRecord(rec)
+                scope.launch { snackbarHostState.showSnackbar(eggsSavedMsg) }
+            },
+            onSaveHealth = { ev ->
+                poultryViewModel.saveHealthEvent(ev)
+                scope.launch { snackbarHostState.showSnackbar(pHealthSavedMsg) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PoultryHubSheetsHost(
+    sheet: PoultryHubSheet,
+    projectId: String,
+    poultryState: PoultryHubUiState,
+    tableHeaders: Triple<String, String, String?>,
+    tableRows: List<ChartTableRow>,
+    onDismiss: () -> Unit,
+    onSaveBatch: (com.farmbook.app.domain.model.Batch) -> Unit,
+    onSaveDaily: (com.farmbook.app.domain.model.BatchDaily, String?) -> Unit,
+    onSaveWeighing: (String, Int, Double, List<Double>) -> Unit,
+    onSaveEggs: (com.farmbook.app.domain.model.EggRecord) -> Unit,
+    onSaveHealth: (com.farmbook.app.domain.model.BatchHealthEvent) -> Unit
+) {
+    when (sheet) {
+        PoultryHubSheet.NONE -> Unit
+
+        PoultryHubSheet.START_BATCH -> StartBatchBottomSheet(
+            projectId = projectId,
+            currencyCode = poultryState.currencyCode,
+            onDismiss = onDismiss,
+            onSave = onSaveBatch
+        )
+
+        PoultryHubSheet.DAILY_LOG -> FastDailyLogBottomSheet(
+            batches = poultryState.batches,
+            existingDailies = poultryState.dailies,
+            feedInventory = poultryState.feedInventory,
+            preselectedBatchId = null,
+            onDismiss = onDismiss,
+            onSave = onSaveDaily
+        )
+
+        PoultryHubSheet.SAMPLE_WEIGH -> SampleWeighBottomSheet(
+            batches = poultryState.batches,
+            preselectedBatchId = null,
+            onDismiss = onDismiss,
+            onSave = onSaveWeighing
+        )
+
+        PoultryHubSheet.LOG_EGGS -> LogEggsBottomSheet(
+            batches = poultryState.batches,
+            currencyCode = poultryState.currencyCode,
+            onDismiss = onDismiss,
+            onSave = onSaveEggs
+        )
+
+        PoultryHubSheet.ADD_HEALTH -> AddBatchHealthBottomSheet(
+            batches = poultryState.batches,
+            currencyCode = poultryState.currencyCode,
+            onDismiss = onDismiss,
+            onSave = onSaveHealth
+        )
+
+        PoultryHubSheet.TABLE -> ChartTableBottomSheet(
+            title = tableHeaders.first,
+            primaryHeader = tableHeaders.second,
+            secondaryHeader = tableHeaders.third,
+            rows = tableRows,
+            onDismiss = onDismiss
         )
     }
 }

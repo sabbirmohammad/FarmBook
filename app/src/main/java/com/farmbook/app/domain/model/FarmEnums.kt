@@ -139,6 +139,23 @@ enum class HealthEventType {
     DEATH
 }
 
+enum class PoultryBatchType {
+    BROILER,
+    LAYER,
+    DUCK
+}
+
+enum class BatchStatus {
+    ACTIVE,
+    CLOSED
+}
+
+enum class BatchHealthEventType {
+    VACCINE,
+    MEDICINE,
+    BIOSECURITY
+}
+
 fun ProjectModuleType.toColorKey(): String = when (this) {
     ProjectModuleType.COW -> "cow"
     ProjectModuleType.POULTRY -> "poultry"
