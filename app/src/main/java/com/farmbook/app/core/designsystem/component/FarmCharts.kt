@@ -52,9 +52,9 @@ fun PairedColumnChart(
     labels: List<String>,
     primarySeries: List<Double>,
     secondarySeries: List<Double>,
+    modifier: Modifier = Modifier,
     primaryColor: Color = FarmTheme.colors.gain,
-    secondaryColor: Color = FarmTheme.colors.loss,
-    modifier: Modifier = Modifier
+    secondaryColor: Color = FarmTheme.colors.loss
 ) {
     if (labels.isEmpty() || primarySeries.isEmpty()) return
     val modelProducer = remember { CartesianChartModelProducer() }
@@ -152,8 +152,8 @@ fun VicoLineChart(labels: List<String>, values: List<Double>, lineColor: Color, 
 @Composable
 fun HorizontalBreakdownBars(
     items: List<Triple<String, Long, String>>,
-    barColor: Color = FarmTheme.colors.brand,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    barColor: Color = FarmTheme.colors.brand
 ) {
     val total = items.sumOf { it.second }.coerceAtLeast(1L)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {

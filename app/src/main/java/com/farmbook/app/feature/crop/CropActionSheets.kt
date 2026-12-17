@@ -446,7 +446,7 @@ private fun FertilizerNpkFields(
         OutlinedTextField(
             value = nText,
             onValueChange = onNChange,
-            label = { Text("N %") },
+            label = { Text(stringResource(R.string.crop_n_pct_label)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             modifier = Modifier.weight(1f)
@@ -454,7 +454,7 @@ private fun FertilizerNpkFields(
         OutlinedTextField(
             value = pText,
             onValueChange = onPChange,
-            label = { Text("P %") },
+            label = { Text(stringResource(R.string.crop_p_pct_label)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             modifier = Modifier.weight(1f)
@@ -462,7 +462,7 @@ private fun FertilizerNpkFields(
         OutlinedTextField(
             value = kText,
             onValueChange = onKChange,
-            label = { Text("K %") },
+            label = { Text(stringResource(R.string.crop_k_pct_label)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             modifier = Modifier.weight(1f)

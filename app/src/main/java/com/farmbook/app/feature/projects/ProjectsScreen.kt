@@ -52,6 +52,7 @@ import com.farmbook.app.core.designsystem.component.FarmBottomSheet
 import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.ProjectCard
 import com.farmbook.app.core.designsystem.component.SecondaryButton
+import com.farmbook.app.core.designsystem.component.SkeletonLoadingList
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 
@@ -121,9 +122,7 @@ fun ProjectsScreen(
         )
 
         if (state.isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = FarmTheme.colors.brand)
-            }
+            SkeletonLoadingList(modifier = Modifier.fillMaxSize())
         } else if (state.items.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(

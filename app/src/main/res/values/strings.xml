@@ -577,7 +577,7 @@
     <string name="fish_sample_total_kg">Total sample weight (kg)</string>
     <string name="fish_sample_saved">Growth sample saved</string>
     <string name="fish_feed_add">Log pond feed</string>
-    <string name="fish_feed_protein_pct">Protein % (optional)</string>
+    <string name="fish_feed_protein_pct" formatted="false">Protein % (optional)</string>
     <string name="fish_feed_saved">Fish feed logged</string>
     <string name="fish_event_add">Log pond event</string>
     <string name="fish_event_action_label">Product or action</string>
@@ -770,4 +770,13 @@
     <string name="backup_error_newer_schema">Update FarmBook to restore this backup.</string>
     <string name="backup_error_damaged">This backup file is damaged or incomplete. Try an earlier backup.</string>
     <string name="backup_error_drive_setup">Google Drive OAuth client IDs are not configured in local.properties yet. Use local .farmbook export/import now, or add Google OAuth credentials.</string>
+
+    <!-- Phase 11: Extracted labels -->
+    <string name="cow_dam_chip">Dam: %1$s</string>
+    <string name="cow_sire_chip">Sire: %1$s</string>
+    <string name="crop_n_pct_label" formatted="false">N %</string>
+    <string name="crop_p_pct_label" formatted="false">P %</string>
+    <string name="crop_k_pct_label" formatted="false">K %</string>
+    <string name="unit_gram_short">g</string>
+    <string name="today_vs_last_month">vs last mo</string>
 </resources>

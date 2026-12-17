@@ -46,12 +46,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
 import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.designsystem.component.AnimatedDeltaPill
 import com.farmbook.app.core.designsystem.component.DeltaDirection
-import com.farmbook.app.core.designsystem.component.DeltaPill
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.OfflineChip
 import com.farmbook.app.core.designsystem.component.ProjectCard
+import com.farmbook.app.core.designsystem.component.SkeletonLoadingList
 import com.farmbook.app.core.designsystem.component.showUndoSnackbar
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
@@ -106,14 +107,7 @@ fun TodayScreen(
     modifier: Modifier = Modifier
 ) {
     if (state.isLoading) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(FarmTheme.colors.bg),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(color = FarmTheme.colors.brand)
-        }
+        SkeletonLoadingList(modifier = modifier.fillMaxSize().background(FarmTheme.colors.bg))
         return
     }
 
@@ -296,10 +290,10 @@ private fun FarmProfitCard(state: TodayUiState, modifier: Modifier = Modifier) {
                 )
                 if (hasHistory) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    DeltaPill(
+                    AnimatedDeltaPill(
                         text = MoneyFormatter.format(deltaMinor, state.currencyCode, showSign = true),
                         direction = dir,
-                        caption = "vs last mo"
+                        caption = stringResource(R.string.today_vs_last_month)
                     )
                 }
             }

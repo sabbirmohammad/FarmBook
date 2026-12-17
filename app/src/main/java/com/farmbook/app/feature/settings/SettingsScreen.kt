@@ -384,7 +384,7 @@ private fun StandardCurveEditRow(curve: StandardCurve, onSave: (Double) -> Unit)
             OutlinedTextField(
                 value = wtText,
                 onValueChange = { wtText = it },
-                label = { Text("g") },
+                label = { Text(stringResource(R.string.unit_gram_short)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier.width(96.dp)

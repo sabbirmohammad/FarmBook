@@ -222,7 +222,7 @@ fun TapeDial(
     }
 
     val formattedCurrent = formatOneDecimal(animatableDisplay.value.toDouble().coerceIn(displayMin, displayMax))
-    val a11yModifier = rememberTapeDialSemantics(
+    val a11yModifier = Modifier.tapeDialSemantics(
         label = label,
         stateText = "$formattedCurrent ${unit.symbol}",
         displayValue = displayValue,
@@ -233,7 +233,7 @@ fun TapeDial(
         }
     )
 
-    FarmCard(modifier = modifier.fillMaxWidth().then(a11yModifier)) {
+    FarmCard(modifier = modifier.then(a11yModifier).fillMaxWidth()) {
         TapeDialHeader(
             label = label,
             unit = unit,
@@ -291,7 +291,7 @@ fun TapeDial(
 }
 
 @Composable
-private fun rememberTapeDialSemantics(
+private fun Modifier.tapeDialSemantics(
     label: String,
     stateText: String,
     displayValue: Double,
@@ -303,7 +303,7 @@ private fun rememberTapeDialSemantics(
     val incMajorLabel = stringResource(R.string.tape_dial_step_inc_major)
     val decMajorLabel = stringResource(R.string.tape_dial_step_dec_major)
 
-    return Modifier.semantics(mergeDescendants = false) {
+    return semantics(mergeDescendants = false) {
         contentDescription = label
         stateDescription = stateText
         progressBarRangeInfo = ProgressBarRangeInfo(

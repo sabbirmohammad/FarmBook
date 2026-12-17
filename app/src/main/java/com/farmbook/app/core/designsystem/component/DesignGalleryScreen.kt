@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
  * Hidden gallery screen inspecting every Field Instrument token and component in light/dark/high-sun/200% font.
  */
 @Composable
-fun DesignGalleryScreen(onBackClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+fun DesignGalleryScreen(modifier: Modifier = Modifier, onBackClick: (() -> Unit)? = null) {
     var darkTheme by remember { mutableStateOf(false) }
     var highSun by remember { mutableStateOf(false) }
     var largeFont by remember { mutableStateOf(false) }

@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteException
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import androidx.core.graphics.scale
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -349,7 +350,7 @@ class FarmbookArchiveManager @Inject constructor(
         try {
             val scale = (MAX_IMAGE_EDGE_PX.toFloat() / maxOf(bmp.width, bmp.height)).coerceAtMost(1f)
             val finalBmp = if (scale < 1f) {
-                Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
+                bmp.scale((bmp.width * scale).toInt(), (bmp.height * scale).toInt())
             } else {
                 bmp
             }

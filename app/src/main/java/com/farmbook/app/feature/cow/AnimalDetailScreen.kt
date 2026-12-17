@@ -314,14 +314,14 @@ private fun AnimalHeroBanner(animal: Animal, dam: Animal?, sire: Animal?, onNavi
                         FilterChip(
                             selected = false,
                             onClick = { onNavigateToAnimal(parent.id) },
-                            label = { Text("Dam: ${parent.tag}") }
+                            label = { Text(stringResource(R.string.cow_dam_chip, parent.tag)) }
                         )
                     }
                     sire?.let { parent ->
                         FilterChip(
                             selected = false,
                             onClick = { onNavigateToAnimal(parent.id) },
-                            label = { Text("Sire: ${parent.tag}") }
+                            label = { Text(stringResource(R.string.cow_sire_chip, parent.tag)) }
                         )
                     }
                 }

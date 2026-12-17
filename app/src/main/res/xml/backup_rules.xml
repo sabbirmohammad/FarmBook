@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <include domain="sharedpref" path="." />
-    <include domain="datastore" path="." />
-    <exclude domain="database" path="farmbook.db-wal" />
-    <exclude domain="database" path="farmbook.db-shm" />
-    <exclude domain="file" path="backups/" />
-    <exclude domain="file" path="reports/" />
+    <include domain="file" path="datastore/" />
 </full-backup-content>
