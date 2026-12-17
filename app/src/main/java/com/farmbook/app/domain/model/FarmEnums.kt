@@ -180,6 +180,46 @@ enum class PondEventType {
     MORTALITY
 }
 
+enum class PlotOwnership {
+    OWN,
+    LEASED
+}
+
+enum class CropStage(val stepIndex: Int) {
+    GERMINATION(0),
+    VEGETATIVE(1),
+    FLOWERING(2),
+    GRAIN_FILL(3),
+    MATURITY(4)
+}
+
+enum class CropCycleStatus {
+    PREP,
+    GROWING,
+    HARVESTED,
+    CLOSED
+}
+
+enum class CropActivityType {
+    LAND_PREP,
+    SOWING,
+    IRRIGATION,
+    FERTILIZER,
+    PESTICIDE,
+    HERBICIDE,
+    WEEDING,
+    PRUNING,
+    OTHER
+}
+
+enum class ScoutingKind {
+    PEST,
+    DISEASE,
+    WEED,
+    NUTRIENT,
+    OTHER
+}
+
 fun ProjectModuleType.toColorKey(): String = when (this) {
     ProjectModuleType.COW -> "cow"
     ProjectModuleType.POULTRY -> "poultry"

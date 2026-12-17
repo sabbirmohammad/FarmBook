@@ -51,6 +51,8 @@ import com.farmbook.app.domain.module.QuickAction
 import com.farmbook.app.feature.cow.AddAnimalBottomSheet
 import com.farmbook.app.feature.cow.LogMilkBottomSheet
 import com.farmbook.app.feature.cow.RecordWeightBottomSheet
+import com.farmbook.app.feature.crop.AddCropActivityBottomSheet
+import com.farmbook.app.feature.crop.AddScoutingBottomSheet
 import com.farmbook.app.feature.fish.AddFishFeedBottomSheet
 import com.farmbook.app.feature.fish.AddSamplingBottomSheet
 import com.farmbook.app.feature.fish.AddWaterTestBottomSheet
@@ -71,7 +73,9 @@ private enum class QuickAddMode(val titleRes: Int) {
     POULTRY_EGGS(R.string.qa_log_eggs),
     FISH_WATER(R.string.qa_water_test),
     FISH_SAMPLE(R.string.qa_fish_sampling),
-    FISH_FEED(R.string.qa_fish_feed)
+    FISH_FEED(R.string.qa_fish_feed),
+    CROP_ACTIVITY(R.string.qa_crop_activity),
+    CROP_SCOUT(R.string.qa_crop_scouting)
 }
 
 private val quickAddModeById = mapOf(
@@ -86,7 +90,9 @@ private val quickAddModeById = mapOf(
     "poultry_eggs" to QuickAddMode.POULTRY_EGGS,
     "fish_water" to QuickAddMode.FISH_WATER,
     "fish_sample" to QuickAddMode.FISH_SAMPLE,
-    "fish_feed" to QuickAddMode.FISH_FEED
+    "fish_feed" to QuickAddMode.FISH_FEED,
+    "crop_activity" to QuickAddMode.CROP_ACTIVITY,
+    "crop_scout" to QuickAddMode.CROP_SCOUT
 )
 
 @Composable
@@ -111,6 +117,8 @@ fun QuickAddModalSheet(
     val fishWaterMsg = stringResource(R.string.fish_water_saved)
     val fishSampleMsg = stringResource(R.string.fish_sample_saved)
     val fishFeedMsg = stringResource(R.string.fish_feed_saved)
+    val cropActMsg = stringResource(R.string.crop_activity_saved)
+    val cropScoutMsg = stringResource(R.string.crop_scouting_saved)
 
     if (handleDirectModuleQuickAdd(
             mode = mode,
@@ -128,7 +136,9 @@ fun QuickAddModalSheet(
                 pEggsSavedMsg,
                 fishWaterMsg,
                 fishSampleMsg,
-                fishFeedMsg
+                fishFeedMsg,
+                cropActMsg,
+                cropScoutMsg
             )
         )
     ) {
@@ -465,6 +475,18 @@ private fun handleDirectModuleQuickAdd(
         true
     }
 
+    else -> handleFishAndCropQuickAdd(mode, state, viewModel, onDismiss, onFeedback, messages)
+}
+
+@Composable
+private fun handleFishAndCropQuickAdd(
+    mode: QuickAddMode,
+    state: QuickAddUiState,
+    viewModel: QuickAddViewModel,
+    onDismiss: () -> Unit,
+    onFeedback: (String) -> Unit,
+    messages: List<String>
+): Boolean = when (mode) {
     QuickAddMode.FISH_WATER -> {
         AddWaterTestBottomSheet(
             ponds = state.fishPonds,
@@ -494,6 +516,29 @@ private fun handleDirectModuleQuickAdd(
             currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = { log, _ -> viewModel.saveFishFeed(log) { onFeedback(messages[8]) } }
+        )
+        true
+    }
+
+    QuickAddMode.CROP_ACTIVITY -> {
+        AddCropActivityBottomSheet(
+            cycles = state.cropCycles,
+            plots = state.cropPlots,
+            preselectedCycleId = null,
+            currencyCode = state.currencyCode,
+            onDismiss = onDismiss,
+            onSave = { act -> viewModel.saveCropActivity(act) { onFeedback(messages[9]) } }
+        )
+        true
+    }
+
+    QuickAddMode.CROP_SCOUT -> {
+        AddScoutingBottomSheet(
+            cycles = state.cropCycles,
+            plots = state.cropPlots,
+            preselectedCycleId = null,
+            onDismiss = onDismiss,
+            onSave = { sc -> viewModel.saveCropScouting(sc) { onFeedback(messages[10]) } }
         )
         true
     }

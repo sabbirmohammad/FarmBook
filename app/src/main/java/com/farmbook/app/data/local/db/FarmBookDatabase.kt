@@ -5,6 +5,8 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.farmbook.app.data.local.dao.AnimalDao
 import com.farmbook.app.data.local.dao.CowEventDao
+import com.farmbook.app.data.local.dao.CropCareDao
+import com.farmbook.app.data.local.dao.CropDao
 import com.farmbook.app.data.local.dao.FarmDao
 import com.farmbook.app.data.local.dao.FishCareDao
 import com.farmbook.app.data.local.dao.FishDao
@@ -25,6 +27,9 @@ import com.farmbook.app.data.local.entity.BatchWeighingEntity
 import com.farmbook.app.data.local.entity.BreedingEventEntity
 import com.farmbook.app.data.local.entity.CapitalAssetEntity
 import com.farmbook.app.data.local.entity.CategoryEntity
+import com.farmbook.app.data.local.entity.CropActivityEntity
+import com.farmbook.app.data.local.entity.CropCycleEntity
+import com.farmbook.app.data.local.entity.CropHarvestEntity
 import com.farmbook.app.data.local.entity.CycleEntity
 import com.farmbook.app.data.local.entity.EggRecordEntity
 import com.farmbook.app.data.local.entity.FarmEntity
@@ -38,10 +43,14 @@ import com.farmbook.app.data.local.entity.InventoryItemEntity
 import com.farmbook.app.data.local.entity.LedgerEntryEntity
 import com.farmbook.app.data.local.entity.MilkRecordEntity
 import com.farmbook.app.data.local.entity.NoteEntity
+import com.farmbook.app.data.local.entity.PlotEntity
 import com.farmbook.app.data.local.entity.PondEntity
 import com.farmbook.app.data.local.entity.PondEventEntity
 import com.farmbook.app.data.local.entity.ProjectEntity
+import com.farmbook.app.data.local.entity.RainfallEntity
 import com.farmbook.app.data.local.entity.SafeRangeEntity
+import com.farmbook.app.data.local.entity.ScoutingEntity
+import com.farmbook.app.data.local.entity.SoilTestEntity
 import com.farmbook.app.data.local.entity.StandardCurveEntity
 import com.farmbook.app.data.local.entity.StockMovementEntity
 import com.farmbook.app.data.local.entity.StockingEntity
@@ -88,9 +97,16 @@ import com.farmbook.app.data.local.entity.WorkerEntity
         FishSamplingEntity::class,
         FishFeedLogEntity::class,
         PondEventEntity::class,
-        FishHarvestEntity::class
+        FishHarvestEntity::class,
+        PlotEntity::class,
+        CropCycleEntity::class,
+        CropActivityEntity::class,
+        ScoutingEntity::class,
+        RainfallEntity::class,
+        SoilTestEntity::class,
+        CropHarvestEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(
@@ -98,7 +114,8 @@ import com.farmbook.app.data.local.entity.WorkerEntity
     OpsConverters::class,
     CowConverters::class,
     PoultryConverters::class,
-    FishConverters::class
+    FishConverters::class,
+    CropConverters::class
 )
 abstract class FarmBookDatabase : RoomDatabase() {
     abstract fun farmDao(): FarmDao
@@ -112,6 +129,8 @@ abstract class FarmBookDatabase : RoomDatabase() {
     abstract fun poultryCareDao(): PoultryCareDao
     abstract fun fishDao(): FishDao
     abstract fun fishCareDao(): FishCareDao
+    abstract fun cropDao(): CropDao
+    abstract fun cropCareDao(): CropCareDao
 
     companion object {
         const val DB_NAME = "farmbook.db"

@@ -249,4 +249,110 @@ object DatabaseMigrations {
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_fish_harvests_deletedAt` ON `fish_harvests` (`deletedAt`)")
     }
+
+    val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            createCropBaseTables(db)
+            createCropCareTables(db)
+        }
+    }
+
+    private fun createCropBaseTables(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `plots` (" +
+                "`id` TEXT NOT NULL, `projectId` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`areaSqm` REAL NOT NULL, `areaDisplayUnit` TEXT NOT NULL, `soilType` TEXT, " +
+                "`irrigationSource` TEXT, `ownership` TEXT NOT NULL, `leaseCostMinor` INTEGER, " +
+                "`lat` REAL, `lng` REAL, `boundaryJson` TEXT, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`projectId`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_plots_projectId` ON `plots` (`projectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_plots_deletedAt` ON `plots` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `crop_cycles` (" +
+                "`id` TEXT NOT NULL, `plotId` TEXT NOT NULL, `crop` TEXT NOT NULL, " +
+                "`variety` TEXT, `season` TEXT NOT NULL, `sowDateEpochDay` INTEGER, " +
+                "`expectedHarvestDateEpochDay` INTEGER, `seedQtyKg` REAL, `seedCostMinor` INTEGER, " +
+                "`stage` TEXT NOT NULL, `status` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`plotId`) REFERENCES `plots`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_crop_cycles_plotId` ON `crop_cycles` (`plotId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_crop_cycles_status` ON `crop_cycles` (`status`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_crop_cycles_deletedAt` ON `crop_cycles` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `crop_activities` (" +
+                "`id` TEXT NOT NULL, `cycleId` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, " +
+                "`type` TEXT NOT NULL, `product` TEXT, `dose` TEXT, `qty` REAL, `unit` TEXT, " +
+                "`nPct` REAL, `pPct` REAL, `kPct` REAL, `hours` REAL, `costMinor` INTEGER, " +
+                "`phiDays` INTEGER, `note` TEXT, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`cycleId`) REFERENCES `crop_cycles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_crop_activities_cycleId` ON `crop_activities` (`cycleId`)")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_crop_activities_dateEpochDay` ON `crop_activities` (`dateEpochDay`)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_crop_activities_deletedAt` ON `crop_activities` (`deletedAt`)")
+    }
+
+    private fun createCropCareTables(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `scoutings` (" +
+                "`id` TEXT NOT NULL, `cycleId` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, " +
+                "`kind` TEXT NOT NULL, `severity1to5` INTEGER NOT NULL, `lat` REAL, `lng` REAL, " +
+                "`photoUri` TEXT, `note` TEXT, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`cycleId`) REFERENCES `crop_cycles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_scoutings_cycleId` ON `scoutings` (`cycleId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_scoutings_dateEpochDay` ON `scoutings` (`dateEpochDay`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_scoutings_deletedAt` ON `scoutings` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `rainfalls` (" +
+                "`id` TEXT NOT NULL, `projectId` TEXT NOT NULL, `plotId` TEXT, " +
+                "`dateEpochDay` INTEGER NOT NULL, `mm` REAL NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`projectId`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_rainfalls_projectId` ON `rainfalls` (`projectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_rainfalls_dateEpochDay` ON `rainfalls` (`dateEpochDay`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_rainfalls_deletedAt` ON `rainfalls` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `soil_tests` (" +
+                "`id` TEXT NOT NULL, `plotId` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, " +
+                "`ph` REAL NOT NULL, `nKgHa` REAL, `pKgHa` REAL, `kKgHa` REAL, " +
+                "`organicCarbonPct` REAL, `ecDsM` REAL, `lab` TEXT, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`plotId`) REFERENCES `plots`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_soil_tests_plotId` ON `soil_tests` (`plotId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_soil_tests_dateEpochDay` ON `soil_tests` (`dateEpochDay`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_soil_tests_deletedAt` ON `soil_tests` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `crop_harvests` (" +
+                "`id` TEXT NOT NULL, `cycleId` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, " +
+                "`qtyKg` REAL NOT NULL, `moisturePct` REAL, `grade` TEXT, `storageLocation` TEXT, " +
+                "`soldQtyKg` REAL, `pricePerKgMinor` INTEGER, `totalRevenueMinor` INTEGER NOT NULL, " +
+                "`buyer` TEXT, `lossQtyKg` REAL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`cycleId`) REFERENCES `crop_cycles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_crop_harvests_cycleId` ON `crop_harvests` (`cycleId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_crop_harvests_dateEpochDay` ON `crop_harvests` (`dateEpochDay`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_crop_harvests_deletedAt` ON `crop_harvests` (`deletedAt`)")
+    }
 }

@@ -13,15 +13,20 @@ import com.farmbook.app.domain.model.AttendanceStatus
 import com.farmbook.app.domain.model.BatchHealthEventType
 import com.farmbook.app.domain.model.BatchStatus
 import com.farmbook.app.domain.model.BreedingEventType
+import com.farmbook.app.domain.model.CropActivityType
+import com.farmbook.app.domain.model.CropCycleStatus
+import com.farmbook.app.domain.model.CropStage
 import com.farmbook.app.domain.model.HealthEventType
 import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.OwnerType
 import com.farmbook.app.domain.model.PayType
+import com.farmbook.app.domain.model.PlotOwnership
 import com.farmbook.app.domain.model.PondCycleStatus
 import com.farmbook.app.domain.model.PondEventType
 import com.farmbook.app.domain.model.PoultryBatchType
 import com.farmbook.app.domain.model.ProjectStatus
+import com.farmbook.app.domain.model.ScoutingKind
 import com.farmbook.app.domain.model.StockReason
 import com.farmbook.app.domain.model.SyncState
 import com.farmbook.app.domain.model.TaskSource
@@ -155,4 +160,26 @@ class FishConverters {
     @TypeConverter fun fromPondEventType(v: PondEventType): String = v.name
 
     @TypeConverter fun toPondEventType(v: String): PondEventType = PondEventType.valueOf(v)
+}
+
+class CropConverters {
+    @TypeConverter fun fromPlotOwnership(v: PlotOwnership): String = v.name
+
+    @TypeConverter fun toPlotOwnership(v: String): PlotOwnership = PlotOwnership.valueOf(v)
+
+    @TypeConverter fun fromCropStage(v: CropStage): String = v.name
+
+    @TypeConverter fun toCropStage(v: String): CropStage = CropStage.valueOf(v)
+
+    @TypeConverter fun fromCropCycleStatus(v: CropCycleStatus): String = v.name
+
+    @TypeConverter fun toCropCycleStatus(v: String): CropCycleStatus = CropCycleStatus.valueOf(v)
+
+    @TypeConverter fun fromCropActivityType(v: CropActivityType): String = v.name
+
+    @TypeConverter fun toCropActivityType(v: String): CropActivityType = CropActivityType.valueOf(v)
+
+    @TypeConverter fun fromScoutingKind(v: ScoutingKind): String = v.name
+
+    @TypeConverter fun toScoutingKind(v: String): ScoutingKind = ScoutingKind.valueOf(v)
 }

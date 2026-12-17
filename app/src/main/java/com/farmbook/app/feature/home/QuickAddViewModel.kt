@@ -17,6 +17,8 @@ import com.farmbook.app.domain.model.AnimalWeight
 import com.farmbook.app.domain.model.Batch
 import com.farmbook.app.domain.model.BatchDaily
 import com.farmbook.app.domain.model.BatchWeighing
+import com.farmbook.app.domain.model.CropActivity
+import com.farmbook.app.domain.model.CropCycle
 import com.farmbook.app.domain.model.Cycle
 import com.farmbook.app.domain.model.EggRecord
 import com.farmbook.app.domain.model.FishFeedLog
@@ -26,23 +28,20 @@ import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.MilkRecord
+import com.farmbook.app.domain.model.Plot
 import com.farmbook.app.domain.model.Pond
 import com.farmbook.app.domain.model.Project
+import com.farmbook.app.domain.model.Scouting
 import com.farmbook.app.domain.model.TaskItem
 import com.farmbook.app.domain.model.TaskSource
 import com.farmbook.app.domain.model.UnitType
 import com.farmbook.app.domain.model.WaterQuality
 import com.farmbook.app.domain.module.ProjectModuleRegistry
 import com.farmbook.app.domain.module.QuickAction
-import com.farmbook.app.domain.repository.CowCareRepository
-import com.farmbook.app.domain.repository.CowRepository
+import com.farmbook.app.domain.repository.FarmModuleRepositories
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
-import com.farmbook.app.domain.repository.FishCareRepository
-import com.farmbook.app.domain.repository.FishRepository
 import com.farmbook.app.domain.repository.LabourInventoryRepository
-import com.farmbook.app.domain.repository.PoultryCareRepository
-import com.farmbook.app.domain.repository.PoultryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import com.farmbook.app.feature.cow.AnimalSummaryRow
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -76,6 +75,9 @@ data class QuickAddUiState(
     val fishPonds: List<Pond> = emptyList(),
     val fishCycles: List<Cycle> = emptyList(),
     val fishProjectId: String? = null,
+    val cropPlots: List<Plot> = emptyList(),
+    val cropCycles: List<CropCycle> = emptyList(),
+    val cropProjectId: String? = null,
     val prioritizedActions: List<QuickAction> = emptyList()
 )
 
@@ -98,17 +100,18 @@ private data class QuickAddFishData(
     val cycles: List<Cycle> = emptyList()
 )
 
+private data class QuickAddCropData(
+    val projectId: String? = null,
+    val plots: List<Plot> = emptyList(),
+    val cycles: List<CropCycle> = emptyList()
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class QuickAddViewModel @Inject constructor(
     private val farmRepository: FarmRepository,
     private val financeRepository: FinanceRepository,
-    private val cowRepository: CowRepository,
-    private val cowCareRepository: CowCareRepository,
-    private val poultryRepository: PoultryRepository,
-    private val poultryCareRepository: PoultryCareRepository,
-    private val fishRepository: FishRepository,
-    private val fishCareRepository: FishCareRepository,
+    private val modules: FarmModuleRepositories,
     private val labourInventoryRepository: LabourInventoryRepository,
     private val moduleRegistry: ProjectModuleRegistry,
     preferencesRepository: UserPreferencesRepository
@@ -129,13 +132,15 @@ class QuickAddViewModel @Inject constructor(
         val cowProj = selectModuleProject(projects, activeProject, ProjectModuleType.COW)
         val poultryProj = selectModuleProject(projects, activeProject, ProjectModuleType.POULTRY)
         val fishProj = selectModuleProject(projects, activeProject, ProjectModuleType.FISH)
+        val cropProj = selectModuleProject(projects, activeProject, ProjectModuleType.CROP)
         val actions = buildPrioritizedActions(projects, activeProject)
 
         combine(
             observeCowContext(cowProj?.id),
             observePoultryContext(poultryProj?.id),
-            observeFishContext(fishProj?.id)
-        ) { cowData, poultryData, fishData ->
+            observeFishContext(fishProj?.id),
+            observeCropContext(cropProj?.id)
+        ) { cowData, poultryData, fishData, cropData ->
             QuickAddUiState(
                 projects = projects,
                 activeProject = activeProject,
@@ -153,6 +158,9 @@ class QuickAddViewModel @Inject constructor(
                 fishPonds = fishData.ponds,
                 fishCycles = fishData.cycles,
                 fishProjectId = fishData.projectId,
+                cropPlots = cropData.plots,
+                cropCycles = cropData.cycles,
+                cropProjectId = cropData.projectId,
                 prioritizedActions = actions
             )
         }
@@ -183,9 +191,9 @@ class QuickAddViewModel @Inject constructor(
         flowOf(QuickAddCowData())
     } else {
         combine(
-            cowRepository.observeAnimals(projectId),
-            cowRepository.observeProjectWeights(projectId),
-            cowCareRepository.observeProjectHealthEvents(projectId)
+            modules.cow.observeAnimals(projectId),
+            modules.cow.observeProjectWeights(projectId),
+            modules.cowCare.observeProjectHealthEvents(projectId)
         ) { animals, weights, health ->
             val today = LocalDate.now()
             val byAnimal = weights.groupBy { it.animalId }
@@ -215,8 +223,8 @@ class QuickAddViewModel @Inject constructor(
         flowOf(QuickAddPoultryData())
     } else {
         combine(
-            poultryRepository.observeBatches(projectId),
-            poultryRepository.observeProjectDailies(projectId),
+            modules.poultry.observeBatches(projectId),
+            modules.poultry.observeProjectDailies(projectId),
             labourInventoryRepository.observeInventoryBalances()
         ) { batches, dailies, inv ->
             QuickAddPoultryData(batches, dailies, inv.filter { it.item.category == InventoryCategory.FEED })
@@ -227,9 +235,18 @@ class QuickAddViewModel @Inject constructor(
         flowOf(QuickAddFishData())
     } else {
         combine(
-            fishRepository.observePonds(projectId),
-            fishRepository.observeProjectCycles(projectId)
+            modules.fish.observePonds(projectId),
+            modules.fish.observeProjectCycles(projectId)
         ) { ponds, cycles -> QuickAddFishData(projectId, ponds, cycles) }
+    }
+
+    private fun observeCropContext(projectId: String?) = if (projectId == null) {
+        flowOf(QuickAddCropData())
+    } else {
+        combine(
+            modules.crop.observePlots(projectId),
+            modules.crop.observeProjectCycles(projectId)
+        ) { plots, cycles -> QuickAddCropData(projectId, plots, cycles) }
     }
 
     fun setContextProject(projectId: String?) {
@@ -278,14 +295,14 @@ class QuickAddViewModel @Inject constructor(
 
     fun saveCowWeight(weight: AnimalWeight, dualScaleKg: Double?, onSaved: () -> Unit) {
         viewModelScope.launch {
-            cowRepository.saveWeight(CowFormulas.applyCalibratedScaleReading(weight, dualScaleKg))
+            modules.cow.saveWeight(CowFormulas.applyCalibratedScaleReading(weight, dualScaleKg))
             onSaved()
         }
     }
 
     fun saveCowAnimal(animal: Animal, onSaved: () -> Unit) {
         viewModelScope.launch {
-            cowRepository.saveAnimal(animal)
+            modules.cow.saveAnimal(animal)
             onSaved()
         }
     }
@@ -297,15 +314,15 @@ class QuickAddViewModel @Inject constructor(
                 if (am <= 0.0 && pm <= 0.0) return@mapNotNull null
                 MilkRecord(animalId = animalId, date = date, amLitres = am, pmLitres = pm)
             }
-            if (records.isNotEmpty()) cowCareRepository.saveMilkRecords(records)
+            if (records.isNotEmpty()) modules.cowCare.saveMilkRecords(records)
             onSaved()
         }
     }
 
     fun savePoultryDaily(daily: BatchDaily, onSaved: () -> Unit) {
         viewModelScope.launch {
-            val existing = poultryRepository.getDailyForDate(daily.batchId, daily.date)
-            poultryRepository.saveDaily(if (existing != null) daily.copy(id = existing.id) else daily)
+            val existing = modules.poultry.getDailyForDate(daily.batchId, daily.date)
+            modules.poultry.saveDaily(if (existing != null) daily.copy(id = existing.id) else daily)
             onSaved()
         }
     }
@@ -325,7 +342,7 @@ class QuickAddViewModel @Inject constructor(
             val count = stats?.sampleCount ?: sampleCount
             val kg = stats?.totalWeightKg ?: totalWeightKg
             val avgG = stats?.avgWeightG ?: PoultryFormulas.sampleAvgWeightG(kg, count) ?: return@launch
-            poultryRepository.saveWeighing(
+            modules.poultry.saveWeighing(
                 BatchWeighing(
                     batchId = batchId,
                     date = date,
@@ -343,7 +360,7 @@ class QuickAddViewModel @Inject constructor(
 
     fun savePoultryEggs(record: EggRecord, onSaved: () -> Unit) {
         viewModelScope.launch {
-            poultryCareRepository.saveEggRecord(record)
+            modules.poultryCare.saveEggRecord(record)
             val sale = record.saleAmountMinor
             val projId = uiState.value.poultryBatches.firstOrNull { it.id == record.batchId }?.projectId
             if (sale != null && sale > 0L && projId != null) {
@@ -365,7 +382,7 @@ class QuickAddViewModel @Inject constructor(
 
     fun saveFishWater(water: WaterQuality, onSaved: () -> Unit) {
         viewModelScope.launch {
-            fishCareRepository.saveWaterQuality(water)
+            modules.fishCare.saveWaterQuality(water)
             val vitals = FishFormulas.evaluateWaterVitals(water)
             if (FishFormulas.hasCriticalOrWarningWaterAlert(vitals)) {
                 val projId = uiState.value.fishProjectId
@@ -396,7 +413,7 @@ class QuickAddViewModel @Inject constructor(
         viewModelScope.launch {
             val avgG = if (sampleCount > 0) totalWeightKg * 1000.0 / sampleCount.toDouble() else 0.0
             val biomass = FarmFormulas.biomassKg(survivorsEst.coerceAtLeast(0), avgG) ?: 0.0
-            fishRepository.saveSampling(
+            modules.fish.saveSampling(
                 FishSampling(
                     cycleId = cycleId,
                     date = LocalDate.now(),
@@ -413,7 +430,7 @@ class QuickAddViewModel @Inject constructor(
 
     fun saveFishFeed(log: FishFeedLog, onSaved: () -> Unit) {
         viewModelScope.launch {
-            fishCareRepository.saveFeedLog(log)
+            modules.fishCare.saveFeedLog(log)
             val projId = uiState.value.fishProjectId
             if (log.costMinor > 0L && projId != null) {
                 financeRepository.saveEntry(
@@ -426,6 +443,35 @@ class QuickAddViewModel @Inject constructor(
                     )
                 )
             }
+            onSaved()
+        }
+    }
+
+    fun saveCropActivity(activity: CropActivity, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            modules.crop.saveActivity(activity)
+            val projId = uiState.value.cropProjectId
+            val cost = activity.costMinor ?: 0L
+            if (cost > 0L && projId != null) {
+                financeRepository.saveEntry(
+                    LedgerEntry(
+                        projectId = projId,
+                        kind = LedgerKind.EXPENSE,
+                        category = activity.type.name.replace("_", " ").lowercase()
+                            .replaceFirstChar { it.uppercaseChar() },
+                        amountMinor = cost,
+                        date = activity.date,
+                        note = activity.product
+                    )
+                )
+            }
+            onSaved()
+        }
+    }
+
+    fun saveCropScouting(scouting: Scouting, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            modules.cropCare.saveScouting(scouting)
             onSaved()
         }
     }
