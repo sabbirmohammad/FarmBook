@@ -68,6 +68,7 @@ import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.domain.repository.ThemeMode
 import com.farmbook.app.feature.cow.AnimalDetailRoute
 import com.farmbook.app.feature.finance.MoneyRoute
+import com.farmbook.app.feature.fish.PondDetailRoute
 import com.farmbook.app.feature.home.QuickAddModalSheet
 import com.farmbook.app.feature.home.TodayRoute
 import com.farmbook.app.feature.more.MoreRoute
@@ -203,6 +204,9 @@ private fun FarmBookShell(onboardingDone: Boolean) {
                     },
                     onBatchClick = { projId, batchId ->
                         navController.navigate(FarmBookRoute.BatchDetail(projId, batchId))
+                    },
+                    onPondClick = { projId, pondId ->
+                        navController.navigate(FarmBookRoute.PondDetail(projId, pondId))
                     }
                 )
             }
@@ -218,6 +222,12 @@ private fun FarmBookShell(onboardingDone: Boolean) {
             }
             composable<FarmBookRoute.BatchDetail> {
                 BatchDetailRoute(
+                    snackbarHostState = snackbarHostState,
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
+            composable<FarmBookRoute.PondDetail> {
+                PondDetailRoute(
                     snackbarHostState = snackbarHostState,
                     onBackClick = { navController.popBackStack() }
                 )

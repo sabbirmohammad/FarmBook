@@ -51,6 +51,9 @@ import com.farmbook.app.domain.module.QuickAction
 import com.farmbook.app.feature.cow.AddAnimalBottomSheet
 import com.farmbook.app.feature.cow.LogMilkBottomSheet
 import com.farmbook.app.feature.cow.RecordWeightBottomSheet
+import com.farmbook.app.feature.fish.AddFishFeedBottomSheet
+import com.farmbook.app.feature.fish.AddSamplingBottomSheet
+import com.farmbook.app.feature.fish.AddWaterTestBottomSheet
 import com.farmbook.app.feature.poultry.FastDailyLogBottomSheet
 import com.farmbook.app.feature.poultry.LogEggsBottomSheet
 import com.farmbook.app.feature.poultry.SampleWeighBottomSheet
@@ -65,7 +68,10 @@ private enum class QuickAddMode(val titleRes: Int) {
     COW_ADD(R.string.qa_add_animal),
     POULTRY_DAILY(R.string.qa_daily_poultry),
     POULTRY_WEIGH(R.string.qa_sample_weigh),
-    POULTRY_EGGS(R.string.qa_log_eggs)
+    POULTRY_EGGS(R.string.qa_log_eggs),
+    FISH_WATER(R.string.qa_water_test),
+    FISH_SAMPLE(R.string.qa_fish_sampling),
+    FISH_FEED(R.string.qa_fish_feed)
 }
 
 private val quickAddModeById = mapOf(
@@ -77,7 +83,10 @@ private val quickAddModeById = mapOf(
     "cow_add" to QuickAddMode.COW_ADD,
     "poultry_daily" to QuickAddMode.POULTRY_DAILY,
     "poultry_weigh" to QuickAddMode.POULTRY_WEIGH,
-    "poultry_eggs" to QuickAddMode.POULTRY_EGGS
+    "poultry_eggs" to QuickAddMode.POULTRY_EGGS,
+    "fish_water" to QuickAddMode.FISH_WATER,
+    "fish_sample" to QuickAddMode.FISH_SAMPLE,
+    "fish_feed" to QuickAddMode.FISH_FEED
 )
 
 @Composable
@@ -99,6 +108,9 @@ fun QuickAddModalSheet(
     val pDailySavedMsg = stringResource(R.string.poultry_daily_saved)
     val pWeighSavedMsg = stringResource(R.string.poultry_weigh_saved)
     val pEggsSavedMsg = stringResource(R.string.poultry_eggs_saved)
+    val fishWaterMsg = stringResource(R.string.fish_water_saved)
+    val fishSampleMsg = stringResource(R.string.fish_sample_saved)
+    val fishFeedMsg = stringResource(R.string.fish_feed_saved)
 
     if (handleDirectModuleQuickAdd(
             mode = mode,
@@ -113,7 +125,10 @@ fun QuickAddModalSheet(
                 animalSavedMsg,
                 pDailySavedMsg,
                 pWeighSavedMsg,
-                pEggsSavedMsg
+                pEggsSavedMsg,
+                fishWaterMsg,
+                fishSampleMsg,
+                fishFeedMsg
             )
         )
     ) {
@@ -446,6 +461,39 @@ private fun handleDirectModuleQuickAdd(
             currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = { rec -> viewModel.savePoultryEggs(rec) { onFeedback(messages[5]) } }
+        )
+        true
+    }
+
+    QuickAddMode.FISH_WATER -> {
+        AddWaterTestBottomSheet(
+            ponds = state.fishPonds,
+            preselectedPondId = null,
+            onDismiss = onDismiss,
+            onSave = { w -> viewModel.saveFishWater(w) { onFeedback(messages[6]) } }
+        )
+        true
+    }
+
+    QuickAddMode.FISH_SAMPLE -> {
+        AddSamplingBottomSheet(
+            cycles = state.fishCycles,
+            preselectedCycleId = null,
+            onDismiss = onDismiss,
+            onSave = { cId, cnt, kg, surv ->
+                viewModel.saveFishSampling(cId, cnt, kg, surv) { onFeedback(messages[7]) }
+            }
+        )
+        true
+    }
+
+    QuickAddMode.FISH_FEED -> {
+        AddFishFeedBottomSheet(
+            cycles = state.fishCycles,
+            feedInventory = state.poultryFeedInventory,
+            currencyCode = state.currencyCode,
+            onDismiss = onDismiss,
+            onSave = { log, _ -> viewModel.saveFishFeed(log) { onFeedback(messages[8]) } }
         )
         true
     }

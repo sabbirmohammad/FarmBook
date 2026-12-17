@@ -156,6 +156,30 @@ enum class BatchHealthEventType {
     BIOSECURITY
 }
 
+enum class PondCycleStatus {
+    PREP,
+    ACTIVE,
+    HARVESTED,
+    CLOSED
+}
+
+enum class WaterSourceType {
+    RAIN,
+    TUBEWELL,
+    CANAL,
+    RIVER,
+    MIXED
+}
+
+enum class PondEventType {
+    LIMING,
+    FERTILIZING,
+    WATER_EXCHANGE,
+    NETTING,
+    DISEASE,
+    MORTALITY
+}
+
 fun ProjectModuleType.toColorKey(): String = when (this) {
     ProjectModuleType.COW -> "cow"
     ProjectModuleType.POULTRY -> "poultry"

@@ -4,6 +4,8 @@ import com.farmbook.app.domain.repository.CowCareRepository
 import com.farmbook.app.domain.repository.CowRepository
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
+import com.farmbook.app.domain.repository.FishCareRepository
+import com.farmbook.app.domain.repository.FishRepository
 import com.farmbook.app.domain.repository.LabourInventoryRepository
 import com.farmbook.app.domain.repository.PoultryCareRepository
 import com.farmbook.app.domain.repository.PoultryRepository
@@ -44,6 +46,14 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindPoultryCareRepository(impl: RoomPoultryCareRepository): PoultryCareRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFishRepository(impl: RoomFishRepository): FishRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFishCareRepository(impl: RoomFishCareRepository): FishCareRepository
 
     @Binds
     @Singleton

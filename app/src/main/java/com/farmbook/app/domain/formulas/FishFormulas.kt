@@ -1,0 +1,156 @@
+package com.farmbook.app.domain.formulas
+
+import com.farmbook.app.core.common.units.AreaUnit
+import com.farmbook.app.core.common.units.UnitConversions
+import com.farmbook.app.core.designsystem.component.VitalReading
+import com.farmbook.app.core.designsystem.component.VitalStatus
+import com.farmbook.app.domain.model.Cycle
+import com.farmbook.app.domain.model.FishFeedLog
+import com.farmbook.app.domain.model.FishHarvest
+import com.farmbook.app.domain.model.FishSampling
+import com.farmbook.app.domain.model.Pond
+import com.farmbook.app.domain.model.PondEvent
+import com.farmbook.app.domain.model.PondEventType
+import com.farmbook.app.domain.model.PondSnapshot
+import com.farmbook.app.domain.model.SafeRange
+import com.farmbook.app.domain.model.Stocking
+import com.farmbook.app.domain.model.WaterQuality
+import java.util.Locale
+
+/**
+ * Pure domain calculations for pond aquaculture density, SGR, biomass, FCR, and water safe ranges.
+ */
+object FishFormulas {
+
+    fun stockingDensityPerSqm(totalStocked: Int, areaSqm: Double): Double? {
+        if (totalStocked <= 0 || areaSqm <= 0.0) return null
+        return totalStocked.toDouble() / areaSqm
+    }
+
+    fun stockingDensityPerDecimal(totalStocked: Int, areaSqm: Double): Double? {
+        if (totalStocked <= 0 || areaSqm <= 0.0) return null
+        val decimals = UnitConversions.areaFromSqm(areaSqm, AreaUnit.DECIMAL)
+        if (decimals <= 0.0) return null
+        return totalStocked.toDouble() / decimals
+    }
+
+    fun evaluateWaterVitals(
+        water: WaterQuality?,
+        safeRanges: List<SafeRange> = defaultSafeRanges()
+    ): List<VitalReading> {
+        if (water == null) return emptyList()
+        val byParam = safeRanges.associateBy { it.parameter.lowercase(Locale.US) }
+        return buildList {
+            water.doMgL?.let { v ->
+                add(VitalReading("DO", String.format(Locale.US, "%.1f", v), classifyParam(v, byParam["do"])))
+            }
+            water.ph?.let { v ->
+                add(VitalReading("pH", String.format(Locale.US, "%.1f", v), classifyParam(v, byParam["ph"])))
+            }
+            water.tempC?.let { v ->
+                add(VitalReading("Temp", String.format(Locale.US, "%.0f°", v), classifyParam(v, byParam["temp"])))
+            }
+            water.ammoniaMgL?.let { v ->
+                add(VitalReading("NH₃", String.format(Locale.US, "%.2f", v), classifyParam(v, byParam["ammonia"])))
+            }
+        }
+    }
+
+    private fun classifyParam(value: Double, range: SafeRange?): VitalStatus {
+        if (range == null) return VitalStatus.OK
+        if (value in range.minOk..range.maxOk) return VitalStatus.OK
+        val inWarn = (range.warnLow == null || value >= range.warnLow) &&
+            (range.warnHigh == null || value <= range.warnHigh)
+        return if (inWarn) VitalStatus.WARN else VitalStatus.ALERT
+    }
+
+    fun hasCriticalOrWarningWaterAlert(vitals: List<VitalReading>): Boolean =
+        vitals.any { it.status == VitalStatus.ALERT || it.status == VitalStatus.WARN }
+
+    fun computePondSnapshot(
+        pond: Pond,
+        cycle: Cycle?,
+        stockings: List<Stocking>,
+        samplings: List<FishSampling>,
+        feedLogs: List<FishFeedLog>,
+        harvests: List<FishHarvest>,
+        events: List<PondEvent>,
+        latestWater: WaterQuality?,
+        safeRanges: List<SafeRange> = defaultSafeRanges()
+    ): PondSnapshot {
+        val stockedCount = stockings.sumOf { it.count }
+        val initialBiomassKg = stockings.sumOf { it.totalBiomassKg }
+        val mortalityEvents = events.filter { it.type == PondEventType.MORTALITY }
+            .sumOf { it.qtyText?.toIntOrNull() ?: 0 }
+        val latestSample = samplings.maxByOrNull { it.date }
+        val survivors = latestSample?.estimatedSurvivors
+            ?: (stockedCount - mortalityEvents).coerceAtLeast(0)
+        val survivalPct = if (stockedCount > 0) {
+            (survivors.toDouble() / stockedCount.toDouble() * 100.0).coerceIn(0.0, 100.0)
+        } else {
+            null
+        }
+        val biomassKg = latestSample?.biomassKg ?: initialBiomassKg
+        val totalFeedKg = feedLogs.sumOf { it.qtyKg }
+        val biomassGainKg = (biomassKg - initialBiomassKg).coerceAtLeast(0.0)
+        val fcr = FarmFormulas.fcr(totalFeedKg, biomassGainKg)
+        val vitals = evaluateWaterVitals(latestWater, safeRanges)
+        val speciesSummary = stockings.map { it.species }.distinct().joinToString(", ")
+
+        return PondSnapshot(
+            pond = pond,
+            activeCycle = cycle,
+            stockedCount = stockedCount,
+            speciesSummary = speciesSummary,
+            latestSampling = latestSample,
+            estimatedSurvivors = survivors,
+            survivalPct = survivalPct,
+            biomassKg = biomassKg,
+            totalFeedKg = totalFeedKg,
+            fcr = fcr,
+            latestWater = latestWater,
+            waterVitals = vitals,
+            hasWaterAlert = hasCriticalOrWarningWaterAlert(vitals),
+            totalHarvestKg = harvests.sumOf { it.kgHarvested }
+        )
+    }
+
+    fun defaultSafeRanges(): List<SafeRange> = listOf(
+        SafeRange(
+            id = "safe-do",
+            species = "Freshwater Carp/Tilapia",
+            parameter = "do",
+            minOk = 5.0,
+            maxOk = 12.0,
+            warnLow = 4.0,
+            warnHigh = 14.0
+        ),
+        SafeRange(
+            id = "safe-ph",
+            species = "Freshwater Carp/Tilapia",
+            parameter = "ph",
+            minOk = 6.5,
+            maxOk = 8.5,
+            warnLow = 6.0,
+            warnHigh = 9.0
+        ),
+        SafeRange(
+            id = "safe-temp",
+            species = "Freshwater Carp/Tilapia",
+            parameter = "temp",
+            minOk = 24.0,
+            maxOk = 32.0,
+            warnLow = 18.0,
+            warnHigh = 34.0
+        ),
+        SafeRange(
+            id = "safe-ammonia",
+            species = "Freshwater Carp/Tilapia",
+            parameter = "ammonia",
+            minOk = 0.0,
+            maxOk = 0.05,
+            warnLow = 0.0,
+            warnHigh = 0.25
+        )
+    )
+}

@@ -18,6 +18,8 @@ import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.OwnerType
 import com.farmbook.app.domain.model.PayType
+import com.farmbook.app.domain.model.PondCycleStatus
+import com.farmbook.app.domain.model.PondEventType
 import com.farmbook.app.domain.model.PoultryBatchType
 import com.farmbook.app.domain.model.ProjectStatus
 import com.farmbook.app.domain.model.StockReason
@@ -26,6 +28,7 @@ import com.farmbook.app.domain.model.TaskSource
 import com.farmbook.app.domain.model.TaskStatus
 import com.farmbook.app.domain.model.UnitType
 import com.farmbook.app.domain.model.WagePaymentType
+import com.farmbook.app.domain.model.WaterSourceType
 import com.farmbook.app.domain.model.WeightMethod
 
 class CoreConverters {
@@ -138,4 +141,18 @@ class PoultryConverters {
     @TypeConverter fun fromBatchHealthEventType(v: BatchHealthEventType): String = v.name
 
     @TypeConverter fun toBatchHealthEventType(v: String): BatchHealthEventType = BatchHealthEventType.valueOf(v)
+}
+
+class FishConverters {
+    @TypeConverter fun fromPondCycleStatus(v: PondCycleStatus): String = v.name
+
+    @TypeConverter fun toPondCycleStatus(v: String): PondCycleStatus = PondCycleStatus.valueOf(v)
+
+    @TypeConverter fun fromWaterSourceType(v: WaterSourceType): String = v.name
+
+    @TypeConverter fun toWaterSourceType(v: String): WaterSourceType = WaterSourceType.valueOf(v)
+
+    @TypeConverter fun fromPondEventType(v: PondEventType): String = v.name
+
+    @TypeConverter fun toPondEventType(v: String): PondEventType = PondEventType.valueOf(v)
 }

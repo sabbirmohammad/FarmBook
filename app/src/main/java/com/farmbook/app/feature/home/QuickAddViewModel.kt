@@ -8,6 +8,8 @@ import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.formulas.CowFormulas
+import com.farmbook.app.domain.formulas.FarmFormulas
+import com.farmbook.app.domain.formulas.FishFormulas
 import com.farmbook.app.domain.formulas.PoultryFormulas
 import com.farmbook.app.domain.model.Animal
 import com.farmbook.app.domain.model.AnimalStatus
@@ -15,21 +17,29 @@ import com.farmbook.app.domain.model.AnimalWeight
 import com.farmbook.app.domain.model.Batch
 import com.farmbook.app.domain.model.BatchDaily
 import com.farmbook.app.domain.model.BatchWeighing
+import com.farmbook.app.domain.model.Cycle
 import com.farmbook.app.domain.model.EggRecord
+import com.farmbook.app.domain.model.FishFeedLog
+import com.farmbook.app.domain.model.FishSampling
 import com.farmbook.app.domain.model.InventoryBalance
 import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.MilkRecord
+import com.farmbook.app.domain.model.Pond
 import com.farmbook.app.domain.model.Project
 import com.farmbook.app.domain.model.TaskItem
+import com.farmbook.app.domain.model.TaskSource
 import com.farmbook.app.domain.model.UnitType
+import com.farmbook.app.domain.model.WaterQuality
 import com.farmbook.app.domain.module.ProjectModuleRegistry
 import com.farmbook.app.domain.module.QuickAction
 import com.farmbook.app.domain.repository.CowCareRepository
 import com.farmbook.app.domain.repository.CowRepository
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
+import com.farmbook.app.domain.repository.FishCareRepository
+import com.farmbook.app.domain.repository.FishRepository
 import com.farmbook.app.domain.repository.LabourInventoryRepository
 import com.farmbook.app.domain.repository.PoultryCareRepository
 import com.farmbook.app.domain.repository.PoultryRepository
@@ -63,6 +73,9 @@ data class QuickAddUiState(
     val poultryBatches: List<Batch> = emptyList(),
     val poultryDailies: List<BatchDaily> = emptyList(),
     val poultryFeedInventory: List<InventoryBalance> = emptyList(),
+    val fishPonds: List<Pond> = emptyList(),
+    val fishCycles: List<Cycle> = emptyList(),
+    val fishProjectId: String? = null,
     val prioritizedActions: List<QuickAction> = emptyList()
 )
 
@@ -79,6 +92,12 @@ private data class QuickAddPoultryData(
     val feedInventory: List<InventoryBalance> = emptyList()
 )
 
+private data class QuickAddFishData(
+    val projectId: String? = null,
+    val ponds: List<Pond> = emptyList(),
+    val cycles: List<Cycle> = emptyList()
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class QuickAddViewModel @Inject constructor(
@@ -88,6 +107,8 @@ class QuickAddViewModel @Inject constructor(
     private val cowCareRepository: CowCareRepository,
     private val poultryRepository: PoultryRepository,
     private val poultryCareRepository: PoultryCareRepository,
+    private val fishRepository: FishRepository,
+    private val fishCareRepository: FishCareRepository,
     private val labourInventoryRepository: LabourInventoryRepository,
     private val moduleRegistry: ProjectModuleRegistry,
     preferencesRepository: UserPreferencesRepository
@@ -107,12 +128,14 @@ class QuickAddViewModel @Inject constructor(
         val activeProject = projects.firstOrNull { it.id == activeId }
         val cowProj = selectModuleProject(projects, activeProject, ProjectModuleType.COW)
         val poultryProj = selectModuleProject(projects, activeProject, ProjectModuleType.POULTRY)
+        val fishProj = selectModuleProject(projects, activeProject, ProjectModuleType.FISH)
         val actions = buildPrioritizedActions(projects, activeProject)
 
         combine(
             observeCowContext(cowProj?.id),
-            observePoultryContext(poultryProj?.id)
-        ) { cowData, poultryData ->
+            observePoultryContext(poultryProj?.id),
+            observeFishContext(fishProj?.id)
+        ) { cowData, poultryData, fishData ->
             QuickAddUiState(
                 projects = projects,
                 activeProject = activeProject,
@@ -127,6 +150,9 @@ class QuickAddViewModel @Inject constructor(
                 poultryBatches = poultryData.batches,
                 poultryDailies = poultryData.dailies,
                 poultryFeedInventory = poultryData.feedInventory,
+                fishPonds = fishData.ponds,
+                fishCycles = fishData.cycles,
+                fishProjectId = fishData.projectId,
                 prioritizedActions = actions
             )
         }
@@ -195,6 +221,15 @@ class QuickAddViewModel @Inject constructor(
         ) { batches, dailies, inv ->
             QuickAddPoultryData(batches, dailies, inv.filter { it.item.category == InventoryCategory.FEED })
         }
+    }
+
+    private fun observeFishContext(projectId: String?) = if (projectId == null) {
+        flowOf(QuickAddFishData())
+    } else {
+        combine(
+            fishRepository.observePonds(projectId),
+            fishRepository.observeProjectCycles(projectId)
+        ) { ponds, cycles -> QuickAddFishData(projectId, ponds, cycles) }
     }
 
     fun setContextProject(projectId: String?) {
@@ -321,6 +356,73 @@ class QuickAddViewModel @Inject constructor(
                         category = "Egg sales",
                         amountMinor = sale,
                         date = record.date
+                    )
+                )
+            }
+            onSaved()
+        }
+    }
+
+    fun saveFishWater(water: WaterQuality, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            fishCareRepository.saveWaterQuality(water)
+            val vitals = FishFormulas.evaluateWaterVitals(water)
+            if (FishFormulas.hasCriticalOrWarningWaterAlert(vitals)) {
+                val projId = uiState.value.fishProjectId
+                val pondName = uiState.value.fishPonds.firstOrNull { it.id == water.pondId }?.name ?: "Pond"
+                farmRepository.saveTask(
+                    TaskItem(
+                        projectId = projId,
+                        unitType = UnitType.POND,
+                        unitId = water.pondId,
+                        title = "Check aeration & water exchange · $pondName",
+                        dueAt = LocalDate.now(),
+                        source = TaskSource.AUTO,
+                        ruleKey = "water_alert_${water.pondId}"
+                    )
+                )
+            }
+            onSaved()
+        }
+    }
+
+    fun saveFishSampling(
+        cycleId: String,
+        sampleCount: Int,
+        totalWeightKg: Double,
+        survivorsEst: Int,
+        onSaved: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val avgG = if (sampleCount > 0) totalWeightKg * 1000.0 / sampleCount.toDouble() else 0.0
+            val biomass = FarmFormulas.biomassKg(survivorsEst.coerceAtLeast(0), avgG) ?: 0.0
+            fishRepository.saveSampling(
+                FishSampling(
+                    cycleId = cycleId,
+                    date = LocalDate.now(),
+                    sampleCount = sampleCount,
+                    totalWeightG = totalWeightKg * 1000.0,
+                    avgWeightG = avgG,
+                    estimatedSurvivors = survivorsEst,
+                    biomassKg = biomass
+                )
+            )
+            onSaved()
+        }
+    }
+
+    fun saveFishFeed(log: FishFeedLog, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            fishCareRepository.saveFeedLog(log)
+            val projId = uiState.value.fishProjectId
+            if (log.costMinor > 0L && projId != null) {
+                financeRepository.saveEntry(
+                    LedgerEntry(
+                        projectId = projId,
+                        kind = LedgerKind.EXPENSE,
+                        category = "Fish feed",
+                        amountMinor = log.costMinor,
+                        date = log.date
                     )
                 )
             }

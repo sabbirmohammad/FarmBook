@@ -63,6 +63,18 @@ import com.farmbook.app.feature.cow.CowHubViewModel
 import com.farmbook.app.feature.cow.LogMilkBottomSheet
 import com.farmbook.app.feature.cow.WeighGroupBottomSheet
 import com.farmbook.app.feature.cow.cowHubTabItems
+import com.farmbook.app.feature.fish.AddFishFeedBottomSheet
+import com.farmbook.app.feature.fish.AddHarvestBottomSheet
+import com.farmbook.app.feature.fish.AddPondBottomSheet
+import com.farmbook.app.feature.fish.AddPondEventBottomSheet
+import com.farmbook.app.feature.fish.AddSamplingBottomSheet
+import com.farmbook.app.feature.fish.AddWaterTestBottomSheet
+import com.farmbook.app.feature.fish.FishHubActions
+import com.farmbook.app.feature.fish.FishHubUiState
+import com.farmbook.app.feature.fish.FishHubViewModel
+import com.farmbook.app.feature.fish.NewCycleBottomSheet
+import com.farmbook.app.feature.fish.WaterMetric
+import com.farmbook.app.feature.fish.fishHubTabItems
 import com.farmbook.app.feature.poultry.AddBatchHealthBottomSheet
 import com.farmbook.app.feature.poultry.FastDailyLogBottomSheet
 import com.farmbook.app.feature.poultry.LogEggsBottomSheet
@@ -84,6 +96,18 @@ private enum class PoultryHubSheet {
     TABLE
 }
 
+private enum class FishHubSheet {
+    NONE,
+    ADD_POND,
+    NEW_CYCLE,
+    WATER_TEST,
+    SAMPLING,
+    FEED,
+    EVENT,
+    HARVEST,
+    TABLE
+}
+
 private enum class CowHubSheet {
     NONE,
     ADD_ANIMAL,
@@ -96,31 +120,62 @@ private enum class CowHubSheet {
     MONEY_TABLE
 }
 
+data class HubNavCallbacks(
+    val onBackClick: () -> Unit,
+    val onTabSelected: (Int) -> Unit,
+    val onQuickAddClick: () -> Unit,
+    val onAnimalClick: (String) -> Unit,
+    val onBatchClick: (String) -> Unit,
+    val onPondClick: (String) -> Unit
+)
+
+data class HubModuleViewModels(
+    val cow: CowHubViewModel? = null,
+    val poultry: PoultryHubViewModel? = null,
+    val fish: FishHubViewModel? = null
+)
+
 @Composable
 fun ProjectHubRoute(
     onBackClick: () -> Unit,
     onQuickAddForProject: (String) -> Unit,
     onAnimalClick: (String, String) -> Unit,
     onBatchClick: (String, String) -> Unit,
+    onPondClick: (String, String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProjectHubViewModel = hiltViewModel(),
     cowViewModel: CowHubViewModel = hiltViewModel(),
-    poultryViewModel: PoultryHubViewModel = hiltViewModel()
+    poultryViewModel: PoultryHubViewModel = hiltViewModel(),
+    fishViewModel: FishHubViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cowState by cowViewModel.uiState.collectAsStateWithLifecycle()
     val poultryState by poultryViewModel.uiState.collectAsStateWithLifecycle()
+    val fishState by fishViewModel.uiState.collectAsStateWithLifecycle()
+    val callbacks = remember(
+        viewModel.projectId,
+        onBackClick,
+        onQuickAddForProject,
+        onAnimalClick,
+        onBatchClick,
+        onPondClick
+    ) {
+        HubNavCallbacks(
+            onBackClick = onBackClick,
+            onTabSelected = viewModel::selectTab,
+            onQuickAddClick = { onQuickAddForProject(viewModel.projectId) },
+            onAnimalClick = { animalId -> onAnimalClick(viewModel.projectId, animalId) },
+            onBatchClick = { batchId -> onBatchClick(viewModel.projectId, batchId) },
+            onPondClick = { pondId -> onPondClick(viewModel.projectId, pondId) }
+        )
+    }
     ProjectHubScreen(
         state = state,
         cowState = cowState,
         poultryState = poultryState,
-        onBackClick = onBackClick,
-        onTabSelected = viewModel::selectTab,
-        onQuickAddClick = { onQuickAddForProject(viewModel.projectId) },
-        onAnimalClick = { animalId -> onAnimalClick(viewModel.projectId, animalId) },
-        onBatchClick = { batchId -> onBatchClick(viewModel.projectId, batchId) },
-        cowViewModel = cowViewModel,
-        poultryViewModel = poultryViewModel,
+        fishState = fishState,
+        callbacks = callbacks,
+        moduleViewModels = HubModuleViewModels(cowViewModel, poultryViewModel, fishViewModel),
         modifier = modifier
     )
 }
@@ -130,13 +185,9 @@ fun ProjectHubScreen(
     state: ProjectHubUiState,
     cowState: CowHubUiState,
     poultryState: PoultryHubUiState,
-    onBackClick: () -> Unit,
-    onTabSelected: (Int) -> Unit,
-    onQuickAddClick: () -> Unit,
-    onAnimalClick: (String) -> Unit,
-    onBatchClick: (String) -> Unit,
-    cowViewModel: CowHubViewModel?,
-    poultryViewModel: PoultryHubViewModel?,
+    fishState: FishHubUiState,
+    callbacks: HubNavCallbacks,
+    moduleViewModels: HubModuleViewModels,
     modifier: Modifier = Modifier
 ) {
     val project = state.project
@@ -156,7 +207,7 @@ fun ProjectHubScreen(
                 title = stringResource(R.string.projects_empty_title),
                 message = stringResource(R.string.projects_empty_message),
                 ctaText = stringResource(R.string.action_back),
-                onCtaClick = onBackClick
+                onCtaClick = callbacks.onBackClick
             )
         }
 
@@ -165,13 +216,9 @@ fun ProjectHubScreen(
             state = state,
             cowState = cowState,
             poultryState = poultryState,
-            onBackClick = onBackClick,
-            onTabSelected = onTabSelected,
-            onQuickAddClick = onQuickAddClick,
-            onAnimalClick = onAnimalClick,
-            onBatchClick = onBatchClick,
-            cowViewModel = cowViewModel,
-            poultryViewModel = poultryViewModel,
+            fishState = fishState,
+            callbacks = callbacks,
+            moduleViewModels = moduleViewModels,
             modifier = modifier
         )
     }
@@ -183,13 +230,9 @@ private fun ProjectHubScaffold(
     state: ProjectHubUiState,
     cowState: CowHubUiState,
     poultryState: PoultryHubUiState,
-    onBackClick: () -> Unit,
-    onTabSelected: (Int) -> Unit,
-    onQuickAddClick: () -> Unit,
-    onAnimalClick: (String) -> Unit,
-    onBatchClick: (String) -> Unit,
-    cowViewModel: CowHubViewModel?,
-    poultryViewModel: PoultryHubViewModel?,
+    fishState: FishHubUiState,
+    callbacks: HubNavCallbacks,
+    moduleViewModels: HubModuleViewModels,
     modifier: Modifier = Modifier
 ) {
     val accent = FarmTheme.projectAccent(project.type)
@@ -198,7 +241,9 @@ private fun ProjectHubScaffold(
     val scope = rememberCoroutineScope()
     var cowSheet by remember { mutableStateOf(CowHubSheet.NONE) }
     var poultrySheet by remember { mutableStateOf(PoultryHubSheet.NONE) }
+    var fishSheet by remember { mutableStateOf(FishHubSheet.NONE) }
     var milkPeriod by remember { mutableStateOf(ChartPeriod.D30) }
+    var waterMetric by remember { mutableStateOf(WaterMetric.DO) }
     var tableRows by remember { mutableStateOf<List<ChartTableRow>>(emptyList()) }
     var tableHeaders by remember { mutableStateOf(Triple("", "", null as String?)) }
     val collapsed by remember {
@@ -216,17 +261,26 @@ private fun ProjectHubScaffold(
     val weighSavedMsg = stringResource(R.string.poultry_weigh_saved)
     val eggsSavedMsg = stringResource(R.string.poultry_eggs_saved)
     val pHealthSavedMsg = stringResource(R.string.poultry_health_saved)
+    val pondSavedMsg = stringResource(R.string.fish_pond_saved)
+    val cycleSavedMsg = stringResource(R.string.fish_cycle_saved)
+    val waterSavedMsg = stringResource(R.string.fish_water_saved)
+    val sampleSavedMsg = stringResource(R.string.fish_sample_saved)
+    val fishFeedSavedMsg = stringResource(R.string.fish_feed_saved)
+    val pondEventSavedMsg = stringResource(R.string.fish_event_saved)
+    val harvestSavedMsg = stringResource(R.string.fish_harvest_saved)
 
-    val cowActions = remember(cowViewModel, onAnimalClick) {
+    val cowActions = remember(moduleViewModels.cow, callbacks.onAnimalClick) {
         CowHubActions(
-            onAnimalClick = onAnimalClick,
+            onAnimalClick = callbacks.onAnimalClick,
             onOpenAddAnimal = { cowSheet = CowHubSheet.ADD_ANIMAL },
             onOpenWeighGroup = { cowSheet = CowHubSheet.WEIGH_GROUP },
             onOpenLogMilk = { cowSheet = CowHubSheet.LOG_MILK },
             onOpenAddBreeding = { cowSheet = CowHubSheet.ADD_BREEDING },
             onOpenAddHealth = { cowSheet = CowHubSheet.ADD_HEALTH },
             onOpenAddFeed = { cowSheet = CowHubSheet.ADD_FEED },
-            onUpdateFilters = { q, mode, sort -> cowViewModel?.updateFilters(query = q, mode = mode, sort = sort) },
+            onUpdateFilters = { q, mode, sort ->
+                moduleViewModels.cow?.updateFilters(query = q, mode = mode, sort = sort)
+            },
             onMilkPeriodSelected = { milkPeriod = it },
             onOpenMilkTable = { rows ->
                 tableRows = rows
@@ -239,21 +293,40 @@ private fun ProjectHubScaffold(
         )
     }
 
-    val poultryActions = remember(poultryViewModel, onBatchClick) {
+    val poultryActions = remember(moduleViewModels.poultry, callbacks.onBatchClick) {
         PoultryHubActions(
-            onBatchClick = onBatchClick,
+            onBatchClick = callbacks.onBatchClick,
             onOpenStartBatch = { poultrySheet = PoultryHubSheet.START_BATCH },
             onOpenDailyLog = { poultrySheet = PoultryHubSheet.DAILY_LOG },
             onOpenSampleWeigh = { poultrySheet = PoultryHubSheet.SAMPLE_WEIGH },
             onOpenLogEggs = { poultrySheet = PoultryHubSheet.LOG_EGGS },
             onOpenAddHealth = { poultrySheet = PoultryHubSheet.ADD_HEALTH },
-            onLoadVaccinePlan = { bId -> poultryViewModel?.loadStandardVaccineSchedule(bId) },
-            onToggleHealthDone = { ev -> poultryViewModel?.toggleHealthDone(ev) },
-            onStatusFilterChange = { st -> poultryViewModel?.setStatusFilter(st) },
+            onLoadVaccinePlan = { bId -> moduleViewModels.poultry?.loadStandardVaccineSchedule(bId) },
+            onToggleHealthDone = { ev -> moduleViewModels.poultry?.toggleHealthDone(ev) },
+            onStatusFilterChange = { st -> moduleViewModels.poultry?.setStatusFilter(st) },
             onOpenTable = { title, primary, secondary, rows ->
                 tableHeaders = Triple(title, primary, secondary)
                 tableRows = rows
                 poultrySheet = PoultryHubSheet.TABLE
+            }
+        )
+    }
+
+    val fishActions = remember(callbacks.onPondClick) {
+        FishHubActions(
+            onPondClick = callbacks.onPondClick,
+            onOpenAddPond = { fishSheet = FishHubSheet.ADD_POND },
+            onOpenNewCycle = { fishSheet = FishHubSheet.NEW_CYCLE },
+            onOpenWaterTest = { fishSheet = FishHubSheet.WATER_TEST },
+            onOpenSampling = { fishSheet = FishHubSheet.SAMPLING },
+            onOpenFishFeed = { fishSheet = FishHubSheet.FEED },
+            onOpenPondEvent = { fishSheet = FishHubSheet.EVENT },
+            onOpenHarvest = { fishSheet = FishHubSheet.HARVEST },
+            onSelectWaterMetric = { waterMetric = it },
+            onOpenTable = { title, primary, secondary, rows ->
+                tableHeaders = Triple(title, primary, secondary)
+                tableRows = rows
+                fishSheet = FishHubSheet.TABLE
             }
         )
     }
@@ -264,7 +337,7 @@ private fun ProjectHubScaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = onQuickAddClick,
+                onClick = callbacks.onQuickAddClick,
                 shape = FarmTheme.shapes.pill,
                 containerColor = accent.accent,
                 contentColor = accent.onAccent
@@ -280,8 +353,8 @@ private fun ProjectHubScaffold(
                 selectedTabIndex = state.selectedTabIndex,
                 accent = accent,
                 collapsed = collapsed,
-                onBackClick = onBackClick,
-                onTabSelected = onTabSelected
+                onBackClick = callbacks.onBackClick,
+                onTabSelected = callbacks.onTabSelected
             )
         }
     ) { innerPadding ->
@@ -294,108 +367,328 @@ private fun ProjectHubScaffold(
             contentPadding = PaddingValues(FarmTheme.spacing.screenPadding),
             verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.md)
         ) {
-            when {
-                project.type == ProjectModuleType.COW && activeTab != null -> cowHubTabItems(
-                    tabKey = activeTab.key,
-                    state = cowState,
-                    milkPeriod = milkPeriod,
-                    actions = cowActions
-                )
-
-                project.type == ProjectModuleType.POULTRY && activeTab != null -> poultryHubTabItems(
-                    tabKey = activeTab.key,
-                    state = poultryState,
-                    actions = poultryActions
-                )
-
-                else -> item(key = "hub_summary") {
-                    FarmCard(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = activeTab?.let { stringResource(it.labelRes) } ?: project.name,
-                            style = FarmTheme.typography.sectionTitle,
-                            color = FarmTheme.colors.ink
-                        )
-                        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-                        val pnl = state.pnl
-                        Text(
-                            text = stringResource(R.string.today_income_label) + ": " +
-                                MoneyFormatter.format(pnl?.incomeMinor, state.currencyCode) + " · " +
-                                stringResource(R.string.today_cost_label) + ": " +
-                                MoneyFormatter.format(
-                                    pnl?.let {
-                                        it.expenseMinor + it.labourMinor
-                                    },
-                                    state.currencyCode
-                                ),
-                            style = FarmTheme.typography.numericBody,
-                            color = FarmTheme.colors.inkMuted
-                        )
-                    }
-                }
-            }
+            renderHubTabItems(
+                project = project,
+                activeTab = activeTab,
+                state = state,
+                cowState = cowState,
+                poultryState = poultryState,
+                fishState = fishState,
+                milkPeriod = milkPeriod,
+                waterMetric = waterMetric,
+                cowActions = cowActions,
+                poultryActions = poultryActions,
+                fishActions = fishActions
+            )
         }
     }
 
-    if (cowViewModel != null) {
+    ProjectHubSheetsOverlay(
+        project = project,
+        moduleViewModels = moduleViewModels,
+        cowSheet = cowSheet,
+        poultrySheet = poultrySheet,
+        fishSheet = fishSheet,
+        cowState = cowState,
+        poultryState = poultryState,
+        fishState = fishState,
+        tableHeaders = tableHeaders,
+        tableRows = tableRows,
+        snackbarHostState = snackbarHostState,
+        scope = scope,
+        onDismissCow = { cowSheet = CowHubSheet.NONE },
+        onDismissPoultry = { poultrySheet = PoultryHubSheet.NONE },
+        onDismissFish = { fishSheet = FishHubSheet.NONE },
+        msgs = ProjectHubMessages(
+            animalSaved = animalSavedMsg,
+            milkSaved = milkSavedMsg,
+            breedingSaved = breedingSavedMsg,
+            healthSaved = healthSavedMsg,
+            feedSaved = feedSavedMsg,
+            weighGroupDone = weighGroupDoneMsg,
+            batchSaved = batchSavedMsg,
+            dailySaved = dailySavedMsg,
+            weighSaved = weighSavedMsg,
+            eggsSaved = eggsSavedMsg,
+            pHealthSaved = pHealthSavedMsg
+        )
+    )
+}
+
+private data class ProjectHubMessages(
+    val animalSaved: String,
+    val milkSaved: String,
+    val breedingSaved: String,
+    val healthSaved: String,
+    val feedSaved: String,
+    val weighGroupDone: String,
+    val batchSaved: String,
+    val dailySaved: String,
+    val weighSaved: String,
+    val eggsSaved: String,
+    val pHealthSaved: String
+)
+
+private fun androidx.compose.foundation.lazy.LazyListScope.renderHubTabItems(
+    project: Project,
+    activeTab: ProjectTab?,
+    state: ProjectHubUiState,
+    cowState: CowHubUiState,
+    poultryState: PoultryHubUiState,
+    fishState: FishHubUiState,
+    milkPeriod: ChartPeriod,
+    waterMetric: WaterMetric,
+    cowActions: CowHubActions,
+    poultryActions: PoultryHubActions,
+    fishActions: FishHubActions
+) {
+    if (activeTab == null) return
+    when (project.type) {
+        ProjectModuleType.COW -> cowHubTabItems(
+            tabKey = activeTab.key,
+            state = cowState,
+            milkPeriod = milkPeriod,
+            actions = cowActions
+        )
+
+        ProjectModuleType.POULTRY -> poultryHubTabItems(
+            tabKey = activeTab.key,
+            state = poultryState,
+            actions = poultryActions
+        )
+
+        ProjectModuleType.FISH -> fishHubTabItems(
+            tabKey = activeTab.key,
+            state = fishState,
+            selectedWaterMetric = waterMetric,
+            actions = fishActions
+        )
+
+        ProjectModuleType.CROP -> item(key = "hub_summary") {
+            HubFallbackSummaryCard(activeTab = activeTab, state = state)
+        }
+    }
+}
+
+@Composable
+private fun HubFallbackSummaryCard(activeTab: ProjectTab, state: ProjectHubUiState) {
+    FarmCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(activeTab.labelRes),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        val pnl = state.pnl
+        val expensePlusLabour = pnl?.let { it.expenseMinor + it.labourMinor }
+        Text(
+            text = stringResource(R.string.today_income_label) + ": " +
+                MoneyFormatter.format(pnl?.incomeMinor, state.currencyCode) + " · " +
+                stringResource(R.string.today_cost_label) + ": " +
+                MoneyFormatter.format(expensePlusLabour, state.currencyCode),
+            style = FarmTheme.typography.numericBody,
+            color = FarmTheme.colors.inkMuted
+        )
+    }
+}
+
+@Composable
+private fun ProjectHubSheetsOverlay(
+    project: Project,
+    moduleViewModels: HubModuleViewModels,
+    cowSheet: CowHubSheet,
+    poultrySheet: PoultryHubSheet,
+    fishSheet: FishHubSheet,
+    cowState: CowHubUiState,
+    poultryState: PoultryHubUiState,
+    fishState: FishHubUiState,
+    tableHeaders: Triple<String, String, String?>,
+    tableRows: List<ChartTableRow>,
+    snackbarHostState: SnackbarHostState,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onDismissCow: () -> Unit,
+    onDismissPoultry: () -> Unit,
+    onDismissFish: () -> Unit,
+    msgs: ProjectHubMessages
+) {
+    moduleViewModels.cow?.let { cowViewModel ->
         CowHubSheetsHost(
             sheet = cowSheet,
             projectId = project.id,
             cowState = cowState,
             tableRows = tableRows,
-            onDismiss = { cowSheet = CowHubSheet.NONE },
+            onDismiss = onDismissCow,
             onSaveAnimal = { animal ->
                 cowViewModel.saveAnimal(animal)
-                scope.launch { snackbarHostState.showSnackbar(animalSavedMsg) }
+                scope.launch { snackbarHostState.showSnackbar(msgs.animalSaved) }
             },
             onSaveGroupWeight = { weight -> cowViewModel.saveWeight(weight) },
-            onGroupDone = { scope.launch { snackbarHostState.showSnackbar(weighGroupDoneMsg) } },
+            onGroupDone = { scope.launch { snackbarHostState.showSnackbar(msgs.weighGroupDone) } },
             onSaveMilkBatch = { date, entries ->
                 cowViewModel.saveMilkBatch(date, entries)
-                scope.launch { snackbarHostState.showSnackbar(milkSavedMsg) }
+                scope.launch { snackbarHostState.showSnackbar(msgs.milkSaved) }
             },
             onSaveBreeding = { ev, tag, name, sex ->
                 cowViewModel.saveBreedingEvent(ev, tag, name, sex)
-                scope.launch { snackbarHostState.showSnackbar(breedingSavedMsg) }
+                scope.launch { snackbarHostState.showSnackbar(msgs.breedingSaved) }
             },
             onSaveHealth = { ev ->
                 cowViewModel.saveHealthEvent(ev)
-                scope.launch { snackbarHostState.showSnackbar(healthSavedMsg) }
+                scope.launch { snackbarHostState.showSnackbar(msgs.healthSaved) }
             },
             onSaveFeed = { log, createExp ->
                 cowViewModel.saveFeedLog(log, createExp)
-                scope.launch { snackbarHostState.showSnackbar(feedSavedMsg) }
+                scope.launch { snackbarHostState.showSnackbar(msgs.feedSaved) }
             }
         )
     }
 
-    if (poultryViewModel != null) {
+    moduleViewModels.poultry?.let { poultryViewModel ->
         PoultryHubSheetsHost(
             sheet = poultrySheet,
             projectId = project.id,
             poultryState = poultryState,
             tableHeaders = tableHeaders,
             tableRows = tableRows,
-            onDismiss = { poultrySheet = PoultryHubSheet.NONE },
+            onDismiss = onDismissPoultry,
             onSaveBatch = { batch ->
                 poultryViewModel.saveBatch(batch)
-                scope.launch { snackbarHostState.showSnackbar(batchSavedMsg) }
+                scope.launch { snackbarHostState.showSnackbar(msgs.batchSaved) }
             },
             onSaveDaily = { daily, feedItemId ->
                 poultryViewModel.saveDaily(daily, feedItemId)
-                scope.launch { snackbarHostState.showSnackbar(dailySavedMsg) }
+                scope.launch { snackbarHostState.showSnackbar(msgs.dailySaved) }
             },
             onSaveWeighing = { bId, cnt, kg, list ->
                 poultryViewModel.saveWeighing(bId, cnt, kg, list)
-                scope.launch { snackbarHostState.showSnackbar(weighSavedMsg) }
+                scope.launch { snackbarHostState.showSnackbar(msgs.weighSaved) }
             },
             onSaveEggs = { rec ->
                 poultryViewModel.saveEggRecord(rec)
-                scope.launch { snackbarHostState.showSnackbar(eggsSavedMsg) }
+                scope.launch { snackbarHostState.showSnackbar(msgs.eggsSaved) }
             },
             onSaveHealth = { ev ->
                 poultryViewModel.saveHealthEvent(ev)
-                scope.launch { snackbarHostState.showSnackbar(pHealthSavedMsg) }
+                scope.launch { snackbarHostState.showSnackbar(msgs.pHealthSaved) }
             }
+        )
+    }
+
+    moduleViewModels.fish?.let { fishVm ->
+        FishHubSheetsHost(
+            sheet = fishSheet,
+            projectId = project.id,
+            fishState = fishState,
+            fishViewModel = fishVm,
+            tableHeaders = tableHeaders,
+            tableRows = tableRows,
+            snackbarHostState = snackbarHostState,
+            onDismiss = onDismissFish
+        )
+    }
+}
+
+@Composable
+private fun FishHubSheetsHost(
+    sheet: FishHubSheet,
+    projectId: String,
+    fishState: FishHubUiState,
+    fishViewModel: FishHubViewModel,
+    tableHeaders: Triple<String, String, String?>,
+    tableRows: List<ChartTableRow>,
+    snackbarHostState: SnackbarHostState,
+    onDismiss: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val pondSavedMsg = stringResource(R.string.fish_pond_saved)
+    val cycleSavedMsg = stringResource(R.string.fish_cycle_saved)
+    val waterSavedMsg = stringResource(R.string.fish_water_saved)
+    val sampleSavedMsg = stringResource(R.string.fish_sample_saved)
+    val fishFeedSavedMsg = stringResource(R.string.fish_feed_saved)
+    val pondEventSavedMsg = stringResource(R.string.fish_event_saved)
+    val harvestSavedMsg = stringResource(R.string.fish_harvest_saved)
+
+    when (sheet) {
+        FishHubSheet.NONE -> Unit
+
+        FishHubSheet.ADD_POND -> AddPondBottomSheet(
+            projectId = projectId,
+            defaultAreaUnit = fishState.areaUnit,
+            onDismiss = onDismiss,
+            onSave = { p ->
+                fishViewModel.savePond(p)
+                scope.launch { snackbarHostState.showSnackbar(pondSavedMsg) }
+            }
+        )
+
+        FishHubSheet.NEW_CYCLE -> NewCycleBottomSheet(
+            ponds = fishState.ponds,
+            preselectedPondId = null,
+            currencyCode = fishState.currencyCode,
+            onDismiss = onDismiss,
+            onSave = { c, s ->
+                fishViewModel.saveCycleWithStocking(c, s)
+                scope.launch { snackbarHostState.showSnackbar(cycleSavedMsg) }
+            }
+        )
+
+        FishHubSheet.WATER_TEST -> AddWaterTestBottomSheet(
+            ponds = fishState.ponds,
+            preselectedPondId = null,
+            onDismiss = onDismiss,
+            onSave = { w ->
+                fishViewModel.saveWaterTest(w)
+                scope.launch { snackbarHostState.showSnackbar(waterSavedMsg) }
+            }
+        )
+
+        FishHubSheet.SAMPLING -> AddSamplingBottomSheet(
+            cycles = fishState.cycles,
+            preselectedCycleId = null,
+            onDismiss = onDismiss,
+            onSave = { cId, cnt, kg, surv ->
+                fishViewModel.saveSampling(cId, cnt, kg, surv)
+                scope.launch { snackbarHostState.showSnackbar(sampleSavedMsg) }
+            }
+        )
+
+        FishHubSheet.FEED -> AddFishFeedBottomSheet(
+            cycles = fishState.cycles,
+            feedInventory = fishState.feedInventory,
+            currencyCode = fishState.currencyCode,
+            onDismiss = onDismiss,
+            onSave = { log, createExp ->
+                fishViewModel.saveFeedLog(log, createExp)
+                scope.launch { snackbarHostState.showSnackbar(fishFeedSavedMsg) }
+            }
+        )
+
+        FishHubSheet.EVENT -> AddPondEventBottomSheet(
+            cycles = fishState.cycles,
+            currencyCode = fishState.currencyCode,
+            onDismiss = onDismiss,
+            onSave = { ev ->
+                fishViewModel.savePondEvent(ev)
+                scope.launch { snackbarHostState.showSnackbar(pondEventSavedMsg) }
+            }
+        )
+
+        FishHubSheet.HARVEST -> AddHarvestBottomSheet(
+            cycles = fishState.cycles,
+            currencyCode = fishState.currencyCode,
+            onDismiss = onDismiss,
+            onSave = { h, final ->
+                fishViewModel.saveHarvest(h, final)
+                scope.launch { snackbarHostState.showSnackbar(harvestSavedMsg) }
+            }
+        )
+
+        FishHubSheet.TABLE -> ChartTableBottomSheet(
+            title = tableHeaders.first,
+            primaryHeader = tableHeaders.second,
+            secondaryHeader = tableHeaders.third,
+            rows = tableRows,
+            onDismiss = onDismiss
         )
     }
 }

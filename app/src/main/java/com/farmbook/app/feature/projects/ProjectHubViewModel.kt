@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import com.farmbook.app.core.common.money.MoneyFormatter
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.core.navigation.FarmBookRoute
+import com.farmbook.app.domain.formulas.FishFormulas
 import com.farmbook.app.domain.formulas.PoultryFormulas
 import com.farmbook.app.domain.model.Project
 import com.farmbook.app.domain.model.ProjectPnL
@@ -16,6 +17,8 @@ import com.farmbook.app.domain.repository.CowCareRepository
 import com.farmbook.app.domain.repository.CowRepository
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
+import com.farmbook.app.domain.repository.FishCareRepository
+import com.farmbook.app.domain.repository.FishRepository
 import com.farmbook.app.domain.repository.PoultryCareRepository
 import com.farmbook.app.domain.repository.PoultryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
@@ -55,6 +58,8 @@ class ProjectHubViewModel @Inject constructor(
     private val cowCareRepository: CowCareRepository,
     private val poultryRepository: PoultryRepository,
     private val poultryCareRepository: PoultryCareRepository,
+    private val fishRepository: FishRepository,
+    private val fishCareRepository: FishCareRepository,
     private val moduleRegistry: ProjectModuleRegistry,
     preferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
@@ -86,6 +91,28 @@ class ProjectHubViewModel @Inject constructor(
         }
     }
 
+    private val fishSummaryFlow = combine(
+        fishRepository.observePonds(projectId),
+        fishRepository.observeProjectCycles(projectId),
+        fishRepository.observeProjectStockings(projectId),
+        fishRepository.observeProjectSamplings(projectId),
+        fishCareRepository.observeProjectHarvests(projectId)
+    ) { ponds, cycles, stockings, samplings, harvests ->
+        ponds.map { p ->
+            val c = cycles.firstOrNull { it.pondId == p.id }
+            FishFormulas.computePondSnapshot(
+                pond = p,
+                cycle = c,
+                stockings = stockings.filter { it.cycleId == c?.id },
+                samplings = samplings.filter { it.cycleId == c?.id },
+                feedLogs = emptyList(),
+                harvests = harvests.filter { it.cycleId == c?.id },
+                events = emptyList(),
+                latestWater = null
+            )
+        }
+    }
+
     val uiState: StateFlow<ProjectHubUiState> = farmRepository.observeProject(projectId)
         .flatMapLatest { project ->
             if (project == null) {
@@ -97,56 +124,27 @@ class ProjectHubViewModel @Inject constructor(
                     cowRepository.observeHerdAdgRanking(project.id),
                     cowCareRepository.observeProjectMilkRecords(project.id)
                 ) { animals, adgRanks, milk -> Triple(animals, adgRanks, milk) }
+                val moduleMetricsFlow = combine(cowFlow, poultrySummaryFlow, fishSummaryFlow) { cow, poultry, fish ->
+                    Triple(cow, poultry, fish)
+                }
                 combine(
                     financeRepository.observeProjectPnL(project.id, monthStart, today),
-                    cowFlow,
-                    poultrySummaryFlow,
+                    moduleMetricsFlow,
                     preferencesRepository.preferences,
                     selectedTabIndex
-                ) { pnl, (animals, adgRanks, milkRecords), poultrySnaps, prefs, tabIdx ->
+                ) { pnl, (cowData, poultrySnaps, fishSnaps), prefs, tabIdx ->
+                    val (animals, adgRanks, milkRecords) = cowData
                     val currency = prefs.currencyCode
-                    val todayMilk = milkRecords.filter { it.date == today }.sumOf { it.totalLitres }
-                    val validAdg = adgRanks.mapNotNull { it.adgKgPerDay }
-                    val avgAdg = if (validAdg.isNotEmpty()) validAdg.average() else null
-                    val totalLiveBirds = poultrySnaps.sumOf { it.liveCount }
-                    val avgLivability = poultrySnaps.mapNotNull {
-                        it.livabilityPct
-                    }.takeIf { it.isNotEmpty() }?.average()
-                    val avgFcr = poultrySnaps.mapNotNull { it.fcr }.takeIf { it.isNotEmpty() }?.average()
-
-                    val kpiValues = module.kpis.map { def ->
-                        val v = when (def.key) {
-                            "animals" -> animals.size.toString()
-
-                            "milk_today" -> if (milkRecords.isEmpty()) {
-                                MoneyFormatter.EM_DASH
-                            } else {
-                                String.format(Locale.US, "%.1f L", todayMilk)
-                            }
-
-                            "avg_adg" -> avgAdg?.let { String.format(Locale.US, "%.2f kg/d", it) }
-                                ?: MoneyFormatter.EM_DASH
-
-                            "live_birds" -> if (poultrySnaps.isEmpty()) {
-                                MoneyFormatter.EM_DASH
-                            } else {
-                                totalLiveBirds.toString()
-                            }
-
-                            "livability" -> avgLivability?.let { String.format(Locale.US, "%.1f%%", it) }
-                                ?: MoneyFormatter.EM_DASH
-
-                            "fcr" -> avgFcr?.let { String.format(Locale.US, "%.2f", it) } ?: MoneyFormatter.EM_DASH
-
-                            "profit", "margin" -> MoneyFormatter.format(pnl.netProfitMinor, currency)
-
-                            "cost" -> MoneyFormatter.format(pnl.expenseMinor + pnl.labourMinor, currency)
-
-                            else -> MoneyFormatter.EM_DASH
-                        }
-                        HubKpiItem(def.key, def.labelRes, v)
-                    }
-
+                    val kpiValues = buildHubKpis(
+                        kpis = module.kpis,
+                        pnl = pnl,
+                        currency = currency,
+                        animals = animals,
+                        adgRanks = adgRanks,
+                        milkRecords = milkRecords,
+                        poultrySnaps = poultrySnaps,
+                        fishSnaps = fishSnaps
+                    )
                     ProjectHubUiState(
                         isLoading = false,
                         project = project,
@@ -164,6 +162,50 @@ class ProjectHubViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = ProjectHubUiState(isLoading = true)
         )
+
+    private fun buildHubKpis(
+        kpis: List<com.farmbook.app.domain.module.KpiDefinition>,
+        pnl: ProjectPnL,
+        currency: String,
+        animals: List<com.farmbook.app.domain.model.Animal>,
+        adgRanks: List<com.farmbook.app.domain.model.AnimalAdgRank>,
+        milkRecords: List<com.farmbook.app.domain.model.MilkRecord>,
+        poultrySnaps: List<com.farmbook.app.domain.model.BatchSnapshot>,
+        fishSnaps: List<com.farmbook.app.domain.model.PondSnapshot>
+    ): List<HubKpiItem> {
+        val todayMilk = milkRecords.filter { it.date == today }.sumOf { it.totalLitres }
+        val validAdg = adgRanks.mapNotNull { it.adgKgPerDay }
+        val avgAdg = if (validAdg.isNotEmpty()) validAdg.average() else null
+        val totalLiveBirds = poultrySnaps.sumOf { it.liveCount }
+        val avgLivability = poultrySnaps.mapNotNull { it.livabilityPct }.takeIf { it.isNotEmpty() }?.average()
+        val avgFcr = poultrySnaps.mapNotNull { it.fcr }.takeIf { it.isNotEmpty() }?.average()
+        val totalBiomass = fishSnaps.sumOf { it.biomassKg }
+        val avgSurvival = fishSnaps.mapNotNull { it.survivalPct }.takeIf { it.isNotEmpty() }?.average()
+
+        val map = mapOf(
+            "animals" to animals.size.toString(),
+            "milk_today" to if (milkRecords.isEmpty()) {
+                MoneyFormatter.EM_DASH
+            } else {
+                String.format(Locale.US, "%.1f L", todayMilk)
+            },
+            "avg_adg" to (avgAdg?.let { String.format(Locale.US, "%.2f kg/d", it) } ?: MoneyFormatter.EM_DASH),
+            "live_birds" to if (poultrySnaps.isEmpty()) MoneyFormatter.EM_DASH else totalLiveBirds.toString(),
+            "livability" to (avgLivability?.let { String.format(Locale.US, "%.1f%%", it) } ?: MoneyFormatter.EM_DASH),
+            "fcr" to (avgFcr?.let { String.format(Locale.US, "%.2f", it) } ?: MoneyFormatter.EM_DASH),
+            "ponds" to fishSnaps.size.toString(),
+            "biomass" to if (fishSnaps.isEmpty()) {
+                MoneyFormatter.EM_DASH
+            } else {
+                String.format(Locale.US, "%.1f kg", totalBiomass)
+            },
+            "survival" to (avgSurvival?.let { String.format(Locale.US, "%.0f%%", it) } ?: MoneyFormatter.EM_DASH),
+            "profit" to MoneyFormatter.format(pnl.netProfitMinor, currency),
+            "margin" to MoneyFormatter.format(pnl.netProfitMinor, currency),
+            "cost" to MoneyFormatter.format(pnl.expenseMinor + pnl.labourMinor, currency)
+        )
+        return kpis.map { def -> HubKpiItem(def.key, def.labelRes, map[def.key] ?: MoneyFormatter.EM_DASH) }
+    }
 
     fun selectTab(index: Int) {
         selectedTabIndex.value = index

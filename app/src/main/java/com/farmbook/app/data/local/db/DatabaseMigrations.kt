@@ -116,4 +116,137 @@ object DatabaseMigrations {
             )
         }
     }
+
+    val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            createFishInfrastructureTables(db)
+            createFishProductionTables(db)
+        }
+    }
+
+    private fun createFishInfrastructureTables(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `ponds` (" +
+                "`id` TEXT NOT NULL, `projectId` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`areaSqm` REAL NOT NULL, `areaDisplayUnit` TEXT NOT NULL, " +
+                "`avgDepthM` REAL NOT NULL, `waterSource` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`projectId`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ponds_projectId` ON `ponds` (`projectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ponds_deletedAt` ON `ponds` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `cycles` (" +
+                "`id` TEXT NOT NULL, `pondId` TEXT NOT NULL, `code` TEXT NOT NULL, " +
+                "`startDateEpochDay` INTEGER NOT NULL, `prepDone` INTEGER NOT NULL, `status` TEXT NOT NULL, " +
+                "`harvestedDateEpochDay` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, `syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`pondId`) REFERENCES `ponds`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_cycles_pondId` ON `cycles` (`pondId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_cycles_status` ON `cycles` (`status`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_cycles_deletedAt` ON `cycles` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `stockings` (" +
+                "`id` TEXT NOT NULL, `cycleId` TEXT NOT NULL, `species` TEXT NOT NULL, " +
+                "`count` INTEGER NOT NULL, `avgWeightG` REAL NOT NULL, `totalBiomassKg` REAL NOT NULL, " +
+                "`costMinor` INTEGER NOT NULL, `source` TEXT, `dateEpochDay` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`cycleId`) REFERENCES `cycles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_stockings_cycleId` ON `stockings` (`cycleId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_stockings_deletedAt` ON `stockings` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `water_qualities` (" +
+                "`id` TEXT NOT NULL, `pondId` TEXT NOT NULL, `cycleId` TEXT, " +
+                "`dateTimeMillis` INTEGER NOT NULL, `doMgL` REAL, `ph` REAL, `tempC` REAL, " +
+                "`ammoniaMgL` REAL, `nitriteMgL` REAL, `salinityPpt` REAL, `turbidityCm` REAL, " +
+                "`alkalinityMgL` REAL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, `syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`pondId`) REFERENCES `ponds`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_water_qualities_pondId` ON `water_qualities` (`pondId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_water_qualities_cycleId` ON `water_qualities` (`cycleId`)")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_water_qualities_dateTimeMillis` " +
+                "ON `water_qualities` (`dateTimeMillis`)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_water_qualities_deletedAt` ON `water_qualities` (`deletedAt`)"
+        )
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `safe_ranges` (" +
+                "`id` TEXT NOT NULL, `species` TEXT NOT NULL, `parameter` TEXT NOT NULL, " +
+                "`minOk` REAL NOT NULL, `maxOk` REAL NOT NULL, `warnLow` REAL, `warnHigh` REAL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`))"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_safe_ranges_parameter` ON `safe_ranges` (`parameter`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_safe_ranges_deletedAt` ON `safe_ranges` (`deletedAt`)")
+    }
+
+    private fun createFishProductionTables(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `fish_samplings` (" +
+                "`id` TEXT NOT NULL, `cycleId` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, " +
+                "`sampleCount` INTEGER NOT NULL, `totalWeightG` REAL NOT NULL, `avgWeightG` REAL NOT NULL, " +
+                "`adgGPerDay` REAL, `sgrPct` REAL, `estimatedSurvivors` INTEGER NOT NULL, " +
+                "`biomassKg` REAL NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, `syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`cycleId`) REFERENCES `cycles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_fish_samplings_cycleId` ON `fish_samplings` (`cycleId`)")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_fish_samplings_dateEpochDay` ON `fish_samplings` (`dateEpochDay`)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_fish_samplings_deletedAt` ON `fish_samplings` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `fish_feed_logs` (" +
+                "`id` TEXT NOT NULL, `cycleId` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, " +
+                "`itemId` TEXT, `feedName` TEXT NOT NULL, `qtyKg` REAL NOT NULL, `proteinPct` REAL, " +
+                "`feedingRatePctBiomass` REAL, `costMinor` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "`syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`cycleId`) REFERENCES `cycles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_fish_feed_logs_cycleId` ON `fish_feed_logs` (`cycleId`)")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_fish_feed_logs_dateEpochDay` ON `fish_feed_logs` (`dateEpochDay`)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_fish_feed_logs_deletedAt` ON `fish_feed_logs` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `pond_events` (" +
+                "`id` TEXT NOT NULL, `cycleId` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, " +
+                "`type` TEXT NOT NULL, `productOrAction` TEXT NOT NULL, `qtyText` TEXT, " +
+                "`costMinor` INTEGER, `note` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, `syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`cycleId`) REFERENCES `cycles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_pond_events_cycleId` ON `pond_events` (`cycleId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_pond_events_dateEpochDay` ON `pond_events` (`dateEpochDay`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_pond_events_deletedAt` ON `pond_events` (`deletedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `fish_harvests` (" +
+                "`id` TEXT NOT NULL, `cycleId` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, " +
+                "`partialOrFinal` TEXT NOT NULL, `species` TEXT NOT NULL, `kgHarvested` REAL NOT NULL, " +
+                "`avgWeightG` REAL, `pricePerKgMinor` INTEGER NOT NULL, `totalAmountMinor` INTEGER NOT NULL, " +
+                "`buyer` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, `syncState` TEXT NOT NULL, PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`cycleId`) REFERENCES `cycles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_fish_harvests_cycleId` ON `fish_harvests` (`cycleId`)")
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_fish_harvests_dateEpochDay` ON `fish_harvests` (`dateEpochDay`)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_fish_harvests_deletedAt` ON `fish_harvests` (`deletedAt`)")
+    }
 }

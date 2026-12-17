@@ -5,6 +5,8 @@ import androidx.room.Room
 import com.farmbook.app.data.local.dao.AnimalDao
 import com.farmbook.app.data.local.dao.CowEventDao
 import com.farmbook.app.data.local.dao.FarmDao
+import com.farmbook.app.data.local.dao.FishCareDao
+import com.farmbook.app.data.local.dao.FishDao
 import com.farmbook.app.data.local.dao.LabourInventoryDao
 import com.farmbook.app.data.local.dao.LedgerDao
 import com.farmbook.app.data.local.dao.PoultryCareDao
@@ -29,7 +31,7 @@ object DatabaseModule {
         FarmBookDatabase::class.java,
         FarmBookDatabase.DB_NAME
     )
-        .addMigrations(DatabaseMigrations.MIGRATION_1_2)
+        .addMigrations(DatabaseMigrations.MIGRATION_1_2, DatabaseMigrations.MIGRATION_2_3)
         .build()
 
     @Provides fun provideFarmDao(db: FarmBookDatabase): FarmDao = db.farmDao()
@@ -49,4 +51,8 @@ object DatabaseModule {
     @Provides fun providePoultryDao(db: FarmBookDatabase): PoultryDao = db.poultryDao()
 
     @Provides fun providePoultryCareDao(db: FarmBookDatabase): PoultryCareDao = db.poultryCareDao()
+
+    @Provides fun provideFishDao(db: FarmBookDatabase): FishDao = db.fishDao()
+
+    @Provides fun provideFishCareDao(db: FarmBookDatabase): FishCareDao = db.fishCareDao()
 }

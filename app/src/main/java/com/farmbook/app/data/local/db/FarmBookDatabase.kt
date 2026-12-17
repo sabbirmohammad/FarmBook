@@ -6,6 +6,8 @@ import androidx.room.TypeConverters
 import com.farmbook.app.data.local.dao.AnimalDao
 import com.farmbook.app.data.local.dao.CowEventDao
 import com.farmbook.app.data.local.dao.FarmDao
+import com.farmbook.app.data.local.dao.FishCareDao
+import com.farmbook.app.data.local.dao.FishDao
 import com.farmbook.app.data.local.dao.LabourInventoryDao
 import com.farmbook.app.data.local.dao.LedgerDao
 import com.farmbook.app.data.local.dao.PoultryCareDao
@@ -23,21 +25,30 @@ import com.farmbook.app.data.local.entity.BatchWeighingEntity
 import com.farmbook.app.data.local.entity.BreedingEventEntity
 import com.farmbook.app.data.local.entity.CapitalAssetEntity
 import com.farmbook.app.data.local.entity.CategoryEntity
+import com.farmbook.app.data.local.entity.CycleEntity
 import com.farmbook.app.data.local.entity.EggRecordEntity
 import com.farmbook.app.data.local.entity.FarmEntity
 import com.farmbook.app.data.local.entity.FeedLogEntity
+import com.farmbook.app.data.local.entity.FishFeedLogEntity
+import com.farmbook.app.data.local.entity.FishHarvestEntity
+import com.farmbook.app.data.local.entity.FishSamplingEntity
 import com.farmbook.app.data.local.entity.HealthEventEntity
 import com.farmbook.app.data.local.entity.HouseEntity
 import com.farmbook.app.data.local.entity.InventoryItemEntity
 import com.farmbook.app.data.local.entity.LedgerEntryEntity
 import com.farmbook.app.data.local.entity.MilkRecordEntity
 import com.farmbook.app.data.local.entity.NoteEntity
+import com.farmbook.app.data.local.entity.PondEntity
+import com.farmbook.app.data.local.entity.PondEventEntity
 import com.farmbook.app.data.local.entity.ProjectEntity
+import com.farmbook.app.data.local.entity.SafeRangeEntity
 import com.farmbook.app.data.local.entity.StandardCurveEntity
 import com.farmbook.app.data.local.entity.StockMovementEntity
+import com.farmbook.app.data.local.entity.StockingEntity
 import com.farmbook.app.data.local.entity.TargetCurveEntity
 import com.farmbook.app.data.local.entity.TaskEntity
 import com.farmbook.app.data.local.entity.WagePaymentEntity
+import com.farmbook.app.data.local.entity.WaterQualityEntity
 import com.farmbook.app.data.local.entity.WorkerEntity
 
 @Database(
@@ -68,12 +79,27 @@ import com.farmbook.app.data.local.entity.WorkerEntity
         BatchWeighingEntity::class,
         EggRecordEntity::class,
         BatchHealthEventEntity::class,
-        StandardCurveEntity::class
+        StandardCurveEntity::class,
+        PondEntity::class,
+        CycleEntity::class,
+        StockingEntity::class,
+        WaterQualityEntity::class,
+        SafeRangeEntity::class,
+        FishSamplingEntity::class,
+        FishFeedLogEntity::class,
+        PondEventEntity::class,
+        FishHarvestEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
-@TypeConverters(CoreConverters::class, OpsConverters::class, CowConverters::class, PoultryConverters::class)
+@TypeConverters(
+    CoreConverters::class,
+    OpsConverters::class,
+    CowConverters::class,
+    PoultryConverters::class,
+    FishConverters::class
+)
 abstract class FarmBookDatabase : RoomDatabase() {
     abstract fun farmDao(): FarmDao
     abstract fun ledgerDao(): LedgerDao
@@ -84,6 +110,8 @@ abstract class FarmBookDatabase : RoomDatabase() {
     abstract fun cowEventDao(): CowEventDao
     abstract fun poultryDao(): PoultryDao
     abstract fun poultryCareDao(): PoultryCareDao
+    abstract fun fishDao(): FishDao
+    abstract fun fishCareDao(): FishCareDao
 
     companion object {
         const val DB_NAME = "farmbook.db"
