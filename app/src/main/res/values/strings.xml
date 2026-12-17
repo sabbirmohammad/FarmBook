@@ -3,4 +3,55 @@
     <string name="app_name">FarmBook</string>
     <string name="today_title">Today</string>
     <string name="today_blank_subtitle">Offline-first farm ledger &amp; tracking</string>
+
+    <!-- Design system & common labels -->
+    <string name="offline_chip_label">Offline · all saved on this phone</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_view_as_table">View as table</string>
+    <string name="action_decrease">Decrease %1$s</string>
+    <string name="action_increase">Increase %1$s</string>
+    <string name="action_back">Navigate back</string>
+    <string name="action_close">Close</string>
+    <string name="delta_no_change">No change</string>
+    <string name="cd_project_glyph_cow">Cow project</string>
+    <string name="cd_project_glyph_poultry">Poultry project</string>
+    <string name="cd_project_glyph_fish">Fish pond project</string>
+    <string name="cd_project_glyph_crop">Crop land project</string>
+    <string name="cd_sparkline_trend">14-day trend</string>
+    <string name="cd_vital_ok">In safe range</string>
+    <string name="cd_vital_warn">Near limit</string>
+    <string name="cd_vital_alert">Out of range</string>
+    <string name="period_7d">7d</string>
+    <string name="period_30d">30d</string>
+    <string name="period_90d">90d</string>
+    <string name="period_1y">1y</string>
+    <string name="period_all">All</string>
+    <string name="stepper_enter_value_title">Enter %1$s</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="missing_value_dash">—</string>
+
+    <!-- Design gallery -->
+    <string name="gallery_title">Design gallery</string>
+    <string name="gallery_subtitle">Field Instrument tokens &amp; components</string>
+    <string name="gallery_toggle_dark">Dark</string>
+    <string name="gallery_toggle_high_sun">High sun</string>
+    <string name="gallery_toggle_large_font">200% text</string>
+    <string name="gallery_section_tokens">Color tokens &amp; accents</string>
+    <string name="gallery_section_type">Typography &amp; tabular figures</string>
+    <string name="gallery_section_buttons">Primary &amp; secondary actions</string>
+    <string name="gallery_section_cards">KPI tiles, deltas &amp; vitals</string>
+    <string name="gallery_section_projects">Project cards &amp; unit cards</string>
+    <string name="gallery_section_charts">Chart card &amp; stepper row</string>
+    <string name="gallery_section_states">Empty state, sheet &amp; snackbar</string>
+    <string name="gallery_sample_primary">Save weight</string>
+    <string name="gallery_sample_secondary">I have a scale reading too</string>
+    <string name="gallery_sample_snackbar_msg">Weight saved · +3.4 kg since 12 Nov</string>
+    <string name="gallery_open_sheet">Preview bottom sheet</string>
+    <string name="gallery_trigger_undo">Trigger undo snackbar</string>
+    <string name="gallery_sheet_title">Quick log</string>
+    <string name="gallery_sheet_body">Sheets use a 28dp top radius, tonal surface, and ≥48dp touch targets.</string>
+    <string name="gallery_empty_title">No weights yet</string>
+    <string name="gallery_empty_message">No weights yet. Add the first one to see growth.</string>
+    <string name="gallery_empty_cta">Add your first cow</string>
 </resources>

@@ -8,4 +8,7 @@ import kotlinx.serialization.Serializable
 sealed interface FarmBookRoute {
     @Serializable
     data object Today : FarmBookRoute
+
+    @Serializable
+    data object DesignGallery : FarmBookRoute
 }

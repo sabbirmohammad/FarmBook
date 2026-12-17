@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.farmbook.app.core.designsystem.component.DesignGalleryScreen
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.feature.home.TodayScreen
@@ -33,6 +34,11 @@ class MainActivity : ComponentActivity() {
                     ) {
                         composable<FarmBookRoute.Today> {
                             TodayScreen()
+                        }
+                        composable<FarmBookRoute.DesignGallery> {
+                            DesignGalleryScreen(
+                                onBackClick = { navController.popBackStack() }
+                            )
                         }
                     }
                 }

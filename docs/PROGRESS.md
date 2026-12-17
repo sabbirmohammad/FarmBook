@@ -2,9 +2,9 @@
 
 | Phase | Status | Verified | Notes |
 |---|---|---|---|
-| 0 Setup | done | assembleDebug, testDebugUnitTest (1/1), connectedDebugAndroidTest (1/1 on Android 16 emulator), ktlintCheck, detekt, cold launch | Package `com.farmbook.app`, AGP 9.5.3, Gradle 9.6.0, Hilt, Room, Compose, Navigation, Vico, Coil, WorkManager, DataStore, blank TodayScreen |
-| 1 Design system | in_progress | | Next step |
-| 2 Tape Dial | todo | | |
+| 0 Setup | done | assembleDebug, testDebugUnitTest (1/1), connectedDebugAndroidTest (1/1), ktlintCheck, detekt | Package `com.farmbook.app`, Gradle 9.6.0, AGP 9.5.3, Hilt, Room, Compose, Navigation, Vico, Coil, WorkManager, DataStore |
+| 1 Design system | done | assembleDebug, testDebugUnitTest (4/4 incl. WCAG contrast checks), connectedDebugAndroidTest (2/2 incl. touch targets, dark, high-sun, 200% font scale), ktlintCheck, detekt | `FarmColors` (light/dark/high-sun), `FarmTypography` (Bricolage + Figtree + `tnum`), `FarmShapes`/`FarmSpacing`, custom `ProjectGlyph`, all core components + `DesignGalleryScreen` |
+| 2 Tape Dial | in_progress | | Next step |
 | 3 Database & domain | todo | | |
 | 4 Shell & navigation | todo | | |
 | 5 Finance engine | todo | | |

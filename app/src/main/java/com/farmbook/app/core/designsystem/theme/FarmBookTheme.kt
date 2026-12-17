@@ -1,22 +1,130 @@
 package com.farmbook.app.core.designsystem.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 
-private val EmptyLightColorScheme = lightColorScheme()
-private val EmptyDarkColorScheme = darkColorScheme()
+private val LocalFarmColors = staticCompositionLocalOf { LightFarmColors }
+private val LocalFarmTypography = staticCompositionLocalOf { farmTypography() }
+private val LocalFarmShapes = staticCompositionLocalOf { FarmShapes() }
+private val LocalFarmSpacing = staticCompositionLocalOf { FarmSpacing() }
 
 /**
- * Empty placeholder theme for Phase 0; full Field Instrument tokens arrive in Phase 1.
+ * Central design system accessor exposed inside [FarmBookTheme].
+ */
+object FarmTheme {
+    val colors: FarmColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalFarmColors.current
+
+    val typography: FarmTypography
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalFarmTypography.current
+
+    val shapes: FarmShapes
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalFarmShapes.current
+
+    val spacing: FarmSpacing
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalFarmSpacing.current
+
+    @Composable
+    @ReadOnlyComposable
+    fun projectAccent(type: ProjectModuleType): ProjectAccent = colors.projectAccent(type)
+}
+
+/**
+ * Field Instrument theme with custom tokens, tabular figures, high-sun mode, and opt-in dynamic color.
  */
 @Composable
-fun FarmBookTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val colorScheme = if (darkTheme) EmptyDarkColorScheme else EmptyLightColorScheme
-    MaterialTheme(
-        colorScheme = colorScheme,
-        content = content
+fun FarmBookTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    highSunMode: Boolean = false,
+    dynamicColor: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val farmColors = when {
+        highSunMode && !darkTheme -> HighSunFarmColors
+        darkTheme -> DarkFarmColors
+        else -> LightFarmColors
+    }
+    val typography = farmTypography(highSun = highSunMode)
+    val shapes = FarmShapes()
+    val spacing = FarmSpacing()
+
+    val materialScheme: ColorScheme = if (dynamicColor &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    ) {
+        val context = LocalContext.current
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        farmColors.toMaterialColorScheme()
+    }
+
+    CompositionLocalProvider(
+        LocalFarmColors provides farmColors,
+        LocalFarmTypography provides typography,
+        LocalFarmShapes provides shapes,
+        LocalFarmSpacing provides spacing
+    ) {
+        MaterialTheme(
+            colorScheme = materialScheme,
+            typography = typography.toMaterialTypography(),
+            shapes = shapes.toMaterialShapes(),
+            content = content
+        )
+    }
+}
+
+private fun FarmColors.toMaterialColorScheme(): ColorScheme = if (isDark) {
+    darkColorScheme(
+        primary = brand,
+        onPrimary = onBrand,
+        primaryContainer = surfaceAlt,
+        onPrimaryContainer = ink,
+        secondary = brand,
+        onSecondary = onBrand,
+        background = bg,
+        onBackground = ink,
+        surface = surface,
+        onSurface = ink,
+        surfaceVariant = surfaceAlt,
+        onSurfaceVariant = inkMuted,
+        outline = line,
+        error = loss,
+        onError = onBrand
+    )
+} else {
+    lightColorScheme(
+        primary = brand,
+        onPrimary = onBrand,
+        primaryContainer = surfaceAlt,
+        onPrimaryContainer = ink,
+        secondary = brand,
+        onSecondary = onBrand,
+        background = bg,
+        onBackground = ink,
+        surface = surface,
+        onSurface = ink,
+        surfaceVariant = surfaceAlt,
+        onSurfaceVariant = inkMuted,
+        outline = line,
+        error = loss,
+        onError = onBrand
     )
 }
