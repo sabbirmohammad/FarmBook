@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -21,13 +22,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,10 +47,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.BuildConfig
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DisplayCurrency
+import com.farmbook.app.core.common.locale.AppLanguageMode
 import com.farmbook.app.core.common.units.AreaUnit
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.component.CollapsingAccentTopBar
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FxRateSheet
 import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.icon.ProjectGlyph
@@ -57,6 +69,8 @@ fun OnboardingRoute(
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val defaultFarmName = stringResource(R.string.onboarding_farm_name_default)
+    val defaultOwnerName = stringResource(R.string.onboarding_owner_name_default)
     val requiredFieldMsg = stringResource(R.string.validation_required_field)
     val pickProjectMsg = stringResource(R.string.validation_pick_project)
     val projectDefaultNames = mapOf(
@@ -68,7 +82,7 @@ fun OnboardingRoute(
 
     OnboardingScreen(
         state = state,
-        onGetStarted = { viewModel.goToStep(OnboardingStep.FARM_SETUP) },
+        onSelectInitialLanguage = viewModel::chooseInitialLanguage,
         onRestoreFromDriveClick = onRestoreFromDriveClick,
         onBack = {
             val prev = when (state.step) {
@@ -81,14 +95,15 @@ fun OnboardingRoute(
         },
         onFarmNameChange = viewModel::updateFarmName,
         onOwnerNameChange = viewModel::updateOwnerName,
-        onCurrencyChange = viewModel::selectCurrency,
+        onDisplayCurrencyChange = viewModel::selectDisplayCurrency,
         onWeightUnitChange = viewModel::selectWeightUnit,
         onAreaUnitChange = viewModel::selectAreaUnit,
-        onLanguageChange = viewModel::selectLanguage,
-        onNextFromFarm = { viewModel.advanceFromFarmSetup(requiredFieldMsg) },
+        onNextFromFarm = { viewModel.advanceFromFarmSetup(defaultFarmName, defaultOwnerName, requiredFieldMsg) },
         onToggleProject = viewModel::toggleProject,
         onNextFromProjects = { viewModel.advanceFromProjects(pickProjectMsg) },
-        onFinish = { viewModel.completeOnboarding(projectDefaultNames, onFinished) },
+        onFinish = {
+            viewModel.completeOnboarding(defaultFarmName, defaultOwnerName, projectDefaultNames, onFinished)
+        },
         onLoadDemo = { viewModel.loadDemoAndFinish(onFinished) }
     )
 }
@@ -96,15 +111,14 @@ fun OnboardingRoute(
 @Composable
 fun OnboardingScreen(
     state: OnboardingUiState,
-    onGetStarted: () -> Unit,
+    onSelectInitialLanguage: (AppLanguageMode) -> Unit,
     onRestoreFromDriveClick: () -> Unit,
     onBack: () -> Unit,
     onFarmNameChange: (String) -> Unit,
     onOwnerNameChange: (String) -> Unit,
-    onCurrencyChange: (String) -> Unit,
+    onDisplayCurrencyChange: (DisplayCurrency, Double?) -> Unit,
     onWeightUnitChange: (WeightUnit) -> Unit,
     onAreaUnitChange: (AreaUnit) -> Unit,
-    onLanguageChange: (String) -> Unit,
     onNextFromFarm: () -> Unit,
     onToggleProject: (ProjectModuleType) -> Unit,
     onNextFromProjects: () -> Unit,
@@ -113,8 +127,8 @@ fun OnboardingScreen(
     modifier: Modifier = Modifier
 ) {
     when (state.step) {
-        OnboardingStep.WELCOME -> WelcomeStep(
-            onGetStarted = onGetStarted,
+        OnboardingStep.WELCOME -> WelcomeLanguageChooserStep(
+            onSelectLanguage = onSelectInitialLanguage,
             onRestoreFromDriveClick = onRestoreFromDriveClick,
             modifier = modifier
         )
@@ -124,10 +138,9 @@ fun OnboardingScreen(
             onBack = onBack,
             onFarmNameChange = onFarmNameChange,
             onOwnerNameChange = onOwnerNameChange,
-            onCurrencyChange = onCurrencyChange,
+            onDisplayCurrencyChange = onDisplayCurrencyChange,
             onWeightUnitChange = onWeightUnitChange,
             onAreaUnitChange = onAreaUnitChange,
-            onLanguageChange = onLanguageChange,
             onNext = onNextFromFarm,
             modifier = modifier
         )
@@ -151,7 +164,11 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun WelcomeStep(onGetStarted: () -> Unit, onRestoreFromDriveClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun WelcomeLanguageChooserStep(
+    onSelectLanguage: (AppLanguageMode) -> Unit,
+    onRestoreFromDriveClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -161,7 +178,7 @@ private fun WelcomeStep(onGetStarted: () -> Unit, onRestoreFromDriveClick: () ->
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(FarmTheme.spacing.xl))
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.lg))
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -180,7 +197,6 @@ private fun WelcomeStep(onGetStarted: () -> Unit, onRestoreFromDriveClick: () ->
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
             Text(
                 text = stringResource(R.string.app_name),
                 style = FarmTheme.typography.heroNumber,
@@ -192,17 +208,51 @@ private fun WelcomeStep(onGetStarted: () -> Unit, onRestoreFromDriveClick: () ->
                 color = FarmTheme.colors.ink,
                 textAlign = TextAlign.Center
             )
+            Text(
+                text = "আপনার ভাষা বেছে নিন · Choose your language",
+                style = FarmTheme.typography.body,
+                color = FarmTheme.colors.inkMuted,
+                textAlign = TextAlign.Center
+            )
         }
 
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
         ) {
-            PrimaryButton(
-                text = stringResource(R.string.onboarding_get_started),
-                onClick = onGetStarted,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Button(
+                onClick = { onSelectLanguage(AppLanguageMode.BANGLA) },
+                shape = FarmTheme.shapes.input,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = FarmTheme.colors.brand,
+                    contentColor = FarmTheme.colors.onBrand
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+            ) {
+                Icon(Icons.Rounded.Language, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                Text(
+                    text = stringResource(R.string.language_option_bangla),
+                    style = FarmTheme.typography.sectionTitle
+                )
+            }
+            OutlinedButton(
+                onClick = { onSelectLanguage(AppLanguageMode.ENGLISH) },
+                shape = FarmTheme.shapes.input,
+                border = BorderStroke(1.dp, FarmTheme.colors.brand),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = FarmTheme.colors.brand),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+            ) {
+                Icon(Icons.Rounded.Language, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                Text(
+                    text = stringResource(R.string.language_option_english),
+                    style = FarmTheme.typography.sectionTitle
+                )
+            }
+            Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
             SecondaryButton(
                 text = stringResource(R.string.onboarding_restore_drive),
                 onClick = onRestoreFromDriveClick,
@@ -220,13 +270,15 @@ private fun FarmSetupStep(
     onBack: () -> Unit,
     onFarmNameChange: (String) -> Unit,
     onOwnerNameChange: (String) -> Unit,
-    onCurrencyChange: (String) -> Unit,
+    onDisplayCurrencyChange: (DisplayCurrency, Double?) -> Unit,
     onWeightUnitChange: (WeightUnit) -> Unit,
     onAreaUnitChange: (AreaUnit) -> Unit,
-    onLanguageChange: (String) -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showFxSheet by remember { mutableStateOf(false) }
+    val cfg = FarmTheme.formatConfig
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -249,6 +301,7 @@ private fun FarmSetupStep(
                 value = state.farmName,
                 onValueChange = onFarmNameChange,
                 label = { Text(stringResource(R.string.onboarding_farm_name_label)) },
+                placeholder = { Text(stringResource(R.string.onboarding_farm_name_default)) },
                 singleLine = true,
                 isError = state.validationError != null,
                 modifier = Modifier.fillMaxWidth()
@@ -257,23 +310,47 @@ private fun FarmSetupStep(
                 value = state.ownerName,
                 onValueChange = onOwnerNameChange,
                 label = { Text(stringResource(R.string.onboarding_owner_name_label)) },
+                placeholder = { Text(stringResource(R.string.onboarding_owner_name_default)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
             Text(
-                text = stringResource(R.string.onboarding_currency_label),
+                text = stringResource(R.string.settings_display_currency_label),
                 style = FarmTheme.typography.label,
                 color = FarmTheme.colors.inkMuted
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                listOf("USD", "BDT", "INR", "EUR", "GBP").forEach { code ->
-                    OnboardingChoiceChip(
-                        label = code,
-                        selected = state.currency == code,
-                        onClick = { onCurrencyChange(code) }
-                    )
-                }
+                OnboardingChoiceChip(
+                    label = stringResource(R.string.currency_bdt_label),
+                    selected = state.displayCurrency == DisplayCurrency.BDT,
+                    onClick = { onDisplayCurrencyChange(DisplayCurrency.BDT, state.usdToBdtRate) }
+                )
+                OnboardingChoiceChip(
+                    label = stringResource(R.string.currency_usd_label),
+                    selected = state.displayCurrency == DisplayCurrency.USD,
+                    onClick = {
+                        if (state.usdToBdtRate == null || state.usdToBdtRate <= 0.0) {
+                            showFxSheet = true
+                        } else {
+                            onDisplayCurrencyChange(DisplayCurrency.USD, state.usdToBdtRate)
+                        }
+                    }
+                )
+            }
+            if (state.displayCurrency == DisplayCurrency.USD && state.usdToBdtRate != null) {
+                SecondaryButton(
+                    text = "${stringResource(R.string.fx_rate_input_label)} ${
+                        AppFormatter.formatNumber(
+                            state.usdToBdtRate,
+                            2,
+                            cfg,
+                            southAsianGrouping = false,
+                            trimTrailingZeros = true
+                        )
+                    } · ${stringResource(R.string.fx_rate_edit_cta)}",
+                    onClick = { showFxSheet = true }
+                )
             }
 
             Text(
@@ -284,7 +361,7 @@ private fun FarmSetupStep(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
                 WeightUnit.entries.forEach { unit ->
                     OnboardingChoiceChip(
-                        label = unit.symbol,
+                        label = onboardingWeightUnitLabel(unit),
                         selected = state.weightUnit == unit,
                         onClick = { onWeightUnitChange(unit) }
                     )
@@ -297,26 +374,11 @@ private fun FarmSetupStep(
                 color = FarmTheme.colors.inkMuted
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                listOf(AreaUnit.ACRE, AreaUnit.DECIMAL, AreaUnit.HECTARE, AreaUnit.BIGHA).forEach { unit ->
+                listOf(AreaUnit.DECIMAL, AreaUnit.BIGHA, AreaUnit.ACRE, AreaUnit.HECTARE).forEach { unit ->
                     OnboardingChoiceChip(
-                        label = unit.symbol,
+                        label = onboardingAreaUnitLabel(unit),
                         selected = state.areaUnit == unit,
                         onClick = { onAreaUnitChange(unit) }
-                    )
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.onboarding_language_label),
-                style = FarmTheme.typography.label,
-                color = FarmTheme.colors.inkMuted
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                listOf("en" to "English", "bn" to "বাংলা (preview)").forEach { (tag, label) ->
-                    OnboardingChoiceChip(
-                        label = label,
-                        selected = state.languageTag == tag,
-                        onClick = { onLanguageChange(tag) }
                     )
                 }
             }
@@ -342,6 +404,17 @@ private fun FarmSetupStep(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+
+    if (showFxSheet) {
+        FxRateSheet(
+            currentRate = state.usdToBdtRate,
+            onSaveRate = { newRate ->
+                onDisplayCurrencyChange(DisplayCurrency.USD, newRate)
+                showFxSheet = false
+            },
+            onDismiss = { showFxSheet = false }
+        )
     }
 }
 
@@ -504,6 +577,23 @@ private fun StarterStep(
 }
 
 @Composable
+private fun onboardingWeightUnitLabel(unit: WeightUnit): String = when (unit) {
+    WeightUnit.KG -> stringResource(R.string.unit_weight_kg)
+    WeightUnit.G -> stringResource(R.string.unit_weight_g)
+    WeightUnit.MAUND -> stringResource(R.string.unit_weight_maund)
+    WeightUnit.LB -> stringResource(R.string.unit_weight_lb)
+}
+
+@Composable
+private fun onboardingAreaUnitLabel(unit: AreaUnit): String = when (unit) {
+    AreaUnit.DECIMAL -> stringResource(R.string.unit_area_decimal)
+    AreaUnit.ACRE -> stringResource(R.string.unit_area_acre)
+    AreaUnit.BIGHA -> stringResource(R.string.unit_area_bigha)
+    AreaUnit.HECTARE -> stringResource(R.string.unit_area_hectare)
+    AreaUnit.SQM -> stringResource(R.string.unit_area_sqm)
+}
+
+@Composable
 private fun OnboardingChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
@@ -526,15 +616,14 @@ private fun OnboardingWelcomePreview() {
     FarmBookTheme {
         OnboardingScreen(
             state = OnboardingUiState(),
-            onGetStarted = {},
+            onSelectInitialLanguage = {},
             onRestoreFromDriveClick = {},
             onBack = {},
             onFarmNameChange = {},
             onOwnerNameChange = {},
-            onCurrencyChange = {},
+            onDisplayCurrencyChange = { _, _ -> },
             onWeightUnitChange = {},
             onAreaUnitChange = {},
-            onLanguageChange = {},
             onNextFromFarm = {},
             onToggleProject = {},
             onNextFromProjects = {},

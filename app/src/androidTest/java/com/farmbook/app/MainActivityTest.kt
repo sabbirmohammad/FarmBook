@@ -18,12 +18,12 @@ class MainActivityTest {
     @Test
     fun onboardingCreatesFarmAndProjectsAndBottomNavWorks() {
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Get started").fetchSemanticsNodes().isNotEmpty() ||
+            composeRule.onAllNodesWithText("English").fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("Your projects").fetchSemanticsNodes().isNotEmpty()
         }
 
-        if (composeRule.onAllNodesWithText("Get started").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Get started").performClick()
+        if (composeRule.onAllNodesWithText("English").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("English").performClick()
             composeRule.onNodeWithText("Set up your farm").assertIsDisplayed()
             composeRule.onNodeWithText("Continue").performClick()
 

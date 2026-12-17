@@ -2,6 +2,10 @@ package com.farmbook.app.feature.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.farmbook.app.core.common.format.DigitStylePreference
+import com.farmbook.app.core.common.format.DisplayCurrency
+import com.farmbook.app.core.common.locale.AppLanguageMode
+import com.farmbook.app.core.common.locale.AppLocaleHelper
 import com.farmbook.app.core.common.units.AreaUnit
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.TemperatureUnit
@@ -30,12 +34,13 @@ enum class OnboardingStep {
 
 data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.WELCOME,
-    val farmName: String = "My Farm",
-    val ownerName: String = "Owner",
-    val currency: String = "USD",
+    val farmName: String = "",
+    val ownerName: String = "",
+    val displayCurrency: DisplayCurrency = DisplayCurrency.BDT,
+    val usdToBdtRate: Double? = null,
     val weightUnit: WeightUnit = WeightUnit.KG,
-    val areaUnit: AreaUnit = AreaUnit.ACRE,
-    val languageTag: String = "en",
+    val areaUnit: AreaUnit = AreaUnit.DECIMAL,
+    val languageMode: AppLanguageMode = AppLanguageMode.SYSTEM,
     val selectedProjects: Set<ProjectModuleType> = setOf(ProjectModuleType.COW),
     val validationError: String? = null,
     val isSaving: Boolean = false
@@ -51,6 +56,14 @@ class OnboardingViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(OnboardingUiState())
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
+    fun chooseInitialLanguage(mode: AppLanguageMode) {
+        _uiState.update { it.copy(languageMode = mode, step = OnboardingStep.FARM_SETUP, validationError = null) }
+        viewModelScope.launch {
+            preferencesRepository.setLanguageTag(mode.tag)
+            AppLocaleHelper.applyLanguageMode(mode)
+        }
+    }
+
     fun goToStep(step: OnboardingStep) {
         _uiState.update { it.copy(step = step, validationError = null) }
     }
@@ -63,8 +76,8 @@ class OnboardingViewModel @Inject constructor(
         _uiState.update { it.copy(ownerName = name, validationError = null) }
     }
 
-    fun selectCurrency(currency: String) {
-        _uiState.update { it.copy(currency = currency) }
+    fun selectDisplayCurrency(currency: DisplayCurrency, rate: Double? = _uiState.value.usdToBdtRate) {
+        _uiState.update { it.copy(displayCurrency = currency, usdToBdtRate = rate) }
     }
 
     fun selectWeightUnit(unit: WeightUnit) {
@@ -75,8 +88,30 @@ class OnboardingViewModel @Inject constructor(
         _uiState.update { it.copy(areaUnit = unit) }
     }
 
-    fun selectLanguage(tag: String) {
-        _uiState.update { it.copy(languageTag = tag) }
+    fun advanceFromFarmSetup(defaultFarmName: String, defaultOwnerName: String, emptyNameMessage: String) {
+        val state = _uiState.value
+        val resolvedFarm = state.farmName.trim().ifBlank { defaultFarmName }
+        val resolvedOwner = state.ownerName.trim().ifBlank { defaultOwnerName }
+        if (resolvedFarm.isBlank()) {
+            _uiState.update { it.copy(validationError = emptyNameMessage) }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                farmName = resolvedFarm,
+                ownerName = resolvedOwner,
+                step = OnboardingStep.PICK_PROJECTS,
+                validationError = null
+            )
+        }
+    }
+
+    fun advanceFromProjects(pickAtLeastOneMessage: String) {
+        if (_uiState.value.selectedProjects.isEmpty()) {
+            _uiState.update { it.copy(validationError = pickAtLeastOneMessage) }
+            return
+        }
+        _uiState.update { it.copy(step = OnboardingStep.STARTER, validationError = null) }
     }
 
     fun toggleProject(type: ProjectModuleType) {
@@ -90,32 +125,21 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    fun advanceFromFarmSetup(emptyNameMessage: String) {
-        if (_uiState.value.farmName.isBlank()) {
-            _uiState.update { it.copy(validationError = emptyNameMessage) }
-            return
-        }
-        _uiState.update { it.copy(step = OnboardingStep.PICK_PROJECTS, validationError = null) }
-    }
-
-    fun advanceFromProjects(pickAtLeastOneMessage: String) {
-        if (_uiState.value.selectedProjects.isEmpty()) {
-            _uiState.update { it.copy(validationError = pickAtLeastOneMessage) }
-            return
-        }
-        _uiState.update { it.copy(step = OnboardingStep.STARTER, validationError = null) }
-    }
-
-    fun completeOnboarding(defaultNames: Map<ProjectModuleType, String>, onDone: () -> Unit) {
+    fun completeOnboarding(
+        defaultFarmName: String,
+        defaultOwnerName: String,
+        defaultNames: Map<ProjectModuleType, String>,
+        onDone: () -> Unit
+    ) {
         if (_uiState.value.isSaving) return
         _uiState.update { it.copy(isSaving = true) }
         val snapshot = _uiState.value
 
         viewModelScope.launch {
             val farm = Farm(
-                name = snapshot.farmName.trim().ifBlank { "My Farm" },
-                ownerName = snapshot.ownerName.trim().ifBlank { "Owner" },
-                currency = snapshot.currency,
+                name = snapshot.farmName.trim().ifBlank { defaultFarmName },
+                ownerName = snapshot.ownerName.trim().ifBlank { defaultOwnerName },
+                currency = DisplayCurrency.BDT.code,
                 defaultAreaUnit = snapshot.areaUnit,
                 defaultWeightUnit = snapshot.weightUnit
             )
@@ -133,14 +157,25 @@ class OnboardingViewModel @Inject constructor(
                 )
             }
 
+            val rate = snapshot.usdToBdtRate?.takeIf { it > 0.0 }
+            preferencesRepository.setDisplayCurrencyAndRate(
+                currency = if (snapshot.displayCurrency == DisplayCurrency.USD && rate != null) {
+                    DisplayCurrency.USD
+                } else {
+                    DisplayCurrency.BDT
+                },
+                usdToBdtRate = rate,
+                updatedAtMillis = if (rate != null) System.currentTimeMillis() else null
+            )
             preferencesRepository.setUnitsAndCurrency(
-                currencyCode = snapshot.currency,
+                currencyCode = snapshot.displayCurrency.code,
                 weightUnit = snapshot.weightUnit,
                 areaUnit = snapshot.areaUnit,
                 lengthUnit = if (snapshot.weightUnit == WeightUnit.LB) LengthUnit.IN else LengthUnit.CM,
                 temperatureUnit = TemperatureUnit.CELSIUS
             )
-            preferencesRepository.setLanguageTag(snapshot.languageTag)
+            preferencesRepository.setDigitStyle(DigitStylePreference.AUTO)
+            preferencesRepository.setLanguageTag(snapshot.languageMode.tag)
             preferencesRepository.setOnboardingCompleted(true)
             _uiState.update { it.copy(isSaving = false) }
             onDone()

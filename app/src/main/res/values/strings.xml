@@ -822,6 +822,13 @@
     <string name="season_kharif_2">Kharif-2</string>
     <string name="season_custom">Custom</string>
     <string name="poultry_type_sonali">Sonali / Cock</string>
+    <string name="settings_notif_perm_title">Turn on reminder alerts?</string>
+    <string name="settings_notif_perm_body">Get offline alerts for cow weighings, vaccines, milk withdrawals, and pond water tests.</string>
+    <string name="settings_notif_perm_benefit">Scheduled privately on this phone — no internet needed.</string>
+    <string name="settings_display_currency_label">Display currency</string>
+    <string name="settings_local_conversions_title">Custom unit conversions</string>
+    <string name="settings_unit_edit_title">Edit %1$s</string>
+    <string name="settings_standard_target_label">Target weight</string>
     <plurals name="plural_tasks_due_today">
         <item quantity="one">%1$s farm task due today</item>
         <item quantity="other">%1$s farm tasks due today</item>

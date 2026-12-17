@@ -3,7 +3,13 @@ package com.farmbook.app.feature.settings
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.farmbook.app.core.common.format.DigitStylePreference
+import com.farmbook.app.core.common.format.DisplayCurrency
+import com.farmbook.app.core.common.locale.AppLanguageMode
+import com.farmbook.app.core.common.locale.AppLocaleHelper
 import com.farmbook.app.core.common.units.AreaUnit
+import com.farmbook.app.core.common.units.EggUnit
+import com.farmbook.app.core.common.units.FeedUnit
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.common.units.WeightUnit
@@ -62,7 +68,7 @@ class SettingsViewModel @Inject constructor(
         val existing = uiState.value.farm ?: Farm(
             name = trimmed,
             ownerName = "",
-            currency = uiState.value.prefs.currencyCode
+            currency = DisplayCurrency.BDT.code
         )
         viewModelScope.launch {
             farmRepository.saveFarm(existing.copy(name = trimmed))
@@ -78,15 +84,28 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { preferencesRepository.setHighSunMode(enabled) }
     }
 
-    fun setCurrency(currency: String) {
-        val p = uiState.value.prefs
+    fun setLanguageMode(mode: AppLanguageMode) {
         viewModelScope.launch {
-            preferencesRepository.setUnitsAndCurrency(
-                currencyCode = currency,
-                weightUnit = p.weightUnit,
-                areaUnit = p.areaUnit,
-                lengthUnit = p.lengthUnit,
-                temperatureUnit = p.temperatureUnit
+            preferencesRepository.setLanguageTag(mode.tag)
+            AppLocaleHelper.applyLanguageMode(mode)
+        }
+    }
+
+    fun setDigitStyle(style: DigitStylePreference) {
+        viewModelScope.launch { preferencesRepository.setDigitStyle(style) }
+    }
+
+    fun selectDisplayCurrency(currency: DisplayCurrency, newRate: Double? = uiState.value.prefs.usdToBdtRate) {
+        val updatedMillis = when {
+            newRate == null -> uiState.value.prefs.usdRateUpdatedAtMillis
+            newRate != uiState.value.prefs.usdToBdtRate -> System.currentTimeMillis()
+            else -> uiState.value.prefs.usdRateUpdatedAtMillis ?: System.currentTimeMillis()
+        }
+        viewModelScope.launch {
+            preferencesRepository.setDisplayCurrencyAndRate(
+                currency = currency,
+                usdToBdtRate = newRate,
+                updatedAtMillis = updatedMillis
             )
         }
     }
@@ -99,11 +118,31 @@ class SettingsViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             preferencesRepository.setUnitsAndCurrency(
-                currencyCode = uiState.value.prefs.currencyCode,
+                currencyCode = uiState.value.prefs.displayCurrency.code,
                 weightUnit = weight,
                 areaUnit = area,
                 lengthUnit = length,
                 temperatureUnit = temp
+            )
+        }
+    }
+
+    fun setLocalConversionSettings(
+        eggUnit: EggUnit = uiState.value.prefs.eggUnit,
+        feedUnit: FeedUnit = uiState.value.prefs.feedUnit,
+        maundKg: Double = uiState.value.prefs.maundKg,
+        bighaDecimals: Double = uiState.value.prefs.bighaDecimals,
+        eggTrayCount: Int = uiState.value.prefs.eggTrayCount,
+        feedBagKg: Double = uiState.value.prefs.feedBagKg
+    ) {
+        viewModelScope.launch {
+            preferencesRepository.setLocalConversionSettings(
+                eggUnit = eggUnit,
+                feedUnit = feedUnit,
+                maundKg = maundKg,
+                bighaDecimals = bighaDecimals,
+                eggTrayCount = eggTrayCount,
+                feedBagKg = feedBagKg
             )
         }
     }

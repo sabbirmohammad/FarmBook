@@ -1,6 +1,7 @@
 package com.farmbook.app.feature.finance
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,12 +22,12 @@ class Phase5FinanceJourneyTest {
     @Test
     fun journeyM5ExpenseAndWorkerWageUpdateTodayProfit() {
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Get started").fetchSemanticsNodes().isNotEmpty() ||
+            composeRule.onAllNodesWithText("বাংলা").fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("Your projects").fetchSemanticsNodes().isNotEmpty()
         }
 
-        if (composeRule.onAllNodesWithText("Get started").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Get started").performClick()
+        if (composeRule.onAllNodesWithText("বাংলা").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("English").performClick()
             composeRule.onNodeWithText("Continue").performClick()
             composeRule.onNodeWithText("Continue").performClick()
             composeRule.onNodeWithText("Start FarmBook").performClick()
@@ -72,11 +73,11 @@ class Phase5FinanceJourneyTest {
         // Check Today screen reflects net profit (+500 - 100 - 50 = +350, or +325 if MainActivityTest ran first)
         composeRule.onAllNodesWithText("Today").onFirst().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("$350").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("$325").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasText("350", substring = true)).fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodes(hasText("325", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
-        val has350 = composeRule.onAllNodesWithText("$350").fetchSemanticsNodes().isNotEmpty()
-        val has325 = composeRule.onAllNodesWithText("$325").fetchSemanticsNodes().isNotEmpty()
-        assertTrue("Expected Today net profit $350 or $325", has350 || has325)
+        val has350 = composeRule.onAllNodes(hasText("350", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        val has325 = composeRule.onAllNodes(hasText("325", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        assertTrue("Expected Today net profit 350 or 325", has350 || has325)
     }
 }

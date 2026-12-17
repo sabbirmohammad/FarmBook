@@ -379,7 +379,6 @@ private fun FarmBookShell(onboardingDone: Boolean, deepLink: Pair<String?, Strin
                 }
                 composable<FarmBookRoute.Settings> {
                     SettingsRoute(
-                        snackbarHostState = snackbarHostState,
                         onBackClick = { navController.popBackStack() }
                     )
                 }

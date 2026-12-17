@@ -21,12 +21,12 @@ class Phase8FishJourneyTest {
     @Test
     fun journeyM3AddPondStockCycleAndLowDoCreatesAlertAndTask() {
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Get started").fetchSemanticsNodes().isNotEmpty() ||
+            composeRule.onAllNodesWithText("বাংলা").fetchSemanticsNodes().isNotEmpty() ||
                 composeRule.onAllNodesWithText("Your projects").fetchSemanticsNodes().isNotEmpty()
         }
 
-        if (composeRule.onAllNodesWithText("Get started").fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithText("Get started").performClick()
+        if (composeRule.onAllNodesWithText("বাংলা").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("English").performClick()
             composeRule.onNodeWithText("Continue").performClick()
             composeRule.onNodeWithText("Continue").performClick()
             composeRule.onNodeWithText("Start FarmBook").performClick()

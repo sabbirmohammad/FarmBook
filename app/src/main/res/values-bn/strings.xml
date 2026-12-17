@@ -822,6 +822,13 @@
     <string name="season_kharif_2">খরিফ-২</string>
     <string name="season_custom">অন্যান্য</string>
     <string name="poultry_type_sonali">সোনালী / কক</string>
+    <string name="settings_notif_perm_title">রিমাইন্ডার অ্যালার্ট চালু করবেন?</string>
+    <string name="settings_notif_perm_body">গরুর ওজন, টিকা, দুধের বিরতি ও পুকুরের পানি পরীক্ষার সময়মতো সতর্কতা পান।</string>
+    <string name="settings_notif_perm_benefit">সব সময়সূচী ফোনেই চলে — কোনো ইন্টারনেটের প্রয়োজন নেই।</string>
+    <string name="settings_display_currency_label">প্রদর্শিত মুদ্রা</string>
+    <string name="settings_local_conversions_title">কাস্টম একক রূপান্তর</string>
+    <string name="settings_unit_edit_title">%1$s পরিবর্তন করুন</string>
+    <string name="settings_standard_target_label">লক্ষ্য ওজন</string>
     <plurals name="plural_tasks_due_today">
         <item quantity="one">আজ %1$sটি খামারের কাজ বাকি</item>
         <item quantity="other">আজ %1$sটি খামারের কাজ বাকি</item>
