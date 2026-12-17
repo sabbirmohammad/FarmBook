@@ -1,0 +1,73 @@
+package com.farmbook.app.data.local.db
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import com.farmbook.app.data.local.dao.AnimalDao
+import com.farmbook.app.data.local.dao.CowEventDao
+import com.farmbook.app.data.local.dao.FarmDao
+import com.farmbook.app.data.local.dao.LabourInventoryDao
+import com.farmbook.app.data.local.dao.LedgerDao
+import com.farmbook.app.data.local.dao.TaskNoteDao
+import com.farmbook.app.data.local.dao.WeightMilkDao
+import com.farmbook.app.data.local.entity.AnimalEntity
+import com.farmbook.app.data.local.entity.AnimalWeightEntity
+import com.farmbook.app.data.local.entity.AttachmentEntity
+import com.farmbook.app.data.local.entity.AttendanceEntity
+import com.farmbook.app.data.local.entity.BreedingEventEntity
+import com.farmbook.app.data.local.entity.CapitalAssetEntity
+import com.farmbook.app.data.local.entity.CategoryEntity
+import com.farmbook.app.data.local.entity.FarmEntity
+import com.farmbook.app.data.local.entity.FeedLogEntity
+import com.farmbook.app.data.local.entity.HealthEventEntity
+import com.farmbook.app.data.local.entity.InventoryItemEntity
+import com.farmbook.app.data.local.entity.LedgerEntryEntity
+import com.farmbook.app.data.local.entity.MilkRecordEntity
+import com.farmbook.app.data.local.entity.NoteEntity
+import com.farmbook.app.data.local.entity.ProjectEntity
+import com.farmbook.app.data.local.entity.StockMovementEntity
+import com.farmbook.app.data.local.entity.TargetCurveEntity
+import com.farmbook.app.data.local.entity.TaskEntity
+import com.farmbook.app.data.local.entity.WagePaymentEntity
+import com.farmbook.app.data.local.entity.WorkerEntity
+
+@Database(
+    entities = [
+        FarmEntity::class,
+        ProjectEntity::class,
+        LedgerEntryEntity::class,
+        CategoryEntity::class,
+        CapitalAssetEntity::class,
+        WorkerEntity::class,
+        AttendanceEntity::class,
+        WagePaymentEntity::class,
+        InventoryItemEntity::class,
+        StockMovementEntity::class,
+        TaskEntity::class,
+        AttachmentEntity::class,
+        NoteEntity::class,
+        AnimalEntity::class,
+        AnimalWeightEntity::class,
+        MilkRecordEntity::class,
+        BreedingEventEntity::class,
+        HealthEventEntity::class,
+        FeedLogEntity::class,
+        TargetCurveEntity::class
+    ],
+    version = 1,
+    exportSchema = true
+)
+@TypeConverters(CoreConverters::class, OpsConverters::class, CowConverters::class)
+abstract class FarmBookDatabase : RoomDatabase() {
+    abstract fun farmDao(): FarmDao
+    abstract fun ledgerDao(): LedgerDao
+    abstract fun labourInventoryDao(): LabourInventoryDao
+    abstract fun taskNoteDao(): TaskNoteDao
+    abstract fun animalDao(): AnimalDao
+    abstract fun weightMilkDao(): WeightMilkDao
+    abstract fun cowEventDao(): CowEventDao
+
+    companion object {
+        const val DB_NAME = "farmbook.db"
+    }
+}

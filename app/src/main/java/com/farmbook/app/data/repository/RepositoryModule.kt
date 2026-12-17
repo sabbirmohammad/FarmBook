@@ -1,0 +1,41 @@
+package com.farmbook.app.data.repository
+
+import com.farmbook.app.domain.repository.CowCareRepository
+import com.farmbook.app.domain.repository.CowRepository
+import com.farmbook.app.domain.repository.FarmRepository
+import com.farmbook.app.domain.repository.FinanceRepository
+import com.farmbook.app.domain.repository.LabourInventoryRepository
+import com.farmbook.app.domain.repository.UserPreferencesRepository
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+    @Binds
+    @Singleton
+    abstract fun bindFarmRepository(impl: RoomFarmRepository): FarmRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFinanceRepository(impl: RoomFinanceRepository): FinanceRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLabourInventoryRepository(impl: RoomLabourInventoryRepository): LabourInventoryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCowRepository(impl: RoomCowRepository): CowRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCowCareRepository(impl: RoomCowCareRepository): CowCareRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindUserPreferencesRepository(impl: DataStoreUserPreferencesRepository): UserPreferencesRepository
+}

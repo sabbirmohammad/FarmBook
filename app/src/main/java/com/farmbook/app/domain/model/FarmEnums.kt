@@ -1,0 +1,147 @@
+package com.farmbook.app.domain.model
+
+import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+
+enum class SyncState {
+    LOCAL,
+    PENDING,
+    SYNCED
+}
+
+enum class ProjectStatus {
+    ACTIVE,
+    PAUSED,
+    CLOSED
+}
+
+enum class LedgerKind {
+    INVESTMENT,
+    EXPENSE,
+    LABOUR,
+    INCOME
+}
+
+enum class UnitType {
+    ANIMAL,
+    BATCH,
+    POND,
+    PLOT
+}
+
+enum class PayType {
+    DAILY,
+    MONTHLY,
+    PIECE
+}
+
+enum class AttendanceStatus {
+    PRESENT,
+    HALF,
+    ABSENT
+}
+
+enum class WagePaymentType {
+    SALARY,
+    ADVANCE,
+    BONUS
+}
+
+enum class InventoryCategory {
+    FEED,
+    MEDICINE,
+    SEED,
+    FERTILIZER,
+    PESTICIDE,
+    OTHER
+}
+
+enum class StockReason {
+    PURCHASE,
+    USAGE,
+    ADJUST,
+    WASTE
+}
+
+enum class TaskStatus {
+    PENDING,
+    DONE,
+    SKIPPED
+}
+
+enum class TaskSource {
+    MANUAL,
+    AUTO
+}
+
+enum class AttachmentKind {
+    PHOTO,
+    VOICE,
+    FILE
+}
+
+enum class OwnerType {
+    FARM,
+    PROJECT,
+    ANIMAL,
+    WEIGHT,
+    HEALTH,
+    LEDGER,
+    BATCH,
+    POND,
+    PLOT,
+    SCOUTING
+}
+
+enum class AnimalMode {
+    DAIRY,
+    BEEF,
+    BREEDING,
+    CALF
+}
+
+enum class AnimalSource {
+    BORN,
+    PURCHASED
+}
+
+enum class AnimalSex {
+    FEMALE,
+    MALE
+}
+
+enum class AnimalStatus {
+    ACTIVE,
+    SOLD,
+    DEAD,
+    TRANSFERRED
+}
+
+enum class WeightMethod {
+    SCALE,
+    TAPE
+}
+
+enum class BreedingEventType {
+    HEAT,
+    AI,
+    NATURAL,
+    PREG_CHECK,
+    CALVING,
+    ABORTION,
+    DRY_OFF
+}
+
+enum class HealthEventType {
+    VACCINE,
+    DEWORM,
+    TREATMENT,
+    VET_VISIT,
+    DEATH
+}
+
+fun ProjectModuleType.toColorKey(): String = when (this) {
+    ProjectModuleType.COW -> "cow"
+    ProjectModuleType.POULTRY -> "poultry"
+    ProjectModuleType.FISH -> "fish"
+    ProjectModuleType.CROP -> "crop"
+}
