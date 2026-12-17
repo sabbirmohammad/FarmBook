@@ -12,6 +12,24 @@ enum class ThemeMode {
     DARK
 }
 
+enum class BackupSchedule {
+    OFF,
+    DAILY,
+    WEEKLY
+}
+
+data class BackupPreferences(
+    val schedule: BackupSchedule = BackupSchedule.OFF,
+    val wifiOnly: Boolean = true,
+    val includePhotos: Boolean = true,
+    val passphraseEnabled: Boolean = false,
+    val accountEmail: String? = null,
+    val lastBackupAtMillis: Long? = null,
+    val lastBackupSizeBytes: Long? = null,
+    val lastBackupStatus: String? = null,
+    val failureCount: Int = 0
+)
+
 data class UserPreferences(
     val onboardingCompleted: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -26,7 +44,10 @@ data class UserPreferences(
     val languageTag: String = "en",
     val appLockEnabled: Boolean = false,
     val appLockPinHash: String? = null,
-    val reminderWeighIntervalDays: Int = 14
+    val reminderWeighIntervalDays: Int = 14,
+    val notificationsEnabled: Boolean = true,
+    val reminderHour: Int = 19,
+    val backup: BackupPreferences = BackupPreferences()
 )
 
 interface UserPreferencesRepository {
@@ -46,6 +67,16 @@ interface UserPreferencesRepository {
     suspend fun setLanguageTag(tag: String)
     suspend fun setAppLock(enabled: Boolean, pinHash: String?)
     suspend fun setWeighIntervalDays(days: Int)
+    suspend fun setNotificationSettings(enabled: Boolean, reminderHour: Int)
+    suspend fun updateBackupSettings(
+        schedule: BackupSchedule,
+        wifiOnly: Boolean,
+        includePhotos: Boolean,
+        passphraseEnabled: Boolean
+    )
+    suspend fun setBackupAccountEmail(email: String?)
+    suspend fun recordBackupOutcome(atMillis: Long, sizeBytes: Long, status: String, resetFailures: Boolean)
+    suspend fun incrementBackupFailures()
 }
 
 interface DemoSeedProvider {

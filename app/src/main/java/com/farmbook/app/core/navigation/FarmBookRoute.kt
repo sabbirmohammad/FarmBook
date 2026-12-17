@@ -37,5 +37,14 @@ sealed interface FarmBookRoute {
     data object More : FarmBookRoute
 
     @Serializable
+    data object Reports : FarmBookRoute
+
+    @Serializable
+    data object Settings : FarmBookRoute
+
+    @Serializable
+    data object Backup : FarmBookRoute
+
+    @Serializable
     data object DesignGallery : FarmBookRoute
 }

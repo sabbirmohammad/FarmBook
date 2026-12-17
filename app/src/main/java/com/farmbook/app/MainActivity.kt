@@ -1,5 +1,6 @@
 package com.farmbook.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
@@ -28,11 +30,13 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +52,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,10 +68,16 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.farmbook.app.core.designsystem.component.DesignGalleryScreen
 import com.farmbook.app.core.designsystem.component.FarmUndoSnackbarHost
+import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.navigation.FarmBookRoute
+import com.farmbook.app.data.backup.FarmbookCrypto
+import com.farmbook.app.data.worker.FarmNotificationHelper
+import com.farmbook.app.data.worker.WorkScheduler
+import com.farmbook.app.domain.formulas.ReminderTarget
 import com.farmbook.app.domain.repository.ThemeMode
+import com.farmbook.app.feature.backup.BackupRoute
 import com.farmbook.app.feature.cow.AnimalDetailRoute
 import com.farmbook.app.feature.crop.PlotDetailRoute
 import com.farmbook.app.feature.finance.MoneyRoute
@@ -77,6 +89,8 @@ import com.farmbook.app.feature.onboarding.OnboardingRoute
 import com.farmbook.app.feature.poultry.BatchDetailRoute
 import com.farmbook.app.feature.projects.ProjectHubRoute
 import com.farmbook.app.feature.projects.ProjectsRoute
+import com.farmbook.app.feature.reports.ReportsRoute
+import com.farmbook.app.feature.settings.SettingsRoute
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -85,12 +99,16 @@ import kotlinx.coroutines.launch
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val deepLinkIntentState = mutableStateOf<Pair<String?, String?>?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        captureDeepLink(intent)
         setContent {
             val mainViewModel: MainViewModel = hiltViewModel()
             val appState by mainViewModel.uiState.collectAsStateWithLifecycle()
+            var pinUnlocked by rememberSaveable { mutableStateOf(false) }
 
             val darkTheme = when (appState.preferences.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -98,13 +116,19 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
 
+            LaunchedEffect(appState.isReady, appState.preferences.notificationsEnabled) {
+                if (appState.isReady) {
+                    WorkScheduler.syncReminderSchedule(applicationContext, appState.preferences.notificationsEnabled)
+                }
+            }
+
             FarmBookTheme(
                 darkTheme = darkTheme,
                 highSunMode = appState.preferences.highSunMode,
                 dynamicColor = appState.preferences.dynamicColor
             ) {
-                if (!appState.isReady) {
-                    Box(
+                when {
+                    !appState.isReady -> Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(FarmTheme.colors.bg),
@@ -112,16 +136,82 @@ class MainActivity : ComponentActivity() {
                     ) {
                         CircularProgressIndicator(color = FarmTheme.colors.brand)
                     }
-                } else {
-                    FarmBookShell(onboardingDone = appState.preferences.onboardingCompleted)
+
+                    appState.preferences.appLockEnabled &&
+                        !pinUnlocked &&
+                        !appState.preferences.appLockPinHash.isNullOrBlank() -> {
+                        PinUnlockScreen(
+                            expectedHash = appState.preferences.appLockPinHash.orEmpty(),
+                            onUnlocked = { pinUnlocked = true }
+                        )
+                    }
+
+                    else -> FarmBookShell(
+                        onboardingDone = appState.preferences.onboardingCompleted,
+                        deepLink = deepLinkIntentState.value,
+                        onConsumedDeepLink = { deepLinkIntentState.value = null }
+                    )
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        captureDeepLink(intent)
+    }
+
+    private fun captureDeepLink(intent: Intent?) {
+        val target = intent?.getStringExtra(FarmNotificationHelper.EXTRA_REMINDER_TARGET) ?: return
+        val projId = intent.getStringExtra(FarmNotificationHelper.EXTRA_PROJECT_ID)
+        deepLinkIntentState.value = target to projId
+    }
 }
 
 @Composable
-private fun FarmBookShell(onboardingDone: Boolean) {
+private fun PinUnlockScreen(expectedHash: String, onUnlocked: () -> Unit) {
+    var pin by remember { mutableStateOf("") }
+    var wrongPin by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FarmTheme.colors.bg)
+            .padding(FarmTheme.spacing.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.md, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(stringResource(R.string.app_name), style = FarmTheme.typography.heroNumber)
+        OutlinedTextField(
+            value = pin,
+            onValueChange = {
+                pin = it.filter(Char::isDigit).take(8)
+                wrongPin = false
+            },
+            label = { Text(stringResource(R.string.settings_pin_hint)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            visualTransformation = PasswordVisualTransformation(),
+            isError = wrongPin,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        PrimaryButton(
+            text = stringResource(R.string.action_apply),
+            enabled = pin.length >= 4,
+            onClick = {
+                if (FarmbookCrypto.hashPin(pin) == expectedHash) {
+                    onUnlocked()
+                } else {
+                    wrongPin = true
+                    pin = ""
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun FarmBookShell(onboardingDone: Boolean, deepLink: Pair<String?, String?>?, onConsumedDeepLink: () -> Unit) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDest = backStackEntry?.destination
@@ -131,6 +221,22 @@ private fun FarmBookShell(onboardingDone: Boolean) {
     var showQuickAdd by rememberSaveable { mutableStateOf(false) }
     var quickAddProjectId by rememberSaveable { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(deepLink, onboardingDone) {
+        if (deepLink != null && onboardingDone) {
+            val (targetName, projId) = deepLink
+            when (targetName) {
+                ReminderTarget.PROJECT_HUB.name ->
+                    if (projId != null) navController.navigate(FarmBookRoute.ProjectHub(projId))
+
+                ReminderTarget.INVENTORY.name ->
+                    navigateTopLevel(navController, FarmBookRoute.Money(4))
+
+                else -> navigateTopLevel(navController, FarmBookRoute.Today)
+            }
+            onConsumedDeepLink()
+        }
+    }
+
     val showBottomBar = currentDest != null && (
         currentDest.hasRoute<FarmBookRoute.Today>() ||
             currentDest.hasRoute<FarmBookRoute.Projects>() ||
@@ -138,7 +244,6 @@ private fun FarmBookShell(onboardingDone: Boolean) {
             currentDest.hasRoute<FarmBookRoute.More>()
         )
 
-    val drivePendingMsg = stringResource(R.string.drive_backup_pending)
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = FarmTheme.colors.bg,
@@ -170,9 +275,7 @@ private fun FarmBookShell(onboardingDone: Boolean) {
                         }
                     },
                     onRestoreFromDriveClick = {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(drivePendingMsg)
-                        }
+                        navController.navigate(FarmBookRoute.Backup)
                     }
                 )
             }
@@ -252,9 +355,30 @@ private fun FarmBookShell(onboardingDone: Boolean) {
             composable<FarmBookRoute.More> {
                 MoreRoute(
                     snackbarHostState = snackbarHostState,
+                    onOpenReports = { navController.navigate(FarmBookRoute.Reports) },
                     onOpenWorkers = { navigateTopLevel(navController, FarmBookRoute.Money(3)) },
                     onOpenInventory = { navigateTopLevel(navController, FarmBookRoute.Money(4)) },
+                    onOpenBackup = { navController.navigate(FarmBookRoute.Backup) },
+                    onOpenSettings = { navController.navigate(FarmBookRoute.Settings) },
                     onOpenDesignGallery = { navController.navigate(FarmBookRoute.DesignGallery) }
+                )
+            }
+            composable<FarmBookRoute.Reports> {
+                ReportsRoute(
+                    snackbarHostState = snackbarHostState,
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
+            composable<FarmBookRoute.Settings> {
+                SettingsRoute(
+                    snackbarHostState = snackbarHostState,
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
+            composable<FarmBookRoute.Backup> {
+                BackupRoute(
+                    snackbarHostState = snackbarHostState,
+                    onBackClick = { navController.popBackStack() }
                 )
             }
             composable<FarmBookRoute.DesignGallery> {

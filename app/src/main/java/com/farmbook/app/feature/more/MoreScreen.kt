@@ -52,8 +52,11 @@ class MoreViewModel @Inject constructor(private val demoSeedProvider: DemoSeedPr
 @Composable
 fun MoreRoute(
     snackbarHostState: SnackbarHostState,
+    onOpenReports: () -> Unit,
     onOpenWorkers: () -> Unit,
     onOpenInventory: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenDesignGallery: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MoreViewModel = hiltViewModel()
@@ -77,11 +80,11 @@ fun MoreRoute(
             ),
             verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
         ) {
-            item { MoreMenuRow(Icons.Rounded.Description, stringResource(R.string.more_reports)) {} }
+            item { MoreMenuRow(Icons.Rounded.Description, stringResource(R.string.more_reports), onOpenReports) }
             item { MoreMenuRow(Icons.Rounded.Badge, stringResource(R.string.more_workers), onOpenWorkers) }
             item { MoreMenuRow(Icons.Rounded.Inventory2, stringResource(R.string.more_inventory), onOpenInventory) }
-            item { MoreMenuRow(Icons.Rounded.Backup, stringResource(R.string.more_backup)) {} }
-            item { MoreMenuRow(Icons.Rounded.Settings, stringResource(R.string.more_settings)) {} }
+            item { MoreMenuRow(Icons.Rounded.Backup, stringResource(R.string.more_backup), onOpenBackup) }
+            item { MoreMenuRow(Icons.Rounded.Settings, stringResource(R.string.more_settings), onOpenSettings) }
 
             if (BuildConfig.DEBUG) {
                 item {

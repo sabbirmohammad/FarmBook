@@ -134,5 +134,6 @@ abstract class FarmBookDatabase : RoomDatabase() {
 
     companion object {
         const val DB_NAME = "farmbook.db"
+        const val SCHEMA_VERSION = 4
     }
 }

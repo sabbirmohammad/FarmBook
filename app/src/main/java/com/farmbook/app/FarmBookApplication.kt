@@ -3,6 +3,7 @@ package com.farmbook.app
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.farmbook.app.data.worker.FarmNotificationHelper
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -16,6 +17,11 @@ class FarmBookApplication :
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
+
+    override fun onCreate() {
+        super.onCreate()
+        FarmNotificationHelper.ensureChannels(this)
+    }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
