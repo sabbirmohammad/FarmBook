@@ -3,11 +3,26 @@ package com.farmbook.app.core.navigation
 import kotlinx.serialization.Serializable
 
 /**
- * Type-safe navigation destinations for FarmBook.
+ * Type-safe navigation destinations across FarmBook.
  */
 sealed interface FarmBookRoute {
     @Serializable
+    data object Onboarding : FarmBookRoute
+
+    @Serializable
     data object Today : FarmBookRoute
+
+    @Serializable
+    data object Projects : FarmBookRoute
+
+    @Serializable
+    data class ProjectHub(val projectId: String) : FarmBookRoute
+
+    @Serializable
+    data object Money : FarmBookRoute
+
+    @Serializable
+    data object More : FarmBookRoute
 
     @Serializable
     data object DesignGallery : FarmBookRoute
