@@ -1,11 +1,14 @@
 package com.farmbook.app.core.designsystem.component
 
+import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -28,26 +30,29 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.designsystem.icon.ProjectGlyph
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import java.util.Locale
 import kotlin.math.abs
-import kotlinx.coroutines.launch
 
 /**
  * Hidden gallery screen inspecting every Field Instrument token and component in light/dark/high-sun/200% font.
@@ -57,6 +62,7 @@ fun DesignGalleryScreen(modifier: Modifier = Modifier, onBackClick: (() -> Unit)
     var darkTheme by remember { mutableStateOf(false) }
     var highSun by remember { mutableStateOf(false) }
     var largeFont by remember { mutableStateOf(false) }
+    var banglaPreview by remember { mutableStateOf(false) }
 
     val baseDensity = LocalDensity.current
     val effectiveDensity = if (largeFont) {
@@ -64,9 +70,30 @@ fun DesignGalleryScreen(modifier: Modifier = Modifier, onBackClick: (() -> Unit)
     } else {
         baseDensity
     }
+    val baseContext = LocalContext.current
+    val baseConfig = LocalConfiguration.current
+    val targetLocale = remember(banglaPreview) {
+        if (banglaPreview) Locale.forLanguageTag("bn") else Locale.ENGLISH
+    }
+    val localizedConfig = remember(baseConfig, targetLocale) {
+        Configuration(baseConfig).apply { setLocale(targetLocale) }
+    }
+    val localizedContext = remember(baseContext, localizedConfig) {
+        baseContext.createConfigurationContext(localizedConfig)
+    }
 
-    CompositionLocalProvider(LocalDensity provides effectiveDensity) {
-        FarmBookTheme(darkTheme = darkTheme, highSunMode = highSun) {
+    CompositionLocalProvider(
+        LocalDensity provides effectiveDensity,
+        LocalContext provides localizedContext,
+        LocalConfiguration provides localizedConfig,
+        LocalResources provides localizedContext.resources
+    ) {
+        FarmBookTheme(
+            darkTheme = darkTheme,
+            highSunMode = highSun,
+            isBangla = banglaPreview,
+            formatConfig = FormatConfig(isBangla = banglaPreview, useBengaliDigits = banglaPreview)
+        ) {
             DesignGalleryContent(
                 darkTheme = darkTheme,
                 onDarkThemeChange = { darkTheme = it },
@@ -74,6 +101,8 @@ fun DesignGalleryScreen(modifier: Modifier = Modifier, onBackClick: (() -> Unit)
                 onHighSunChange = { highSun = it },
                 largeFont = largeFont,
                 onLargeFontChange = { largeFont = it },
+                banglaPreview = banglaPreview,
+                onBanglaPreviewChange = { banglaPreview = it },
                 onBackClick = onBackClick,
                 modifier = modifier
             )
@@ -89,11 +118,12 @@ private fun DesignGalleryContent(
     onHighSunChange: (Boolean) -> Unit,
     largeFont: Boolean,
     onLargeFontChange: (Boolean) -> Unit,
+    banglaPreview: Boolean,
+    onBanglaPreviewChange: (Boolean) -> Unit,
     onBackClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    val snackbarState = rememberFarmSnackbarState()
     var showSheet by remember { mutableStateOf(false) }
     var selectedPeriod by remember { mutableStateOf(ChartPeriod.D30) }
     var eggsCount by remember { mutableIntStateOf(420) }
@@ -110,8 +140,8 @@ private fun DesignGalleryContent(
         modifier = modifier.fillMaxSize(),
         containerColor = FarmTheme.colors.bg,
         snackbarHost = {
-            FarmUndoSnackbarHost(
-                hostState = snackbarHostState,
+            FarmSnackbarHost(
+                state = snackbarState,
                 modifier = Modifier.navigationBarsPadding()
             )
         },
@@ -123,9 +153,9 @@ private fun DesignGalleryContent(
                 onBackClick = onBackClick,
                 actions = { OfflineChip() },
                 expandedContent = {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)
                     ) {
                         FilterChip(
                             selected = darkTheme,
@@ -141,6 +171,11 @@ private fun DesignGalleryContent(
                             selected = largeFont,
                             onClick = { onLargeFontChange(!largeFont) },
                             label = { Text(stringResource(R.string.gallery_toggle_large_font)) }
+                        )
+                        FilterChip(
+                            selected = banglaPreview,
+                            onClick = { onBanglaPreviewChange(!banglaPreview) },
+                            label = { Text(stringResource(R.string.language_option_bangla)) }
                         )
                     }
                 }
@@ -325,6 +360,12 @@ private fun DesignGalleryContent(
                 )
             }
 
+            item(key = "popups") {
+                GallerySectionTitle(stringResource(R.string.popup_gallery_title))
+                Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+                PopupSystemGallerySection(snackbarState = snackbarState)
+            }
+
             item(key = "states") {
                 GallerySectionTitle(stringResource(R.string.gallery_section_states))
                 Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
@@ -341,13 +382,12 @@ private fun DesignGalleryContent(
                         SecondaryButton(
                             text = stringResource(R.string.gallery_trigger_undo),
                             onClick = {
-                                scope.launch {
-                                    snackbarHostState.showUndoSnackbar(
-                                        message = snackbarMsg,
-                                        undoLabel = undoLabel,
-                                        onUndo = {}
-                                    )
-                                }
+                                snackbarState.show(
+                                    message = snackbarMsg,
+                                    tone = FarmSnackbarTone.SUCCESS,
+                                    actionLabel = undoLabel,
+                                    onAction = {}
+                                )
                             },
                             modifier = Modifier.weight(1f)
                         )
@@ -367,20 +407,17 @@ private fun DesignGalleryContent(
     }
 
     if (showSheet) {
-        FarmBottomSheet(
+        FarmSheet(
             title = stringResource(R.string.gallery_sheet_title),
-            onDismissRequest = { showSheet = false }
+            detent = FarmSheetDetent.COMPACT,
+            onDismissRequest = { showSheet = false },
+            primaryLabel = stringResource(R.string.action_close),
+            onPrimaryClick = { showSheet = false }
         ) {
             Text(
                 text = stringResource(R.string.gallery_sheet_body),
                 style = FarmTheme.typography.body,
                 color = FarmTheme.colors.inkMuted
-            )
-            Spacer(modifier = Modifier.height(FarmTheme.spacing.md))
-            PrimaryButton(
-                text = stringResource(R.string.action_close),
-                onClick = { showSheet = false },
-                modifier = Modifier.fillMaxWidth()
             )
         }
     }

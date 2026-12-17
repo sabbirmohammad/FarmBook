@@ -23,13 +23,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Dialpad
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,6 +72,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.UnitConversions
 import com.farmbook.app.core.common.units.WeightUnit
@@ -661,56 +658,23 @@ private fun TapeDialKeypadDialog(
     onDismiss: () -> Unit,
     onApply: (Double) -> Unit
 ) {
-    var text by remember(currentDisplay) { mutableStateOf(formatOneDecimal(currentDisplay)) }
-    val parsed = text.toDoubleOrNull()
-    val isValid = parsed != null && parsed in minDisplay..maxDisplay
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.tape_dial_enter_title, label),
-                style = FarmTheme.typography.sectionTitle
-            )
+    val cfg = FarmTheme.formatConfig
+    NumberInputSheet(
+        title = stringResource(R.string.tape_dial_enter_title, label),
+        initialText = AppFormatter.formatNumber(currentDisplay, 1, cfg),
+        unitSymbol = unitSymbol,
+        allowDecimal = true,
+        helperHint = stringResource(
+            R.string.tape_dial_range_hint,
+            AppFormatter.formatNumber(minDisplay, 1, cfg),
+            AppFormatter.formatNumber(maxDisplay, 1, cfg),
+            unitSymbol
+        ),
+        isValidNumber = { it in minDisplay..maxDisplay },
+        onConfirm = { entered ->
+            onApply(UnitConversions.snapToStep(entered, stepDisplay, minDisplay, maxDisplay))
         },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { raw -> text = raw.filter { it.isDigit() || it == '.' } },
-                    singleLine = true,
-                    isError = !isValid,
-                    suffix = { Text(unitSymbol, style = FarmTheme.typography.label) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.widthIn(min = 200.dp)
-                )
-                Text(
-                    text = stringResource(
-                        R.string.tape_dial_range_hint,
-                        formatOneDecimal(minDisplay),
-                        formatOneDecimal(maxDisplay),
-                        unitSymbol
-                    ),
-                    style = FarmTheme.typography.caption,
-                    color = if (isValid) FarmTheme.colors.inkMuted else FarmTheme.colors.loss
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = isValid,
-                onClick = {
-                    parsed?.let { onApply(UnitConversions.snapToStep(it, stepDisplay, minDisplay, maxDisplay)) }
-                }
-            ) {
-                Text(stringResource(R.string.action_apply))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        }
+        onDismiss = onDismiss
     )
 }
 

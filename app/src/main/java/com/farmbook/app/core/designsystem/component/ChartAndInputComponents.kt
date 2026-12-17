@@ -18,16 +18,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,13 +44,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
+import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -259,46 +257,17 @@ fun StepperRow(
     }
 
     if (showKeypad) {
-        var textInput by remember(value) { mutableStateOf(value.toString()) }
-        AlertDialog(
-            onDismissRequest = { showKeypad = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.stepper_enter_value_title, label),
-                    style = FarmTheme.typography.sectionTitle
-                )
+        NumberInputSheet(
+            title = stringResource(R.string.stepper_enter_value_title, label),
+            initialText = AppFormatter.formatNumber(value, 0, FarmTheme.formatConfig),
+            unitSymbol = unit,
+            allowDecimal = false,
+            isValidNumber = { it in minValue.toDouble()..maxValue.toDouble() },
+            onConfirm = { parsed ->
+                onValueChange(parsed.roundToInt().coerceIn(minValue, maxValue))
+                showKeypad = false
             },
-            text = {
-                OutlinedTextField(
-                    value = textInput,
-                    onValueChange = { input ->
-                        textInput = input.filter { it.isDigit() }
-                    },
-                    singleLine = true,
-                    suffix = if (unit.isNotBlank()) {
-                        { Text(text = unit, style = FarmTheme.typography.label) }
-                    } else {
-                        null
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val parsed = textInput.toIntOrNull()?.coerceIn(minValue, maxValue) ?: value
-                        onValueChange(parsed)
-                        showKeypad = false
-                    }
-                ) {
-                    Text(stringResource(R.string.action_apply))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showKeypad = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
+            onDismiss = { showKeypad = false }
         )
     }
 }

@@ -30,7 +30,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -39,7 +38,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -204,7 +202,6 @@ fun FarmUndoSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modi
 /**
  * Modal bottom sheet scaffold following the 28dp top corner radius rule.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FarmBottomSheet(
     title: String,
@@ -213,39 +210,15 @@ fun FarmBottomSheet(
     subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    FarmSheet(
+        title = title,
+        subtitle = subtitle,
+        detent = FarmSheetDetent.EXPANDED,
+        scrollable = false,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
         modifier = modifier,
-        shape = FarmTheme.shapes.sheet,
-        containerColor = FarmTheme.colors.surface,
-        contentColor = FarmTheme.colors.ink
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = FarmTheme.spacing.screenPadding)
-                .padding(bottom = FarmTheme.spacing.xl)
-        ) {
-            Text(
-                text = title,
-                style = FarmTheme.typography.screenTitle,
-                color = FarmTheme.colors.ink
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = subtitle,
-                    style = FarmTheme.typography.label,
-                    color = FarmTheme.colors.inkMuted
-                )
-            }
-            Spacer(modifier = Modifier.height(FarmTheme.spacing.md))
-            content()
-        }
-    }
+        content = content
+    )
 }
 
 /**
