@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FarmBook</string>
+    <string name="today_title">Today</string>
+    <string name="today_blank_subtitle">Offline-first farm ledger &amp; tracking</string>
+</resources>
