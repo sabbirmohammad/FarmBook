@@ -8,8 +8,8 @@
 | 3 Database & domain | done | assembleDebug, testDebugUnitTest (16/16), connectedDebugAndroidTest (7/7), ktlintCheck, detekt | Room v1 schema (`1.json`) for 13 CORE + 7 COW tables, DAOs, derived queries, `FarmFormulas`, `MoneyFormatter`, DataStore prefs, debug `SeedDataGenerator` |
 | 4 Shell & navigation | done | assembleDebug, testDebugUnitTest (17/17), connectedDebugAndroidTest (7/7), ktlintCheck, detekt | `ProjectModule` + `ProjectModuleRegistry`, 4-step Onboarding, 5-slot bottom bar, context-aware `QuickAddModalSheet`, `TodayScreen`, `ProjectsScreen`, `ProjectHubScreen`, `MoreRoute` |
 | 5 Finance engine | done | assembleDebug, testDebugUnitTest (20/20 incl. `FinanceEngineFormulasTest`), connectedDebugAndroidTest (8/8 incl. Journey M5 `Phase5FinanceJourneyTest`), ktlintCheck, detekt | Ledger (add/edit/delete+undo/filter/search/receipt), P&L statement + Vico `PairedColumnChart` + "View as table" + top 5 cost drivers + budget vs actual, Capital assets + depreciation, Labour (workers, attendance, wages, Pay -> ledger), Inventory (stock bars, movements, low-stock alerts) |
-| 6 Cow module | in_progress | | Next step |
-| 7 Poultry module | todo | | |
+| 6 Cow module | done | assembleDebug, testDebugUnitTest (27/27 incl. `CowFormulasTest`), connectedDebugAndroidTest (9/9 incl. Journey M1 `Phase6CowJourneyTest`), ktlintCheck, detekt | Herd list/search/filter/sort + overdue chips, sequential `WeighGroup`, `RecordWeight` Scale `TapeDial` & 3-step illustrated `Tape` wizard (`±5–10%` badge, calibration factor, `±15%` big-change confirmation), AM/PM bulk Milk log, Breeding board + calving auto-calf, Health + milk/meat withdrawal safe dates, Feed inventory deduction + FCR/cost-per-L, `AnimalDetail` (`CattleGrowthChart` Scale vs Tape markers + shaded TargetCurve band + projection, Compare two records, delete+undo, Family tree, photo notes); context Quick Add wired for Cow |
+| 7 Poultry module | in_progress | | Next step |
 | 8 Fish module | todo | | |
 | 9 Crop module | todo | | |
 | 10 Reports, reminders, Drive backup | todo | | |

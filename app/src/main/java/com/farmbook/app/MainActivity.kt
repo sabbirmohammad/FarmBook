@@ -66,6 +66,7 @@ import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.domain.repository.ThemeMode
+import com.farmbook.app.feature.cow.AnimalDetailRoute
 import com.farmbook.app.feature.finance.MoneyRoute
 import com.farmbook.app.feature.home.QuickAddModalSheet
 import com.farmbook.app.feature.home.TodayRoute
@@ -195,6 +196,19 @@ private fun FarmBookShell(onboardingDone: Boolean) {
                     onQuickAddForProject = { projId ->
                         quickAddProjectId = projId
                         showQuickAdd = true
+                    },
+                    onAnimalClick = { projId, animalId ->
+                        navController.navigate(FarmBookRoute.AnimalDetail(projId, animalId))
+                    }
+                )
+            }
+            composable<FarmBookRoute.AnimalDetail> { entry ->
+                val route = entry.toRoute<FarmBookRoute.AnimalDetail>()
+                AnimalDetailRoute(
+                    snackbarHostState = snackbarHostState,
+                    onBackClick = { navController.popBackStack() },
+                    onNavigateToAnimal = { targetAnimalId ->
+                        navController.navigate(FarmBookRoute.AnimalDetail(route.projectId, targetAnimalId))
                     }
                 )
             }

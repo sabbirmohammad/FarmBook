@@ -7,6 +7,7 @@
     <!-- Design system & common labels -->
     <string name="offline_chip_label">Offline · all saved on this phone</string>
     <string name="action_undo">Undo</string>
+    <string name="action_delete">Delete</string>
     <string name="action_view_as_table">View as table</string>
     <string name="action_decrease">Decrease %1$s</string>
     <string name="action_increase">Increase %1$s</string>
@@ -297,4 +298,181 @@
     <string name="inv_on_hand">%1$s %2$s on hand</string>
     <string name="inv_empty_title">No inventory items yet</string>
     <string name="inv_empty_message">Track feed, medicine, seed, and fertilizer stock levels with low-stock alerts.</string>
+
+    <!-- Phase 6: Cow Module -->
+    <string name="cow_search_hint">Search tag, name, or breed</string>
+    <string name="cow_weigh_group">Weigh group</string>
+    <string name="cow_add_animal">Add animal</string>
+    <string name="cow_sort_tag">Tag</string>
+    <string name="cow_sort_adg">Highest ADG</string>
+    <string name="cow_sort_last_weighed">Oldest weighed</string>
+    <string name="cow_filter_all">All</string>
+    <string name="cow_mode_dairy">Dairy</string>
+    <string name="cow_mode_beef">Beef</string>
+    <string name="cow_mode_breeding">Breeding</string>
+    <string name="cow_mode_calf">Calf</string>
+    <string name="cow_status_active">Active</string>
+    <string name="cow_status_sold">Sold</string>
+    <string name="cow_status_dead">Dead</string>
+    <string name="cow_status_transferred">Transferred</string>
+    <string name="cow_sex_female">Female</string>
+    <string name="cow_sex_male">Male</string>
+    <string name="cow_source_born">Born on farm</string>
+    <string name="cow_source_purchased">Purchased</string>
+    <string name="cow_overdue_chip">Weighing overdue (%1$d d)</string>
+    <string name="cow_never_weighed_chip">Never weighed</string>
+    <string name="cow_herd_empty_title">No animals in herd</string>
+    <string name="cow_herd_empty_message">Add cattle by tag or photo to track weight, milk yield, breeding, and health.</string>
+    <string name="cow_age_months">%1$d mo</string>
+    <string name="cow_adg_format">%1$.2f kg/d</string>
+    <string name="cow_days_ago">%1$d d ago</string>
+
+    <!-- Record Weight & Tape Wizard -->
+    <string name="cow_record_weight_title">Record weight</string>
+    <string name="cow_method_scale">Scale</string>
+    <string name="cow_method_tape">Tape</string>
+    <string name="cow_select_animal">Select animal</string>
+    <string name="cow_bcs_label">Body condition score (optional)</string>
+    <string name="cow_save_weight">Save weight</string>
+    <string name="cow_save_estimate">Save estimate</string>
+    <string name="cow_weight_saved">Weight recorded</string>
+    <string name="cow_weight_deleted">Weight deleted</string>
+    <string name="cow_tape_step_hg_title">Step 1 of 3 · Heart girth</string>
+    <string name="cow_tape_step_hg_guide">Wrap tape snugly behind the front legs, passing just behind the shoulder blades and under the brisket.</string>
+    <string name="cow_tape_step_bl_title">Step 2 of 3 · Body length</string>
+    <string name="cow_tape_step_bl_guide">Measure straight from the point of shoulder to the pinbone next to the tail head while standing square.</string>
+    <string name="cow_tape_step_result_title">Step 3 of 3 · Tape estimate</string>
+    <string name="cow_tape_estimate_badge">Estimate ±5–10%</string>
+    <string name="cow_tape_girth_label">Heart girth</string>
+    <string name="cow_tape_length_label">Body length</string>
+    <string name="cow_tape_has_scale">I have a scale reading too</string>
+    <string name="cow_tape_scale_input_label">Actual scale weight (%1$s)</string>
+    <string name="cow_tape_calibration_note">Calibration factor %1$.2fx saved for better future estimates.</string>
+    <string name="cow_big_change_title">Big weight change</string>
+    <string name="cow_big_change_message">This is a %1$.0f%% change from the previous record (%2$s). Save anyway?</string>
+    <string name="cow_action_save_anyway">Save anyway</string>
+    <string name="cow_step_next">Next</string>
+    <string name="cow_step_back">Back</string>
+    <string name="cow_weigh_group_title">Weigh group (%1$d/%2$d)</string>
+    <string name="cow_weigh_group_skip">Skip</string>
+    <string name="cow_weigh_group_save_next">Save &amp; next</string>
+    <string name="cow_weigh_group_done">Group weighing complete</string>
+
+    <!-- Add / Edit Animal -->
+    <string name="cow_tag_label">Ear tag / ID</string>
+    <string name="cow_name_label">Name (optional)</string>
+    <string name="cow_breed_label">Breed</string>
+    <string name="cow_mode_label">Purpose</string>
+    <string name="cow_sex_label">Sex</string>
+    <string name="cow_source_label">Origin</string>
+    <string name="cow_age_months_label">Age in months (approx.)</string>
+    <string name="cow_group_label">Group / pen (optional)</string>
+    <string name="cow_target_weight_label">Target weight (kg, optional)</string>
+    <string name="cow_purchase_price_label">Purchase price (optional)</string>
+    <string name="cow_dam_label">Dam / Mother (optional)</string>
+    <string name="cow_sire_label">Sire / Bull (optional)</string>
+    <string name="cow_photo_pick">Attach photo</string>
+    <string name="cow_photo_attached">Photo attached</string>
+    <string name="cow_animal_saved">Animal saved</string>
+
+    <!-- Milk Tab -->
+    <string name="cow_milk_today_total">Today\'s milk</string>
+    <string name="cow_milk_am">AM (L)</string>
+    <string name="cow_milk_pm">PM (L)</string>
+    <string name="cow_milk_save_all">Save all</string>
+    <string name="cow_milk_saved_batch">Milk log saved</string>
+    <string name="cow_milk_feed_cost_litre">Feed cost / L</string>
+    <string name="cow_milk_trend_title">Herd daily milk yield</string>
+    <string name="cow_milk_trend_insight">Shows total morning and evening litres over recent days.</string>
+    <string name="cow_milk_empty_title">No dairy cows to milk</string>
+    <string name="cow_milk_empty_message">Add active female dairy cows to log AM/PM milk yields in seconds.</string>
+    <string name="cow_milk_table_litres">Litres</string>
+    <string name="cow_milk_withdrawal_block">Withdrawal active: milk safe from %1$s</string>
+
+    <!-- Breeding Tab -->
+    <string name="cow_breeding_add">Log breeding event</string>
+    <string name="cow_breeding_stage_heat">Heat</string>
+    <string name="cow_breeding_stage_served">Served</string>
+    <string name="cow_breeding_stage_pregnant">Pregnant</string>
+    <string name="cow_breeding_stage_dry">Dry</string>
+    <string name="cow_breeding_stage_calving_soon">Calving soon</string>
+    <string name="cow_breeding_stage_open">Open</string>
+    <string name="cow_breeding_expected_calving">Expected calving: %1$s (+283d)</string>
+    <string name="cow_breeding_type_label">Event type</string>
+    <string name="cow_breeding_bull_label">Bull / Semen ID (optional)</string>
+    <string name="cow_breeding_result_label">Result / note (optional)</string>
+    <string name="cow_breeding_calf_tag">Calf tag (creates calf record)</string>
+    <string name="cow_breeding_calf_name">Calf name (optional)</string>
+    <string name="cow_breeding_saved">Breeding event logged</string>
+    <string name="cow_breeding_empty_title">No breeding events yet</string>
+    <string name="cow_breeding_empty_message">Log heat detection, AI service, pregnancy checks, dry-off, or calving.</string>
+
+    <!-- Health Tab -->
+    <string name="cow_health_add">Log health event</string>
+    <string name="cow_health_type_vaccine">Vaccine</string>
+    <string name="cow_health_type_deworm">Deworm</string>
+    <string name="cow_health_type_treatment">Treatment</string>
+    <string name="cow_health_type_vet">Vet visit</string>
+    <string name="cow_health_type_death">Mortality</string>
+    <string name="cow_health_name_label">Vaccine or medicine name</string>
+    <string name="cow_health_dose_label">Dose (optional)</string>
+    <string name="cow_health_vet_label">Vet or clinic (optional)</string>
+    <string name="cow_health_cost_label">Treatment cost (optional)</string>
+    <string name="cow_health_milk_wd_days">Milk withdrawal (days)</string>
+    <string name="cow_health_meat_wd_days">Meat withdrawal (days)</string>
+    <string name="cow_health_next_due_days">Next booster due in (days, optional)</string>
+    <string name="cow_health_milk_safe_from">Milk safe from %1$s</string>
+    <string name="cow_health_meat_safe_from">Meat safe from %1$s</string>
+    <string name="cow_health_disclaimer">Withdrawal periods depend on drug label and dosage. Verify with your veterinarian.</string>
+    <string name="cow_health_saved">Health event saved</string>
+    <string name="cow_health_empty_title">No health events recorded</string>
+    <string name="cow_health_empty_message">Track vaccines, deworming, treatments, and automatic milk or meat withdrawal dates.</string>
+
+    <!-- Feed Tab & Insights -->
+    <string name="cow_feed_add">Log feed</string>
+    <string name="cow_feed_inventory_source">From inventory (optional)</string>
+    <string name="cow_feed_none_custom">Custom / direct purchase</string>
+    <string name="cow_feed_name_label">Feed / ration name</string>
+    <string name="cow_feed_qty_label">Quantity (kg)</string>
+    <string name="cow_feed_cost_label">Feed cost</string>
+    <string name="cow_feed_cost_per_day">Feed cost / day</string>
+    <string name="cow_feed_beef_fcr">Beef feed / kg gain</string>
+    <string name="cow_feed_saved">Feed log saved</string>
+    <string name="cow_feed_empty_title">No feed logs yet</string>
+    <string name="cow_feed_empty_message">Log daily concentrates, silage, or roughage to compute cost per litre and beef FCR.</string>
+    <string name="cow_insights_adg_ranking">Herd ADG ranking</string>
+    <string name="cow_insights_summary">Compare daily gain across active animals to spot top performers early.</string>
+
+    <!-- Animal Detail Screen -->
+    <string name="animal_tab_growth">Growth</string>
+    <string name="animal_tab_family">Family</string>
+    <string name="animal_tab_notes">Notes &amp; photos</string>
+    <string name="animal_latest_weight">Latest weight</string>
+    <string name="animal_days_since">Last weighed %1$s</string>
+    <string name="animal_reaches_target">Reaches %1$s around %2$s</string>
+    <string name="animal_herd_comparison_faster">Growing %1$.2f kg/d faster than herd median (%2$.2f kg/d).</string>
+    <string name="animal_herd_comparison_slower">Growing %1$.2f kg/d below herd median (%2$.2f kg/d).</string>
+    <string name="animal_growth_chart_title">Weight curve vs target band</string>
+    <string name="animal_legend_scale">Scale</string>
+    <string name="animal_legend_tape">Tape</string>
+    <string name="animal_legend_target">Target band</string>
+    <string name="animal_legend_projected">Projected</string>
+    <string name="animal_compare_title">Compare two records</string>
+    <string name="animal_compare_a">Earlier record</string>
+    <string name="animal_compare_b">Later record</string>
+    <string name="animal_compare_metric">Metric</string>
+    <string name="animal_compare_hg">Heart girth</string>
+    <string name="animal_compare_bl">Body length</string>
+    <string name="animal_compare_bcs">BCS</string>
+    <string name="animal_compare_need_two">Record at least two weights to compare body measurements side by side.</string>
+    <string name="animal_weight_history">Weight history</string>
+    <string name="animal_family_dam">Dam (mother)</string>
+    <string name="animal_family_sire">Sire / bull</string>
+    <string name="animal_family_offspring">Offspring (%1$d)</string>
+    <string name="animal_family_none">Not linked</string>
+    <string name="animal_notes_add_photo">Add animal photo</string>
+    <string name="animal_notes_empty">No notes or photos attached yet.</string>
+    <string name="animal_action_add_event">Add event</string>
+    <string name="animal_action_add_expense">Add expense</string>
+    <string name="animal_profit_summary">Animal P&amp;L</string>
 </resources>

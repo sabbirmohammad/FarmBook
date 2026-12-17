@@ -20,13 +20,18 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -35,29 +40,62 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
 import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.designsystem.component.ChartPeriod
+import com.farmbook.app.core.designsystem.component.ChartTableBottomSheet
+import com.farmbook.app.core.designsystem.component.ChartTableRow
 import com.farmbook.app.core.designsystem.component.CollapsingAccentTopBar
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.KpiTile
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectAccent
+import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.model.Project
 import com.farmbook.app.domain.model.ProjectStatus
 import com.farmbook.app.domain.module.ProjectTab
+import com.farmbook.app.feature.cow.AddAnimalBottomSheet
+import com.farmbook.app.feature.cow.AddBreedingBottomSheet
+import com.farmbook.app.feature.cow.AddFeedLogBottomSheet
+import com.farmbook.app.feature.cow.AddHealthBottomSheet
+import com.farmbook.app.feature.cow.CowHubActions
+import com.farmbook.app.feature.cow.CowHubUiState
+import com.farmbook.app.feature.cow.CowHubViewModel
+import com.farmbook.app.feature.cow.LogMilkBottomSheet
+import com.farmbook.app.feature.cow.WeighGroupBottomSheet
+import com.farmbook.app.feature.cow.cowHubTabItems
+import kotlinx.coroutines.launch
+
+private enum class CowHubSheet {
+    NONE,
+    ADD_ANIMAL,
+    WEIGH_GROUP,
+    LOG_MILK,
+    ADD_BREEDING,
+    ADD_HEALTH,
+    ADD_FEED,
+    MILK_TABLE,
+    MONEY_TABLE
+}
 
 @Composable
 fun ProjectHubRoute(
     onBackClick: () -> Unit,
     onQuickAddForProject: (String) -> Unit,
+    onAnimalClick: (String, String) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ProjectHubViewModel = hiltViewModel()
+    viewModel: ProjectHubViewModel = hiltViewModel(),
+    cowViewModel: CowHubViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val cowState by cowViewModel.uiState.collectAsStateWithLifecycle()
     ProjectHubScreen(
         state = state,
+        cowState = cowState,
         onBackClick = onBackClick,
         onTabSelected = viewModel::selectTab,
         onQuickAddClick = { onQuickAddForProject(viewModel.projectId) },
+        onAnimalClick = { animalId -> onAnimalClick(viewModel.projectId, animalId) },
+        cowViewModel = cowViewModel,
         modifier = modifier
     )
 }
@@ -65,9 +103,12 @@ fun ProjectHubRoute(
 @Composable
 fun ProjectHubScreen(
     state: ProjectHubUiState,
+    cowState: CowHubUiState,
     onBackClick: () -> Unit,
     onTabSelected: (Int) -> Unit,
     onQuickAddClick: () -> Unit,
+    onAnimalClick: (String) -> Unit,
+    cowViewModel: CowHubViewModel?,
     modifier: Modifier = Modifier
 ) {
     val project = state.project
@@ -94,9 +135,12 @@ fun ProjectHubScreen(
         else -> ProjectHubScaffold(
             project = project,
             state = state,
+            cowState = cowState,
             onBackClick = onBackClick,
             onTabSelected = onTabSelected,
             onQuickAddClick = onQuickAddClick,
+            onAnimalClick = onAnimalClick,
+            cowViewModel = cowViewModel,
             modifier = modifier
         )
     }
@@ -106,20 +150,58 @@ fun ProjectHubScreen(
 private fun ProjectHubScaffold(
     project: Project,
     state: ProjectHubUiState,
+    cowState: CowHubUiState,
     onBackClick: () -> Unit,
     onTabSelected: (Int) -> Unit,
     onQuickAddClick: () -> Unit,
+    onAnimalClick: (String) -> Unit,
+    cowViewModel: CowHubViewModel?,
     modifier: Modifier = Modifier
 ) {
     val accent = FarmTheme.projectAccent(project.type)
     val listState = rememberLazyListState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var cowSheet by remember { mutableStateOf(CowHubSheet.NONE) }
+    var milkPeriod by remember { mutableStateOf(ChartPeriod.D30) }
+    var tableRows by remember { mutableStateOf<List<ChartTableRow>>(emptyList()) }
     val collapsed by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 40 }
+    }
+
+    val animalSavedMsg = stringResource(R.string.cow_animal_saved)
+    val milkSavedMsg = stringResource(R.string.cow_milk_saved_batch)
+    val breedingSavedMsg = stringResource(R.string.cow_breeding_saved)
+    val healthSavedMsg = stringResource(R.string.cow_health_saved)
+    val feedSavedMsg = stringResource(R.string.cow_feed_saved)
+    val weighGroupDoneMsg = stringResource(R.string.cow_weigh_group_done)
+
+    val cowActions = remember(cowViewModel, onAnimalClick) {
+        CowHubActions(
+            onAnimalClick = onAnimalClick,
+            onOpenAddAnimal = { cowSheet = CowHubSheet.ADD_ANIMAL },
+            onOpenWeighGroup = { cowSheet = CowHubSheet.WEIGH_GROUP },
+            onOpenLogMilk = { cowSheet = CowHubSheet.LOG_MILK },
+            onOpenAddBreeding = { cowSheet = CowHubSheet.ADD_BREEDING },
+            onOpenAddHealth = { cowSheet = CowHubSheet.ADD_HEALTH },
+            onOpenAddFeed = { cowSheet = CowHubSheet.ADD_FEED },
+            onUpdateFilters = { q, mode, sort -> cowViewModel?.updateFilters(query = q, mode = mode, sort = sort) },
+            onMilkPeriodSelected = { milkPeriod = it },
+            onOpenMilkTable = { rows ->
+                tableRows = rows
+                cowSheet = CowHubSheet.MILK_TABLE
+            },
+            onOpenMoneyTable = { rows ->
+                tableRows = rows
+                cowSheet = CowHubSheet.MONEY_TABLE
+            }
+        )
     }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = FarmTheme.colors.bg,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onQuickAddClick,
@@ -152,26 +234,160 @@ private fun ProjectHubScaffold(
             contentPadding = PaddingValues(FarmTheme.spacing.screenPadding),
             verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.md)
         ) {
-            item(key = "hub_summary") {
-                FarmCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = activeTab?.let { stringResource(it.labelRes) } ?: project.name,
-                        style = FarmTheme.typography.sectionTitle,
-                        color = FarmTheme.colors.ink
-                    )
-                    Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-                    val pnl = state.pnl
-                    Text(
-                        text = stringResource(R.string.today_income_label) + ": " +
-                            MoneyFormatter.format(pnl?.incomeMinor, state.currencyCode) + " · " +
-                            stringResource(R.string.today_cost_label) + ": " +
-                            MoneyFormatter.format(pnl?.let { it.expenseMinor + it.labourMinor }, state.currencyCode),
-                        style = FarmTheme.typography.numericBody,
-                        color = FarmTheme.colors.inkMuted
-                    )
+            if (project.type == ProjectModuleType.COW && activeTab != null) {
+                cowHubTabItems(
+                    tabKey = activeTab.key,
+                    state = cowState,
+                    milkPeriod = milkPeriod,
+                    actions = cowActions
+                )
+            } else {
+                item(key = "hub_summary") {
+                    FarmCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = activeTab?.let { stringResource(it.labelRes) } ?: project.name,
+                            style = FarmTheme.typography.sectionTitle,
+                            color = FarmTheme.colors.ink
+                        )
+                        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+                        val pnl = state.pnl
+                        Text(
+                            text = stringResource(R.string.today_income_label) + ": " +
+                                MoneyFormatter.format(pnl?.incomeMinor, state.currencyCode) + " · " +
+                                stringResource(R.string.today_cost_label) + ": " +
+                                MoneyFormatter.format(
+                                    pnl?.let {
+                                        it.expenseMinor + it.labourMinor
+                                    },
+                                    state.currencyCode
+                                ),
+                            style = FarmTheme.typography.numericBody,
+                            color = FarmTheme.colors.inkMuted
+                        )
+                    }
                 }
             }
         }
+    }
+
+    if (cowViewModel != null) {
+        CowHubSheetsHost(
+            sheet = cowSheet,
+            projectId = project.id,
+            cowState = cowState,
+            tableRows = tableRows,
+            onDismiss = { cowSheet = CowHubSheet.NONE },
+            onSaveAnimal = { animal ->
+                cowViewModel.saveAnimal(animal)
+                scope.launch { snackbarHostState.showSnackbar(animalSavedMsg) }
+            },
+            onSaveGroupWeight = { weight -> cowViewModel.saveWeight(weight) },
+            onGroupDone = { scope.launch { snackbarHostState.showSnackbar(weighGroupDoneMsg) } },
+            onSaveMilkBatch = { date, entries ->
+                cowViewModel.saveMilkBatch(date, entries)
+                scope.launch { snackbarHostState.showSnackbar(milkSavedMsg) }
+            },
+            onSaveBreeding = { ev, tag, name, sex ->
+                cowViewModel.saveBreedingEvent(ev, tag, name, sex)
+                scope.launch { snackbarHostState.showSnackbar(breedingSavedMsg) }
+            },
+            onSaveHealth = { ev ->
+                cowViewModel.saveHealthEvent(ev)
+                scope.launch { snackbarHostState.showSnackbar(healthSavedMsg) }
+            },
+            onSaveFeed = { log, createExp ->
+                cowViewModel.saveFeedLog(log, createExp)
+                scope.launch { snackbarHostState.showSnackbar(feedSavedMsg) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun CowHubSheetsHost(
+    sheet: CowHubSheet,
+    projectId: String,
+    cowState: CowHubUiState,
+    tableRows: List<ChartTableRow>,
+    onDismiss: () -> Unit,
+    onSaveAnimal: (com.farmbook.app.domain.model.Animal) -> Unit,
+    onSaveGroupWeight: (com.farmbook.app.domain.model.AnimalWeight) -> Unit,
+    onGroupDone: () -> Unit,
+    onSaveMilkBatch: (java.time.LocalDate, Map<String, Pair<Double, Double>>) -> Unit,
+    onSaveBreeding: (
+        com.farmbook.app.domain.model.BreedingEvent,
+        String?,
+        String?,
+        com.farmbook.app.domain.model.AnimalSex
+    ) -> Unit,
+    onSaveHealth: (com.farmbook.app.domain.model.HealthEvent) -> Unit,
+    onSaveFeed: (com.farmbook.app.domain.model.FeedLog, Boolean) -> Unit
+) {
+    when (sheet) {
+        CowHubSheet.NONE -> Unit
+
+        CowHubSheet.ADD_ANIMAL -> AddAnimalBottomSheet(
+            projectId = projectId,
+            existingAnimals = cowState.animals,
+            currencyCode = cowState.currencyCode,
+            onDismiss = onDismiss,
+            onSave = onSaveAnimal
+        )
+
+        CowHubSheet.WEIGH_GROUP -> WeighGroupBottomSheet(
+            animals = cowState.filteredRows,
+            weightUnit = cowState.weightUnit,
+            hapticsEnabled = cowState.hapticsEnabled,
+            onDismiss = onDismiss,
+            onSaveWeight = onSaveGroupWeight,
+            onComplete = { onGroupDone() }
+        )
+
+        CowHubSheet.LOG_MILK -> LogMilkBottomSheet(
+            candidates = cowState.milkingCandidates,
+            milkWithdrawals = cowState.activeMilkWithdrawals,
+            onDismiss = onDismiss,
+            onSaveBatch = onSaveMilkBatch
+        )
+
+        CowHubSheet.ADD_BREEDING -> AddBreedingBottomSheet(
+            animals = cowState.animals,
+            preselectedAnimalId = null,
+            onDismiss = onDismiss,
+            onSave = onSaveBreeding
+        )
+
+        CowHubSheet.ADD_HEALTH -> AddHealthBottomSheet(
+            animals = cowState.animals,
+            preselectedAnimalId = null,
+            currencyCode = cowState.currencyCode,
+            onDismiss = onDismiss,
+            onSave = onSaveHealth
+        )
+
+        CowHubSheet.ADD_FEED -> AddFeedLogBottomSheet(
+            projectId = projectId,
+            feedInventory = cowState.feedInventory,
+            currencyCode = cowState.currencyCode,
+            onDismiss = onDismiss,
+            onSave = onSaveFeed
+        )
+
+        CowHubSheet.MILK_TABLE -> ChartTableBottomSheet(
+            title = stringResource(R.string.cow_milk_trend_title),
+            primaryHeader = stringResource(R.string.cow_milk_table_litres),
+            secondaryHeader = null,
+            rows = tableRows,
+            onDismiss = onDismiss
+        )
+
+        CowHubSheet.MONEY_TABLE -> ChartTableBottomSheet(
+            title = stringResource(R.string.pnl_monthly_trend),
+            primaryHeader = stringResource(R.string.today_income_label),
+            secondaryHeader = stringResource(R.string.today_cost_label),
+            rows = tableRows,
+            onDismiss = onDismiss
+        )
     }
 }
 

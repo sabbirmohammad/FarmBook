@@ -48,12 +48,18 @@ import com.farmbook.app.core.designsystem.icon.ProjectGlyph
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.module.QuickAction
+import com.farmbook.app.feature.cow.AddAnimalBottomSheet
+import com.farmbook.app.feature.cow.LogMilkBottomSheet
+import com.farmbook.app.feature.cow.RecordWeightBottomSheet
 
 private enum class QuickAddMode(val titleRes: Int) {
     MENU(R.string.quick_add_title),
     EXPENSE(R.string.qa_quick_expense_title),
     INCOME(R.string.qa_quick_income_title),
-    TASK(R.string.qa_add_task)
+    TASK(R.string.qa_add_task),
+    COW_WEIGHT(R.string.qa_record_weight),
+    COW_MILK(R.string.qa_log_milk),
+    COW_ADD(R.string.qa_add_animal)
 }
 
 @Composable
@@ -69,6 +75,60 @@ fun QuickAddModalSheet(
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var mode by remember { mutableStateOf(QuickAddMode.MENU) }
+    val weightSavedMsg = stringResource(R.string.cow_weight_saved)
+    val milkSavedMsg = stringResource(R.string.cow_milk_saved_batch)
+    val animalSavedMsg = stringResource(R.string.cow_animal_saved)
+
+    when (mode) {
+        QuickAddMode.COW_WEIGHT -> {
+            RecordWeightBottomSheet(
+                animals = state.cowRows,
+                preselectedAnimalId = null,
+                weightUnit = state.weightUnit,
+                lengthUnit = state.lengthUnit,
+                hapticsEnabled = state.hapticsEnabled,
+                onDismiss = onDismiss,
+                onSave = { weight, dualKg ->
+                    viewModel.saveCowWeight(weight, dualKg) {
+                        onFeedback(weightSavedMsg)
+                    }
+                }
+            )
+            return
+        }
+
+        QuickAddMode.COW_MILK -> {
+            LogMilkBottomSheet(
+                candidates = state.milkingCandidates,
+                milkWithdrawals = state.milkWithdrawals,
+                onDismiss = onDismiss,
+                onSaveBatch = { date, entries ->
+                    viewModel.saveMilkBatch(date, entries) {
+                        onFeedback(milkSavedMsg)
+                    }
+                }
+            )
+            return
+        }
+
+        QuickAddMode.COW_ADD -> {
+            val cowProjId = state.cowProjectId ?: contextProjectId ?: state.projects.firstOrNull()?.id.orEmpty()
+            AddAnimalBottomSheet(
+                projectId = cowProjId,
+                existingAnimals = state.cowRows.map { it.animal },
+                currencyCode = state.currencyCode,
+                onDismiss = onDismiss,
+                onSave = { animal ->
+                    viewModel.saveCowAnimal(animal) {
+                        onFeedback(animalSavedMsg)
+                    }
+                }
+            )
+            return
+        }
+
+        else -> Unit
+    }
 
     val subtitle = state.activeProject?.let {
         stringResource(R.string.quick_add_context_subtitle, it.name)
@@ -125,6 +185,12 @@ private fun QuickAddSheetContent(
 
                     "add_task" -> onModeChange(QuickAddMode.TASK)
 
+                    "cow_weight" -> onModeChange(QuickAddMode.COW_WEIGHT)
+
+                    "cow_milk" -> onModeChange(QuickAddMode.COW_MILK)
+
+                    "cow_add" -> onModeChange(QuickAddMode.COW_ADD)
+
                     else -> {
                         onDismiss()
                         onFeedback(action.id)
@@ -150,6 +216,8 @@ private fun QuickAddSheetContent(
             onBack = { onModeChange(QuickAddMode.MENU) },
             onSave = { projectId, title -> onSaveTask(projectId, title, savedTaskMsg) }
         )
+
+        else -> Unit
     }
 }
 
