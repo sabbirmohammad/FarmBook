@@ -59,13 +59,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.farmbook.app.core.designsystem.component.DesignGalleryScreen
 import com.farmbook.app.core.designsystem.component.FarmUndoSnackbarHost
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.domain.repository.ThemeMode
-import com.farmbook.app.feature.finance.MoneyShellRoute
+import com.farmbook.app.feature.finance.MoneyRoute
 import com.farmbook.app.feature.home.QuickAddModalSheet
 import com.farmbook.app.feature.home.TodayRoute
 import com.farmbook.app.feature.more.MoreRoute
@@ -180,7 +181,7 @@ private fun FarmBookShell(onboardingDone: Boolean) {
                         quickAddProjectId = null
                         showQuickAdd = true
                     },
-                    onChecklistWorkersClick = { navigateTopLevel(navController, FarmBookRoute.More) }
+                    onChecklistWorkersClick = { navigateTopLevel(navController, FarmBookRoute.Money(3)) }
                 )
             }
             composable<FarmBookRoute.Projects> {
@@ -197,17 +198,18 @@ private fun FarmBookShell(onboardingDone: Boolean) {
                     }
                 )
             }
-            composable<FarmBookRoute.Money> {
-                MoneyShellRoute(
-                    onAddEntryClick = {
-                        quickAddProjectId = null
-                        showQuickAdd = true
-                    }
+            composable<FarmBookRoute.Money> { entry ->
+                val route = entry.toRoute<FarmBookRoute.Money>()
+                MoneyRoute(
+                    initialTab = route.initialTab,
+                    snackbarHostState = snackbarHostState
                 )
             }
             composable<FarmBookRoute.More> {
                 MoreRoute(
                     snackbarHostState = snackbarHostState,
+                    onOpenWorkers = { navigateTopLevel(navController, FarmBookRoute.Money(3)) },
+                    onOpenInventory = { navigateTopLevel(navController, FarmBookRoute.Money(4)) },
                     onOpenDesignGallery = { navController.navigate(FarmBookRoute.DesignGallery) }
                 )
             }
@@ -296,7 +298,7 @@ private fun FarmBottomBar(
                 label = stringResource(R.string.nav_money),
                 icon = Icons.Rounded.AccountBalanceWallet,
                 selected = currentDestination?.hasRoute<FarmBookRoute.Money>() == true,
-                onClick = { onSelectTab(FarmBookRoute.Money) },
+                onClick = { onSelectTab(FarmBookRoute.Money()) },
                 modifier = Modifier.weight(1f)
             )
             BottomTabItem(

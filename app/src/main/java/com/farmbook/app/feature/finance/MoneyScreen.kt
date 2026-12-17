@@ -1,151 +1,116 @@
 package com.farmbook.app.feature.finance
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
 import com.farmbook.app.core.designsystem.component.CollapsingAccentTopBar
-import com.farmbook.app.core.designsystem.component.EmptyState
-import com.farmbook.app.core.designsystem.component.FarmCard
-import com.farmbook.app.core.designsystem.component.KpiTile
 import com.farmbook.app.core.designsystem.theme.FarmTheme
-import com.farmbook.app.domain.model.LedgerEntry
-import com.farmbook.app.domain.model.LedgerKind
-import com.farmbook.app.domain.repository.FinanceRepository
-import com.farmbook.app.domain.repository.UserPreferencesRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-
-data class MoneyShellUiState(
-    val entries: List<LedgerEntry> = emptyList(),
-    val incomeMinor: Long = 0L,
-    val costMinor: Long = 0L,
-    val currencyCode: String = "USD"
-)
-
-@HiltViewModel
-class MoneyShellViewModel @Inject constructor(
-    financeRepository: FinanceRepository,
-    preferencesRepository: UserPreferencesRepository
-) : ViewModel() {
-    val uiState: StateFlow<MoneyShellUiState> = combine(
-        financeRepository.observeAllEntries(),
-        preferencesRepository.preferences
-    ) { entries, prefs ->
-        MoneyShellUiState(
-            entries = entries,
-            incomeMinor = entries.filter { it.kind == LedgerKind.INCOME }.sumOf { it.amountMinor },
-            costMinor = entries.filter { it.kind == LedgerKind.EXPENSE || it.kind == LedgerKind.LABOUR }
-                .sumOf { it.amountMinor },
-            currencyCode = prefs.currencyCode
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = MoneyShellUiState()
-    )
-}
+import com.farmbook.app.feature.inventory.InventoryTabRoute
+import com.farmbook.app.feature.labour.LabourTabRoute
 
 @Composable
-fun MoneyShellRoute(
-    onAddEntryClick: () -> Unit,
+fun MoneyRoute(
+    initialTab: Int,
+    snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
-    viewModel: MoneyShellViewModel = hiltViewModel()
+    viewModel: MoneyViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+
+    LaunchedEffect(initialTab) {
+        selectedTab = initialTab.coerceIn(0, 4)
+    }
+
+    val tabLabels = listOf(
+        R.string.money_tab_ledger,
+        R.string.money_tab_pnl,
+        R.string.money_tab_assets,
+        R.string.money_tab_labour,
+        R.string.money_tab_inventory
+    )
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(FarmTheme.colors.bg)
     ) {
-        CollapsingAccentTopBar(title = stringResource(R.string.nav_money)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-            ) {
-                KpiTile(
-                    label = stringResource(R.string.today_income_label),
-                    value = MoneyFormatter.format(state.incomeMinor, state.currencyCode),
-                    accentColor = FarmTheme.colors.gain,
-                    modifier = Modifier.weight(1f)
+        CollapsingAccentTopBar(title = stringResource(R.string.nav_money))
+
+        PrimaryScrollableTabRow(
+            selectedTabIndex = selectedTab,
+            containerColor = FarmTheme.colors.surface,
+            contentColor = FarmTheme.colors.ink,
+            edgePadding = FarmTheme.spacing.screenPadding,
+            indicator = {
+                TabRowDefaults.PrimaryIndicator(
+                    modifier = Modifier.tabIndicatorOffset(selectedTab),
+                    color = FarmTheme.colors.brand,
+                    height = 3.dp
                 )
-                KpiTile(
-                    label = stringResource(R.string.today_cost_label),
-                    value = MoneyFormatter.format(state.costMinor, state.currencyCode),
-                    accentColor = FarmTheme.colors.loss,
-                    modifier = Modifier.weight(1f)
+            }
+        ) {
+            tabLabels.forEachIndexed { index, titleRes ->
+                Tab(
+                    selected = index == selectedTab,
+                    onClick = { selectedTab = index },
+                    text = {
+                        Text(
+                            text = stringResource(titleRes),
+                            style = FarmTheme.typography.label,
+                            color = if (index == selectedTab) FarmTheme.colors.brand else FarmTheme.colors.inkMuted
+                        )
+                    }
                 )
             }
         }
 
-        if (state.entries.isEmpty()) {
-            EmptyState(
-                title = stringResource(R.string.nav_money),
-                message = stringResource(R.string.today_insight_empty),
-                ctaText = stringResource(R.string.qa_add_expense),
-                onCtaClick = onAddEntryClick,
-                modifier = Modifier.padding(top = FarmTheme.spacing.xl)
+        when (selectedTab) {
+            0 -> LedgerTabContent(
+                state = state,
+                snackbarHostState = snackbarHostState,
+                onProjectFilter = viewModel::setProjectFilter,
+                onKindFilter = viewModel::setKindFilter,
+                onPeriodFilter = viewModel::setPeriod,
+                onSearchQuery = viewModel::setSearchQuery,
+                onSaveEntry = viewModel::saveEntry,
+                onDeleteEntry = viewModel::deleteEntry,
+                onRestoreEntry = viewModel::restoreEntry
             )
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(
-                    start = FarmTheme.spacing.screenPadding,
-                    end = FarmTheme.spacing.screenPadding,
-                    top = FarmTheme.spacing.md,
-                    bottom = 96.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-            ) {
-                items(state.entries.take(30), key = { it.id }) { entry ->
-                    FarmCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    entry.category,
-                                    style = FarmTheme.typography.sectionTitle,
-                                    color = FarmTheme.colors.ink
-                                )
-                                Text(
-                                    entry.date.toString(),
-                                    style = FarmTheme.typography.caption,
-                                    color = FarmTheme.colors.inkMuted
-                                )
-                            }
-                            val signed = if (entry.kind == LedgerKind.INCOME) entry.amountMinor else -entry.amountMinor
-                            Text(
-                                text = MoneyFormatter.format(signed, state.currencyCode, showSign = true),
-                                style = FarmTheme.typography.numericBody,
-                                color = if (signed >= 0) FarmTheme.colors.gain else FarmTheme.colors.loss
-                            )
-                        }
-                    }
-                }
-            }
+
+            1 -> PnlTabContent(
+                state = state,
+                onPeriodSelected = viewModel::setPeriod
+            )
+
+            2 -> AssetsTabContent(
+                state = state,
+                onAddAsset = { projectId, name, cost, salvage, life, cls ->
+                    viewModel.saveAsset(projectId, name, cost, salvage, life, cls, state.currencyCode)
+                },
+                onDeleteAsset = viewModel::deleteAsset
+            )
+
+            3 -> LabourTabRoute(snackbarHostState = snackbarHostState)
+
+            4 -> InventoryTabRoute()
         }
     }
 }

@@ -19,7 +19,7 @@ sealed interface FarmBookRoute {
     data class ProjectHub(val projectId: String) : FarmBookRoute
 
     @Serializable
-    data object Money : FarmBookRoute
+    data class Money(val initialTab: Int = 0) : FarmBookRoute
 
     @Serializable
     data object More : FarmBookRoute

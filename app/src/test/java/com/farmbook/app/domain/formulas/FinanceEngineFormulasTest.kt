@@ -1,0 +1,64 @@
+package com.farmbook.app.domain.formulas
+
+import com.farmbook.app.domain.model.Attendance
+import com.farmbook.app.domain.model.AttendanceStatus
+import com.farmbook.app.domain.model.CapitalAsset
+import com.farmbook.app.domain.model.CategoryTotal
+import com.farmbook.app.domain.model.LedgerKind
+import com.farmbook.app.domain.model.PayType
+import java.time.LocalDate
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+
+class FinanceEngineFormulasTest {
+
+    @Test
+    fun workerEarnedAndDueWagesMatchAttendance() {
+        val d = LocalDate.of(2026, 3, 1)
+        val attendance = listOf(
+            Attendance("1", "w1", "p1", d, AttendanceStatus.PRESENT, hours = 8.0, overtimeHours = 2.0),
+            Attendance("2", "w1", "p1", d.plusDays(1), AttendanceStatus.HALF, hours = 4.0),
+            Attendance("3", "w1", "p1", d.plusDays(2), AttendanceStatus.ABSENT)
+        )
+        // Rate = 1600/day -> day1: 1600 + 2/8*1600 (400) = 2000; day2: 800; day3: 0 => total 2800
+        val earned = FinanceEngineFormulas.workerEarnedMinor(PayType.DAILY, 1_600L, attendance)
+        assertEquals(2_800L, earned)
+        assertEquals(1_800L, FinanceEngineFormulas.workerWageDueMinor(earned, 1_000L))
+    }
+
+    @Test
+    fun assetDepreciationBookValueAndBudgetVarianceMatchHandCalculations() {
+        val asset = CapitalAsset(
+            id = "a1",
+            projectId = "p1",
+            name = "Pump",
+            costMinor = 120_000L,
+            purchaseDate = LocalDate.of(2026, 1, 1),
+            salvageValueMinor = 20_000L,
+            lifeMonths = 10,
+            assetClass = "Equipment"
+        )
+        // 10_000/month * 3 months (Jan, Feb, Mar) = 30_000; book value = 90_000
+        val asOf = LocalDate.of(2026, 3, 20)
+        assertEquals(30_000L, FinanceEngineFormulas.assetAccumulatedDepreciationMinor(asset, asOf))
+        assertEquals(90_000L, FinanceEngineFormulas.assetBookValueMinor(asset, asOf))
+
+        // Past end of life clamps at salvage value
+        val later = LocalDate.of(2027, 6, 1)
+        assertEquals(100_000L, FinanceEngineFormulas.assetAccumulatedDepreciationMinor(asset, later))
+        assertEquals(20_000L, FinanceEngineFormulas.assetBookValueMinor(asset, later))
+
+        assertEquals(15_000L, FinanceEngineFormulas.budgetVarianceMinor(115_000L, 100_000L))
+        assertNull(FinanceEngineFormulas.budgetVarianceMinor(100_000L, null))
+    }
+
+    @Test
+    fun topCostDriversReturnsTopFiveDescending() {
+        val list = (1..7).map { i ->
+            CategoryTotal("Cat-$i", LedgerKind.EXPENSE, i * 1_000L)
+        }
+        val top = FinanceEngineFormulas.topCostDrivers(list)
+        assertEquals(listOf("Cat-7", "Cat-6", "Cat-5", "Cat-4", "Cat-3"), top.map { it.category })
+    }
+}
