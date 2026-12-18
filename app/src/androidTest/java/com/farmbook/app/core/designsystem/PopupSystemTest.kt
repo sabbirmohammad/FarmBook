@@ -3,6 +3,7 @@ package com.farmbook.app.core.designsystem
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Delete
@@ -11,15 +12,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,6 +37,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso
 import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.designsystem.component.ActionSheet
 import com.farmbook.app.core.designsystem.component.AlertBanner
@@ -50,8 +58,10 @@ import com.farmbook.app.core.designsystem.component.ProgressSheet
 import com.farmbook.app.core.designsystem.component.ProgressSheetState
 import com.farmbook.app.core.designsystem.component.rememberFarmSnackbarState
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
+import com.farmbook.app.core.designsystem.theme.FarmTheme
 import java.time.LocalDate
 import java.util.Locale
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -225,5 +235,97 @@ class PopupSystemTest {
         // FarmDialog in Bangla Dark
         composeRule.onNodeWithText("এই গরুটি মুছে ফেলবেন?").assertIsDisplayed()
         composeRule.onNodeWithText("রাখুন").assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun banglaConjunctsRenderAt100And200PercentIn360dpWithoutClipping() {
+        val scaleState = mutableFloatStateOf(1.0f)
+        val samples = listOf(
+            "কৃষি ও গবাদি খামার",
+            "স্বাস্থ্য ও টিকা প্রতিবেদন",
+            "পূর্বাবস্থায় ফেরান",
+            "৳১২,৩৪,৫৬৭ · +৩.৪ কেজি"
+        )
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(baseDensity.density, fontScale = scaleState.floatValue)
+            ) {
+                FarmBookTheme(isBangla = true) {
+                    Column(
+                        modifier = Modifier
+                            .width(360.dp)
+                            .testTag("bangla_360_root")
+                    ) {
+                        Text(samples[0], style = FarmTheme.typography.screenTitle)
+                        Text(samples[1], style = FarmTheme.typography.sectionTitle)
+                        Text(samples[2], style = FarmTheme.typography.body)
+                        Text(samples[3], style = FarmTheme.typography.heroNumber)
+                    }
+                }
+            }
+        }
+        listOf(1.0f, 2.0f).forEach { scale ->
+            scaleState.floatValue = scale
+            composeRule.waitForIdle()
+            val containerBounds = composeRule.onNodeWithTag("bangla_360_root").getUnclippedBoundsInRoot()
+            samples.forEach { sample ->
+                val node = composeRule.onNodeWithText(sample)
+                node.assertIsDisplayed()
+                val bounds = node.getUnclippedBoundsInRoot()
+                assertTrue(
+                    "Text '$sample' clipped at ${scale * 100}%",
+                    bounds.right <= containerBounds.right + 1.dp
+                )
+                assertTrue(
+                    "Text '$sample' collapsed vertically at ${scale * 100}%",
+                    bounds.bottom > bounds.top
+                )
+            }
+        }
+    }
+
+    @Test
+    fun backClosesOnlyTopPopupLayerAndTalkBackReadsPaneTitles() {
+        var sheetOpen by mutableStateOf(true)
+        var dialogOpen by mutableStateOf(true)
+        composeRule.setContent {
+            FarmBookTheme(isBangla = true) {
+                if (sheetOpen) {
+                    FarmSheet(
+                        title = "পশু যোগ করুন",
+                        isDirty = true,
+                        primaryLabel = "সংরক্ষণ করুন",
+                        onPrimaryClick = {},
+                        onDismissRequest = { sheetOpen = false }
+                    ) {
+                        Text("গরুর তথ্য")
+                    }
+                }
+                if (dialogOpen) {
+                    FarmDialog(
+                        title = "সতর্কতা নিশ্চিত করুন",
+                        message = "এটি কেবল উপরের স্তর।",
+                        confirmLabel = "হ্যাঁ",
+                        dismissLabel = "না",
+                        tone = FarmDialogTone.CAUTION,
+                        onConfirm = { dialogOpen = false },
+                        onDismiss = { dialogOpen = false }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "পশু যোগ করুন"))
+            .assertIsDisplayed()
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "সতর্কতা নিশ্চিত করুন"))
+            .assertIsDisplayed()
+
+        Espresso.pressBack()
+        composeRule.waitForIdle()
+
+        assertFalse("Top dialog should close on Back", dialogOpen)
+        assertTrue("Underlying sheet should remain open when top dialog closes", sheetOpen)
+        composeRule.onNodeWithText("পশু যোগ করুন").assertIsDisplayed()
     }
 }

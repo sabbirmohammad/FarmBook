@@ -81,6 +81,29 @@ class SettingsAndOnboardingTest {
         }
         composeRule.onNodeWithText("সেটিংস").assertIsDisplayed()
 
+        // Switch to Today tab first, then simulate Activity restart (recreate) and verify Bangla + USD rate persist
+        composeRule.onNodeWithContentDescription("পিছনে যান").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("আজ")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("আজ").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("সেটিংস")).fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("আরও")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("আরও").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("সেটিংস")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("সেটিংস").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("হার: ৳১২০", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNode(hasText("হার: ৳১২০", substring = true)).assertIsDisplayed()
+
         // Restore defaults cleanly for subsequent tests
         composeRule.onNodeWithTag("settings_list").performScrollToNode(hasText("প্রদর্শিত মুদ্রা"))
         composeRule.onNodeWithText("প্রদর্শিত মুদ্রা").performClick()
