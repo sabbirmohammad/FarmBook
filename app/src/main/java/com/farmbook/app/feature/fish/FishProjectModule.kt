@@ -33,7 +33,7 @@ class FishProjectModule @Inject constructor() : ProjectModule {
     )
 
     override val dashboardWidgets: List<DashboardWidget> = listOf(
-        DashboardWidget("fish_vitals", "Water vitals & biomass")
+        DashboardWidget("fish_vitals", R.string.widget_fish_vitals)
     )
 
     override val kpis: List<KpiDefinition> = listOf(

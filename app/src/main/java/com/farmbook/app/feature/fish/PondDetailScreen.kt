@@ -20,7 +20,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -36,21 +35,31 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.formatTemperature
+import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.component.ChartCard
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.component.ChartTableBottomSheet
 import com.farmbook.app.core.designsystem.component.ChartTableRow
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
+import com.farmbook.app.core.designsystem.component.FarmSnackbarState
+import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
 import com.farmbook.app.core.designsystem.component.KpiTile
 import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.component.VitalStrip
+import com.farmbook.app.core.designsystem.component.rememberFarmSnackbarState
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
-import com.farmbook.app.feature.cow.CowFormatters
-import java.util.Locale
+import com.farmbook.app.domain.formulas.FishFormulas
+import com.farmbook.app.domain.model.FishSampling
+import com.farmbook.app.domain.model.PondSnapshot
+import com.farmbook.app.feature.common.labelRes
+import com.farmbook.app.feature.common.localizeWaterVitalLabel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 private enum class PondDetailSheet {
@@ -63,13 +72,13 @@ private enum class PondDetailSheet {
 
 @Composable
 fun PondDetailRoute(
-    snackbarHostState: SnackbarHostState,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PondDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val snackbarState = rememberFarmSnackbarState()
     var sheet by remember { mutableStateOf(PondDetailSheet.NONE) }
     var metric by remember { mutableStateOf(WaterMetric.DO) }
 
@@ -94,6 +103,7 @@ fun PondDetailRoute(
         state = state,
         snap = snap,
         metric = metric,
+        snackbarState = snackbarState,
         onBackClick = onBackClick,
         onSelectMetric = { metric = it },
         onOpenSheet = { sheet = it },
@@ -105,7 +115,7 @@ fun PondDetailRoute(
         state = state,
         snap = snap,
         metric = metric,
-        snackbarHostState = snackbarHostState,
+        snackbarState = snackbarState,
         scope = scope,
         viewModel = viewModel,
         onDismiss = { sheet = PondDetailSheet.NONE }
@@ -116,8 +126,9 @@ fun PondDetailRoute(
 @Composable
 private fun PondDetailContent(
     state: PondDetailUiState,
-    snap: com.farmbook.app.domain.model.PondSnapshot,
+    snap: PondSnapshot,
     metric: WaterMetric,
+    snackbarState: FarmSnackbarState,
     onBackClick: () -> Unit,
     onSelectMetric: (WaterMetric) -> Unit,
     onOpenSheet: (PondDetailSheet) -> Unit,
@@ -127,6 +138,7 @@ private fun PondDetailContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = FarmTheme.colors.bg,
+        snackbarHost = { FarmSnackbarHost(snackbarState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -201,7 +213,8 @@ private fun PondDetailContent(
                             tests = state.waterTests,
                             safeRanges = state.safeRanges,
                             selectedMetric = metric,
-                            onSelectMetric = onSelectMetric
+                            onSelectMetric = onSelectMetric,
+                            tempUnit = state.tempUnit
                         )
                     }
                 }
@@ -214,19 +227,30 @@ private fun PondDetailContent(
 }
 
 @Composable
-private fun SamplingHistoryRow(s: com.farmbook.app.domain.model.FishSampling) {
+private fun SamplingHistoryRow(s: FishSampling) {
+    val cfg = FarmTheme.formatConfig
     FarmCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(CowFormatters.formatFullDate(s.date), style = FarmTheme.typography.sectionTitle)
-                val sgrSuffix = s.sgrPct?.let { " · SGR ${String.format(Locale.US, "%.2f%%/d", it)}" }.orEmpty()
+            Column(modifier = Modifier.weight(1f)) {
+                Text(AppFormatter.formatDate(s.date, cfg), style = FarmTheme.typography.sectionTitle)
+                val summary = stringResource(
+                    R.string.fish_sample_summary_fmt,
+                    AppFormatter.formatNumber(s.sampleCount, decimals = 0, config = cfg),
+                    AppFormatter.formatWeight(s.biomassKg, WeightUnit.KG, cfg)
+                )
+                val sgrSuffix = s.sgrPct?.let {
+                    " · ${stringResource(R.string.fish_sgr_short, AppFormatter.formatPercent(it, 2, cfg))}"
+                }.orEmpty()
                 Text(
-                    text = "Biomass ${String.format(Locale.US, "%.1f kg", s.biomassKg)}$sgrSuffix",
+                    text = "$summary$sgrSuffix",
                     style = FarmTheme.typography.label,
                     color = FarmTheme.colors.inkMuted
                 )
             }
-            Text(String.format(Locale.US, "%.1f g", s.avgWeightG), style = FarmTheme.typography.numericBody)
+            Text(
+                AppFormatter.formatWeight(s.avgWeightG / 1000.0, WeightUnit.G, cfg),
+                style = FarmTheme.typography.numericBody
+            )
         }
     }
 }
@@ -235,13 +259,14 @@ private fun SamplingHistoryRow(s: com.farmbook.app.domain.model.FishSampling) {
 private fun PondDetailSheetsHost(
     sheet: PondDetailSheet,
     state: PondDetailUiState,
-    snap: com.farmbook.app.domain.model.PondSnapshot,
+    snap: PondSnapshot,
     metric: WaterMetric,
-    snackbarHostState: SnackbarHostState,
-    scope: kotlinx.coroutines.CoroutineScope,
+    snackbarState: FarmSnackbarState,
+    scope: CoroutineScope,
     viewModel: PondDetailViewModel,
     onDismiss: () -> Unit
 ) {
+    val cfg = FarmTheme.formatConfig
     val waterSavedMsg = stringResource(R.string.fish_water_saved)
     val sampleSavedMsg = stringResource(R.string.fish_sample_saved)
     val cycleSavedMsg = stringResource(R.string.fish_cycle_saved)
@@ -252,21 +277,21 @@ private fun PondDetailSheetsHost(
         PondDetailSheet.CYCLE -> NewCycleBottomSheet(
             ponds = listOf(snap.pond),
             preselectedPondId = snap.pond.id,
-            currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = { cy, st ->
                 viewModel.saveCycleWithStocking(cy, st)
-                scope.launch { snackbarHostState.showSnackbar(cycleSavedMsg) }
+                scope.launch { snackbarState.show(cycleSavedMsg, FarmSnackbarTone.SUCCESS) }
             }
         )
 
         PondDetailSheet.WATER -> AddWaterTestBottomSheet(
             ponds = listOf(snap.pond),
             preselectedPondId = snap.pond.id,
+            tempUnit = state.tempUnit,
             onDismiss = onDismiss,
             onSave = { w ->
                 viewModel.saveWaterTest(w)
-                scope.launch { snackbarHostState.showSnackbar(waterSavedMsg) }
+                scope.launch { snackbarState.show(waterSavedMsg, FarmSnackbarTone.SUCCESS) }
             }
         )
 
@@ -276,20 +301,21 @@ private fun PondDetailSheetsHost(
             onDismiss = onDismiss,
             onSave = { _, cnt, kg, surv ->
                 viewModel.saveSampling(cnt, kg, surv)
-                scope.launch { snackbarHostState.showSnackbar(sampleSavedMsg) }
+                scope.launch { snackbarState.show(sampleSavedMsg, FarmSnackbarTone.SUCCESS) }
             }
         )
 
         PondDetailSheet.WATER_TABLE -> ChartTableBottomSheet(
             title = stringResource(R.string.fish_water_chart_title),
-            primaryHeader = metric.label,
-            secondaryHeader = "Temp",
+            primaryHeader = metric.localizedLabel(state.tempUnit),
+            secondaryHeader = stringResource(R.string.fish_table_temp_header),
             rows = state.waterTests.reversed().map { t ->
                 ChartTableRow(
                     label = snap.pond.name,
-                    primaryValue = extractWaterMetricValue(t, metric)?.let { String.format(Locale.US, "%.2f", it) }
-                        ?: MoneyFormatter.EM_DASH,
-                    secondaryValue = t.tempC?.let { String.format(Locale.US, "%.1f°C", it) }
+                    primaryValue = extractWaterMetricValue(t, metric, state.tempUnit)?.let {
+                        AppFormatter.formatNumber(it, decimals = 2, config = cfg, southAsianGrouping = false)
+                    } ?: AppFormatter.EM_DASH,
+                    secondaryValue = t.tempC?.let { formatTemperature(it, state.tempUnit, cfg, decimals = 1) }
                 )
             },
             onDismiss = onDismiss
@@ -299,30 +325,34 @@ private fun PondDetailSheetsHost(
 
 @Composable
 private fun PondHeroCard(state: PondDetailUiState) {
+    val cfg = FarmTheme.formatConfig
     val snap = state.snapshot ?: return
+    val header = snap.activeCycle?.code ?: stringResource(snap.pond.waterSource.labelRes())
+    val vitals = FishFormulas.evaluateWaterVitals(snap.latestWater, state.safeRanges, cfg, state.tempUnit)
+        .map { it.copy(label = localizeWaterVitalLabel(it.label)) }
     FarmCard {
-        Text(snap.activeCycle?.code ?: snap.pond.waterSource.name, style = FarmTheme.typography.sectionTitle)
+        Text(header, style = FarmTheme.typography.sectionTitle)
         Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
         Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             KpiTile(
                 label = stringResource(R.string.fish_kpi_biomass),
-                value = String.format(Locale.US, "%.1f kg", snap.biomassKg),
+                value = AppFormatter.formatWeight(snap.biomassKg, WeightUnit.KG, cfg),
                 modifier = Modifier.weight(1f)
             )
             KpiTile(
                 label = stringResource(R.string.fish_kpi_survival),
-                value = snap.survivalPct?.let { String.format(Locale.US, "%.0f%%", it) } ?: MoneyFormatter.EM_DASH,
+                value = snap.survivalPct?.let { AppFormatter.formatPercent(it, 0, cfg) } ?: AppFormatter.EM_DASH,
                 modifier = Modifier.weight(1f)
             )
             KpiTile(
                 label = stringResource(R.string.pnl_net_profit),
-                value = MoneyFormatter.format(state.unitProfit?.netMinor, state.currencyCode),
+                value = AppFormatter.formatMoney(state.unitProfit?.netMinor, cfg),
                 modifier = Modifier.weight(1f)
             )
         }
-        if (snap.waterVitals.isNotEmpty()) {
+        if (vitals.isNotEmpty()) {
             Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-            VitalStrip(readings = snap.waterVitals)
+            VitalStrip(readings = vitals)
         }
     }
 }

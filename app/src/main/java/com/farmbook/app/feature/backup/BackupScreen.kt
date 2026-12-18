@@ -4,7 +4,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,15 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,45 +36,53 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
+import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.designsystem.component.AlertBanner
+import com.farmbook.app.core.designsystem.component.AlertBannerTone
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FarmDialog
+import com.farmbook.app.core.designsystem.component.FarmDialogTone
+import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
+import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
 import com.farmbook.app.core.designsystem.component.PrimaryButton
+import com.farmbook.app.core.designsystem.component.ProgressSheet
+import com.farmbook.app.core.designsystem.component.ProgressSheetState
 import com.farmbook.app.core.designsystem.component.SecondaryButton
+import com.farmbook.app.core.designsystem.component.rememberFarmSnackbarState
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.backup.BackupFailureReason
 import com.farmbook.app.domain.backup.BackupInfo
 import com.farmbook.app.domain.repository.BackupSchedule
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupRoute(
-    snackbarHostState: SnackbarHostState,
-    onBackClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: BackupViewModel = hiltViewModel()
-) {
+fun BackupRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewModel: BackupViewModel = hiltViewModel()) {
+    val cfg = FarmTheme.formatConfig
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val snackbarState = rememberFarmSnackbarState()
+    val resources = LocalResources.current
     var passphrase by remember { mutableStateOf("") }
+    var deleteCandidate by remember { mutableStateOf<BackupInfo?>(null) }
     val exportedMsg = stringResource(R.string.backup_export_success)
-    val restoreSuccessFmt = stringResource(R.string.backup_restore_success_fmt)
 
     val createFileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
         if (uri != null) {
             viewModel.exportToDeviceUri(uri, passphrase.ifBlank { null }) {
-                scope.launch { snackbarHostState.showSnackbar(exportedMsg) }
+                scope.launch { snackbarState.show(exportedMsg, FarmSnackbarTone.SUCCESS) }
             }
         }
     }
@@ -90,6 +96,7 @@ fun BackupRoute(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = FarmTheme.colors.bg,
+        snackbarHost = { FarmSnackbarHost(snackbarState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.backup_title), style = FarmTheme.typography.screenTitle) },
@@ -143,52 +150,70 @@ fun BackupRoute(
                     CloudBackupRow(
                         info = item,
                         onRestore = { viewModel.prepareRestoreFromCloud(item.id, passphrase.ifBlank { null }) },
-                        onDelete = { viewModel.deleteCloudBackup(item.id) }
+                        onDelete = { deleteCandidate = item }
                     )
                 }
             }
         }
     }
 
+    if (state.inProgress) {
+        val pctStr = AppFormatter.formatPercent((state.progress * 100f).toDouble(), decimals = 0, config = cfg)
+        ProgressSheet(
+            title = stringResource(R.string.backup_progress_title),
+            stepText = stringResource(R.string.backup_progress_step),
+            state = ProgressSheetState.RUNNING,
+            progressFraction = state.progress.takeIf { it > 0f },
+            etaOrHintText = stringResource(R.string.backup_progress_hint_pct, pctStr),
+            onCancel = viewModel::cancelActiveBackup
+        )
+    }
+
     state.pendingRestorePreview?.let { preview ->
         val m = preview.manifest
-        AlertDialog(
-            onDismissRequest = viewModel::dismissRestoreConfirm,
-            title = { Text(stringResource(R.string.backup_restore_confirm_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.backup_restore_summary_fmt,
-                        m.farmCount,
-                        m.projectCount,
-                        m.recordCount,
-                        m.tableCounts.size
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.confirmRestore(passphrase.ifBlank { null }) { restored ->
-                            val msg = String.format(restoreSuccessFmt, restored.projectCount, restored.recordCount)
-                            scope.launch { snackbarHostState.showSnackbar(msg) }
-                        }
-                    }
-                ) {
-                    Text(stringResource(R.string.backup_restore_confirm_cta))
+        FarmDialog(
+            title = stringResource(R.string.backup_restore_confirm_title),
+            message = stringResource(
+                R.string.backup_restore_summary_fmt,
+                AppFormatter.formatNumber(m.farmCount, decimals = 0, config = cfg),
+                AppFormatter.formatNumber(m.projectCount, decimals = 0, config = cfg),
+                AppFormatter.formatNumber(m.recordCount, decimals = 0, config = cfg),
+                AppFormatter.formatNumber(m.tableCounts.size, decimals = 0, config = cfg)
+            ),
+            confirmLabel = stringResource(R.string.backup_restore_confirm_cta),
+            dismissLabel = stringResource(R.string.action_cancel),
+            tone = FarmDialogTone.DANGER,
+            onConfirm = {
+                viewModel.confirmRestore(passphrase.ifBlank { null }) { restored ->
+                    val projStr = AppFormatter.formatNumber(restored.projectCount, decimals = 0, config = cfg)
+                    val recStr = AppFormatter.formatNumber(restored.recordCount, decimals = 0, config = cfg)
+                    val msg = resources.getString(R.string.backup_restore_success_fmt, projStr, recStr)
+                    scope.launch { snackbarState.show(msg, FarmSnackbarTone.SUCCESS) }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = viewModel::dismissRestoreConfirm) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
+            onDismiss = viewModel::dismissRestoreConfirm
+        )
+    }
+
+    deleteCandidate?.let { info ->
+        FarmDialog(
+            title = stringResource(R.string.backup_delete_confirm_title),
+            message = stringResource(R.string.backup_delete_confirm_msg),
+            confirmLabel = stringResource(R.string.backup_delete_confirm_cta),
+            dismissLabel = stringResource(R.string.backup_keep_cta),
+            tone = FarmDialogTone.DANGER,
+            onConfirm = {
+                viewModel.deleteCloudBackup(info.id)
+                deleteCandidate = null
+            },
+            onDismiss = { deleteCandidate = null }
         )
     }
 }
 
 @Composable
 private fun DriveAccountSection(state: BackupUiState, viewModel: BackupViewModel, passphrase: String) {
+    val cfg = FarmTheme.formatConfig
     val email = state.backupPrefs.accountEmail
     if (email.isNullOrBlank()) {
         FarmCard {
@@ -213,40 +238,31 @@ private fun DriveAccountSection(state: BackupUiState, viewModel: BackupViewModel
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(email, style = FarmTheme.typography.sectionTitle)
+            Text(email, style = FarmTheme.typography.sectionTitle, modifier = Modifier.weight(1f))
             TextButton(onClick = viewModel::disconnectDrive) {
                 Text(stringResource(R.string.backup_switch_account))
             }
         }
         val lastAt = state.backupPrefs.lastBackupAtMillis
         val statusText = if (lastAt != null) {
-            val dt = Instant.ofEpochMilli(lastAt)
-                .atZone(ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofPattern("d MMM h:mm a"))
-            "Last backup: $dt · ${formatBytes(state.backupPrefs.lastBackupSizeBytes ?: 0L)}"
+            val dt = AppFormatter.formatDateMillis(lastAt, cfg, DateStyle.MEDIUM)
+            val sizeStr = formatBytes(state.backupPrefs.lastBackupSizeBytes ?: 0L, cfg)
+            stringResource(R.string.backup_last_status_fmt, dt, sizeStr)
         } else {
             stringResource(R.string.backup_status_none)
         }
         Text(statusText, style = FarmTheme.typography.label, color = FarmTheme.colors.inkMuted)
         Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-        if (state.inProgress) {
-            LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-            Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-            SecondaryButton(
-                text = stringResource(R.string.action_cancel),
-                onClick = viewModel::cancelActiveBackup,
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else {
-            PrimaryButton(
-                text = stringResource(R.string.backup_now_button),
-                onClick = { viewModel.backUpNow(passphrase.ifBlank { null }) },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        PrimaryButton(
+            text = stringResource(R.string.backup_now_button),
+            enabled = !state.inProgress,
+            onClick = { viewModel.backUpNow(passphrase.ifBlank { null }) },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BackupSettingsCard(
     state: BackupUiState,
@@ -254,10 +270,14 @@ private fun BackupSettingsCard(
     onPassphraseChange: (String) -> Unit,
     viewModel: BackupViewModel
 ) {
+    val cfg = FarmTheme.formatConfig
     val bp = state.backupPrefs
     FarmCard {
         Text(stringResource(R.string.backup_schedule_label), style = FarmTheme.typography.sectionTitle)
-        Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+        ) {
             listOf(
                 BackupSchedule.OFF to R.string.backup_schedule_off,
                 BackupSchedule.DAILY to R.string.backup_schedule_daily,
@@ -277,7 +297,7 @@ private fun BackupSettingsCard(
         )
         ToggleLine(
             label = "${stringResource(R.string.backup_include_photos)} (${
-                stringResource(R.string.backup_estimated_size_fmt, formatBytes(state.estimatedSizeBytes))
+                stringResource(R.string.backup_estimated_size_fmt, formatBytes(state.estimatedSizeBytes, cfg))
             })",
             checked = bp.includePhotos,
             onCheckedChange = { viewModel.updateSettings(includePhotos = it) }
@@ -327,13 +347,19 @@ private fun DeviceFileBackupCard(onExportClick: () -> Unit, onImportClick: () ->
 
 @Composable
 private fun CloudBackupRow(info: BackupInfo, onRestore: () -> Unit, onDelete: () -> Unit) {
+    val cfg = FarmTheme.formatConfig
     FarmCard {
-        val dt = Instant.ofEpochMilli(info.createdAtMillis)
-            .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("d MMM yyyy · h:mm a"))
+        val dt = AppFormatter.formatDateMillis(info.createdAtMillis, cfg, DateStyle.MEDIUM)
+        val countStr = AppFormatter.formatNumber(info.recordCount, decimals = 0, config = cfg)
+        val recordsLabel = pluralStringResource(R.plurals.plural_records_count, info.recordCount, countStr)
         Text(dt, style = FarmTheme.typography.sectionTitle)
         Text(
-            "${info.deviceName} · ${formatBytes(info.sizeBytes)} · ${info.recordCount} records",
+            stringResource(
+                R.string.backup_cloud_row_meta_fmt,
+                info.deviceName,
+                formatBytes(info.sizeBytes, cfg),
+                recordsLabel
+            ),
             style = FarmTheme.typography.label,
             color = FarmTheme.colors.inkMuted
         )
@@ -363,10 +389,13 @@ private fun BackupErrorBanner(reason: BackupFailureReason, onDismiss: () -> Unit
         BackupFailureReason.DRIVE_OAUTH_NOT_CONFIGURED -> R.string.backup_error_drive_setup
         else -> R.string.backup_error_damaged
     }
-    FarmCard(containerColor = FarmTheme.colors.lossSoft, borderColor = FarmTheme.colors.loss) {
-        Text(stringResource(msgRes), style = FarmTheme.typography.body, color = FarmTheme.colors.loss)
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
-    }
+    AlertBanner(
+        title = stringResource(R.string.backup_title),
+        message = stringResource(msgRes),
+        tone = AlertBannerTone.LOSS,
+        actionLabel = stringResource(R.string.action_close),
+        onAction = onDismiss
+    )
 }
 
 @Composable
@@ -381,8 +410,20 @@ private fun ToggleLine(label: String, checked: Boolean, onCheckedChange: (Boolea
     }
 }
 
-private fun formatBytes(bytes: Long): String = when {
-    bytes >= 1_048_576L -> String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
-    bytes >= 1_024L -> String.format(Locale.US, "%.0f KB", bytes / 1_024.0)
-    else -> "$bytes B"
+@Composable
+private fun formatBytes(bytes: Long, cfg: FormatConfig): String = when {
+    bytes >= 1_048_576L -> stringResource(
+        R.string.backup_bytes_mb,
+        AppFormatter.formatNumber(bytes / 1_048_576.0, decimals = 1, config = cfg)
+    )
+
+    bytes >= 1_024L -> stringResource(
+        R.string.backup_bytes_kb,
+        AppFormatter.formatNumber(bytes / 1_024.0, decimals = 0, config = cfg)
+    )
+
+    else -> stringResource(
+        R.string.backup_bytes_b,
+        AppFormatter.formatNumber(bytes, decimals = 0, config = cfg)
+    )
 }

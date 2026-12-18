@@ -1,9 +1,12 @@
 package com.farmbook.app.feature.cow
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.farmbook.app.R
+import com.farmbook.app.core.common.format.MoneyAudit
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
@@ -32,6 +35,7 @@ import com.farmbook.app.domain.repository.CowRepository
 import com.farmbook.app.domain.repository.FinanceRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -96,7 +100,8 @@ class AnimalDetailViewModel @Inject constructor(
     private val cowRepository: CowRepository,
     private val cowCareRepository: CowCareRepository,
     private val financeRepository: FinanceRepository,
-    preferencesRepository: UserPreferencesRepository
+    preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<FarmBookRoute.AnimalDetail>()
@@ -200,7 +205,7 @@ class AnimalDetailViewModel @Inject constructor(
             projectedTargetDate = projected,
             daysSinceLastWeighing = latest?.let { ChronoUnit.DAYS.between(it.date, today).toInt() },
             calibrationFactor = sortedWeights.lastOrNull { it.calibrationFactor != null }?.calibrationFactor,
-            targetCurves = CowFormatters.defaultCurvesIfEmpty(extra.curves, projectId),
+            targetCurves = defaultCowTargetCurves(extra.curves, projectId),
             compareFirstId = firstWeight?.id,
             compareSecondId = secondWeight?.id,
             comparison = comparison,
@@ -261,10 +266,13 @@ class AnimalDetailViewModel @Inject constructor(
                             unitType = UnitType.ANIMAL,
                             unitId = animalId,
                             kind = LedgerKind.EXPENSE,
-                            category = "Veterinary",
+                            category = appContext.getString(R.string.cow_vet_category),
                             amountMinor = cost,
                             date = healthEvent.date,
-                            note = healthEvent.name
+                            note = healthEvent.name,
+                            enteredCurrency = healthEvent.enteredCurrency,
+                            enteredAmountMinor = healthEvent.enteredAmountMinor,
+                            fxRateUsed = healthEvent.fxRateUsed
                         )
                     )
                 }
@@ -282,7 +290,7 @@ class AnimalDetailViewModel @Inject constructor(
                         projectId = projectId,
                         tag = calfTag.trim(),
                         name = calfName?.trim()?.ifBlank { null },
-                        breed = dam?.breed ?: "Cross",
+                        breed = dam?.breed ?: "breed.holstein_cross",
                         sex = calfSex,
                         dob = breedingEvent.date,
                         mode = AnimalMode.CALF,
@@ -297,8 +305,9 @@ class AnimalDetailViewModel @Inject constructor(
         }
     }
 
-    fun saveAnimalExpense(category: String, amountMinor: Long, note: String) {
+    fun saveAnimalExpense(category: String, amountMinor: Long, note: String, audit: MoneyAudit? = null) {
         if (amountMinor <= 0L) return
+        val defaultCat = appContext.getString(R.string.cow_care_category)
         viewModelScope.launch {
             financeRepository.saveEntry(
                 LedgerEntry(
@@ -306,10 +315,13 @@ class AnimalDetailViewModel @Inject constructor(
                     unitType = UnitType.ANIMAL,
                     unitId = animalId,
                     kind = LedgerKind.EXPENSE,
-                    category = category.ifBlank { "Animal Care" },
+                    category = category.ifBlank { defaultCat },
                     amountMinor = amountMinor,
                     date = LocalDate.now(),
-                    note = note.ifBlank { null }
+                    note = note.ifBlank { null },
+                    enteredCurrency = audit?.enteredCurrency,
+                    enteredAmountMinor = audit?.enteredAmountMinor,
+                    fxRateUsed = audit?.fxRateUsed
                 )
             )
         }

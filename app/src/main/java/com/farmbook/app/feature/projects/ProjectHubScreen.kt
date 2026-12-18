@@ -20,8 +20,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
@@ -30,7 +28,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,14 +36,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.component.ChartTableBottomSheet
 import com.farmbook.app.core.designsystem.component.ChartTableRow
 import com.farmbook.app.core.designsystem.component.CollapsingAccentTopBar
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
+import com.farmbook.app.core.designsystem.component.FarmSnackbarState
+import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
 import com.farmbook.app.core.designsystem.component.KpiTile
+import com.farmbook.app.core.designsystem.component.rememberFarmSnackbarState
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectAccent
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
@@ -95,7 +95,6 @@ import com.farmbook.app.feature.poultry.PoultryHubViewModel
 import com.farmbook.app.feature.poultry.SampleWeighBottomSheet
 import com.farmbook.app.feature.poultry.StartBatchBottomSheet
 import com.farmbook.app.feature.poultry.poultryHubTabItems
-import kotlinx.coroutines.launch
 
 private enum class PoultryHubSheet {
     NONE,
@@ -271,8 +270,7 @@ private fun ProjectHubScaffold(
 ) {
     val accent = FarmTheme.projectAccent(project.type)
     val listState = rememberLazyListState()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    val snackbarState = rememberFarmSnackbarState()
     var cowSheet by remember { mutableStateOf(CowHubSheet.NONE) }
     var poultrySheet by remember { mutableStateOf(PoultryHubSheet.NONE) }
     var fishSheet by remember { mutableStateOf(FishHubSheet.NONE) }
@@ -372,7 +370,7 @@ private fun ProjectHubScaffold(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = FarmTheme.colors.bg,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = { FarmSnackbarHost(state = snackbarState) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = callbacks.onQuickAddClick,
@@ -429,8 +427,7 @@ private fun ProjectHubScaffold(
         cropState = cropState,
         tableHeaders = tableHeaders,
         tableRows = tableRows,
-        snackbarHostState = snackbarHostState,
-        scope = scope,
+        snackbarState = snackbarState,
         onDismissCow = { cowSheet = CowHubSheet.NONE },
         onDismissPoultry = { poultrySheet = PoultryHubSheet.NONE },
         onDismissFish = { fishSheet = FishHubSheet.NONE },
@@ -550,8 +547,7 @@ private fun ProjectHubSheetsOverlay(
     cropState: CropHubUiState,
     tableHeaders: Triple<String, String, String?>,
     tableRows: List<ChartTableRow>,
-    snackbarHostState: SnackbarHostState,
-    scope: kotlinx.coroutines.CoroutineScope,
+    snackbarState: FarmSnackbarState,
     onDismissCow: () -> Unit,
     onDismissPoultry: () -> Unit,
     onDismissFish: () -> Unit,
@@ -567,25 +563,25 @@ private fun ProjectHubSheetsOverlay(
             onDismiss = onDismissCow,
             onSaveAnimal = { animal ->
                 cowViewModel.saveAnimal(animal)
-                scope.launch { snackbarHostState.showSnackbar(msgs.animalSaved) }
+                snackbarState.show(msgs.animalSaved, FarmSnackbarTone.SUCCESS)
             },
             onSaveGroupWeight = { weight -> cowViewModel.saveWeight(weight) },
-            onGroupDone = { scope.launch { snackbarHostState.showSnackbar(msgs.weighGroupDone) } },
+            onGroupDone = { snackbarState.show(msgs.weighGroupDone, FarmSnackbarTone.SUCCESS) },
             onSaveMilkBatch = { date, entries ->
                 cowViewModel.saveMilkBatch(date, entries)
-                scope.launch { snackbarHostState.showSnackbar(msgs.milkSaved) }
+                snackbarState.show(msgs.milkSaved, FarmSnackbarTone.SUCCESS)
             },
             onSaveBreeding = { ev, tag, name, sex ->
                 cowViewModel.saveBreedingEvent(ev, tag, name, sex)
-                scope.launch { snackbarHostState.showSnackbar(msgs.breedingSaved) }
+                snackbarState.show(msgs.breedingSaved, FarmSnackbarTone.SUCCESS)
             },
             onSaveHealth = { ev ->
                 cowViewModel.saveHealthEvent(ev)
-                scope.launch { snackbarHostState.showSnackbar(msgs.healthSaved) }
+                snackbarState.show(msgs.healthSaved, FarmSnackbarTone.SUCCESS)
             },
             onSaveFeed = { log, createExp ->
                 cowViewModel.saveFeedLog(log, createExp)
-                scope.launch { snackbarHostState.showSnackbar(msgs.feedSaved) }
+                snackbarState.show(msgs.feedSaved, FarmSnackbarTone.SUCCESS)
             }
         )
     }
@@ -600,23 +596,23 @@ private fun ProjectHubSheetsOverlay(
             onDismiss = onDismissPoultry,
             onSaveBatch = { batch ->
                 poultryViewModel.saveBatch(batch)
-                scope.launch { snackbarHostState.showSnackbar(msgs.batchSaved) }
+                snackbarState.show(msgs.batchSaved, FarmSnackbarTone.SUCCESS)
             },
             onSaveDaily = { daily, feedItemId ->
                 poultryViewModel.saveDaily(daily, feedItemId)
-                scope.launch { snackbarHostState.showSnackbar(msgs.dailySaved) }
+                snackbarState.show(msgs.dailySaved, FarmSnackbarTone.SUCCESS)
             },
             onSaveWeighing = { bId, cnt, kg, list ->
                 poultryViewModel.saveWeighing(bId, cnt, kg, list)
-                scope.launch { snackbarHostState.showSnackbar(msgs.weighSaved) }
+                snackbarState.show(msgs.weighSaved, FarmSnackbarTone.SUCCESS)
             },
             onSaveEggs = { rec ->
                 poultryViewModel.saveEggRecord(rec)
-                scope.launch { snackbarHostState.showSnackbar(msgs.eggsSaved) }
+                snackbarState.show(msgs.eggsSaved, FarmSnackbarTone.SUCCESS)
             },
             onSaveHealth = { ev ->
                 poultryViewModel.saveHealthEvent(ev)
-                scope.launch { snackbarHostState.showSnackbar(msgs.pHealthSaved) }
+                snackbarState.show(msgs.pHealthSaved, FarmSnackbarTone.SUCCESS)
             }
         )
     }
@@ -629,7 +625,7 @@ private fun ProjectHubSheetsOverlay(
             fishViewModel = fishVm,
             tableHeaders = tableHeaders,
             tableRows = tableRows,
-            snackbarHostState = snackbarHostState,
+            snackbarState = snackbarState,
             onDismiss = onDismissFish
         )
     }
@@ -642,7 +638,7 @@ private fun ProjectHubSheetsOverlay(
             cropViewModel = cropVm,
             tableHeaders = tableHeaders,
             tableRows = tableRows,
-            snackbarHostState = snackbarHostState,
+            snackbarState = snackbarState,
             onDismiss = onDismissCrop
         )
     }
@@ -656,10 +652,9 @@ private fun CropHubSheetsHost(
     cropViewModel: CropHubViewModel,
     tableHeaders: Triple<String, String, String?>,
     tableRows: List<ChartTableRow>,
-    snackbarHostState: SnackbarHostState,
+    snackbarState: FarmSnackbarState,
     onDismiss: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
     val plotSaved = stringResource(R.string.crop_plot_saved)
     val cycleSaved = stringResource(R.string.crop_cycle_saved)
     val actSaved = stringResource(R.string.crop_activity_saved)
@@ -674,22 +669,20 @@ private fun CropHubSheetsHost(
         CropHubSheet.ADD_PLOT -> AddPlotBottomSheet(
             projectId = projectId,
             defaultAreaUnit = cropState.areaUnit,
-            currencyCode = cropState.currencyCode,
             onDismiss = onDismiss,
             onSave = { plot ->
                 cropViewModel.savePlot(plot)
-                scope.launch { snackbarHostState.showSnackbar(plotSaved) }
+                snackbarState.show(plotSaved, FarmSnackbarTone.SUCCESS)
             }
         )
 
         CropHubSheet.NEW_CYCLE -> NewCropCycleBottomSheet(
             plots = cropState.plots,
             preselectedPlotId = null,
-            currencyCode = cropState.currencyCode,
             onDismiss = onDismiss,
             onSave = { cy ->
                 cropViewModel.saveCycle(cy)
-                scope.launch { snackbarHostState.showSnackbar(cycleSaved) }
+                snackbarState.show(cycleSaved, FarmSnackbarTone.SUCCESS)
             }
         )
 
@@ -697,11 +690,10 @@ private fun CropHubSheetsHost(
             cycles = cropState.cycles,
             plots = cropState.plots,
             preselectedCycleId = null,
-            currencyCode = cropState.currencyCode,
             onDismiss = onDismiss,
             onSave = { act ->
                 cropViewModel.saveActivity(act)
-                scope.launch { snackbarHostState.showSnackbar(actSaved) }
+                snackbarState.show(actSaved, FarmSnackbarTone.SUCCESS)
             }
         )
 
@@ -712,7 +704,7 @@ private fun CropHubSheetsHost(
             onDismiss = onDismiss,
             onSave = { sc ->
                 cropViewModel.saveScouting(sc)
-                scope.launch { snackbarHostState.showSnackbar(scoutSaved) }
+                snackbarState.show(scoutSaved, FarmSnackbarTone.SUCCESS)
             }
         )
 
@@ -722,7 +714,7 @@ private fun CropHubSheetsHost(
             onDismiss = onDismiss,
             onSave = { r ->
                 cropViewModel.saveRainfall(r)
-                scope.launch { snackbarHostState.showSnackbar(rainSaved) }
+                snackbarState.show(rainSaved, FarmSnackbarTone.SUCCESS)
             }
         )
 
@@ -732,7 +724,7 @@ private fun CropHubSheetsHost(
             onDismiss = onDismiss,
             onSave = { t ->
                 cropViewModel.saveSoilTest(t)
-                scope.launch { snackbarHostState.showSnackbar(soilSaved) }
+                snackbarState.show(soilSaved, FarmSnackbarTone.SUCCESS)
             }
         )
 
@@ -740,11 +732,10 @@ private fun CropHubSheetsHost(
             cycles = cropState.cycles,
             plots = cropState.plots,
             preselectedCycleId = null,
-            currencyCode = cropState.currencyCode,
             onDismiss = onDismiss,
             onSave = { h, complete ->
                 cropViewModel.saveHarvest(h, complete)
-                scope.launch { snackbarHostState.showSnackbar(harvestSaved) }
+                snackbarState.show(harvestSaved, FarmSnackbarTone.SUCCESS)
             }
         )
 
@@ -766,10 +757,9 @@ private fun FishHubSheetsHost(
     fishViewModel: FishHubViewModel,
     tableHeaders: Triple<String, String, String?>,
     tableRows: List<ChartTableRow>,
-    snackbarHostState: SnackbarHostState,
+    snackbarState: FarmSnackbarState,
     onDismiss: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
     val pondSavedMsg = stringResource(R.string.fish_pond_saved)
     val cycleSavedMsg = stringResource(R.string.fish_cycle_saved)
     val waterSavedMsg = stringResource(R.string.fish_water_saved)
@@ -787,28 +777,28 @@ private fun FishHubSheetsHost(
             onDismiss = onDismiss,
             onSave = { p ->
                 fishViewModel.savePond(p)
-                scope.launch { snackbarHostState.showSnackbar(pondSavedMsg) }
+                snackbarState.show(pondSavedMsg, FarmSnackbarTone.SUCCESS)
             }
         )
 
         FishHubSheet.NEW_CYCLE -> NewCycleBottomSheet(
             ponds = fishState.ponds,
             preselectedPondId = null,
-            currencyCode = fishState.currencyCode,
             onDismiss = onDismiss,
             onSave = { c, s ->
                 fishViewModel.saveCycleWithStocking(c, s)
-                scope.launch { snackbarHostState.showSnackbar(cycleSavedMsg) }
+                snackbarState.show(cycleSavedMsg, FarmSnackbarTone.SUCCESS)
             }
         )
 
         FishHubSheet.WATER_TEST -> AddWaterTestBottomSheet(
             ponds = fishState.ponds,
             preselectedPondId = null,
+            tempUnit = fishState.tempUnit,
             onDismiss = onDismiss,
             onSave = { w ->
                 fishViewModel.saveWaterTest(w)
-                scope.launch { snackbarHostState.showSnackbar(waterSavedMsg) }
+                snackbarState.show(waterSavedMsg, FarmSnackbarTone.SUCCESS)
             }
         )
 
@@ -818,38 +808,35 @@ private fun FishHubSheetsHost(
             onDismiss = onDismiss,
             onSave = { cId, cnt, kg, surv ->
                 fishViewModel.saveSampling(cId, cnt, kg, surv)
-                scope.launch { snackbarHostState.showSnackbar(sampleSavedMsg) }
+                snackbarState.show(sampleSavedMsg, FarmSnackbarTone.SUCCESS)
             }
         )
 
         FishHubSheet.FEED -> AddFishFeedBottomSheet(
             cycles = fishState.cycles,
             feedInventory = fishState.feedInventory,
-            currencyCode = fishState.currencyCode,
             onDismiss = onDismiss,
             onSave = { log, createExp ->
                 fishViewModel.saveFeedLog(log, createExp)
-                scope.launch { snackbarHostState.showSnackbar(fishFeedSavedMsg) }
+                snackbarState.show(fishFeedSavedMsg, FarmSnackbarTone.SUCCESS)
             }
         )
 
         FishHubSheet.EVENT -> AddPondEventBottomSheet(
             cycles = fishState.cycles,
-            currencyCode = fishState.currencyCode,
             onDismiss = onDismiss,
             onSave = { ev ->
                 fishViewModel.savePondEvent(ev)
-                scope.launch { snackbarHostState.showSnackbar(pondEventSavedMsg) }
+                snackbarState.show(pondEventSavedMsg, FarmSnackbarTone.SUCCESS)
             }
         )
 
         FishHubSheet.HARVEST -> AddHarvestBottomSheet(
             cycles = fishState.cycles,
-            currencyCode = fishState.currencyCode,
             onDismiss = onDismiss,
             onSave = { h, final ->
                 fishViewModel.saveHarvest(h, final)
-                scope.launch { snackbarHostState.showSnackbar(harvestSavedMsg) }
+                snackbarState.show(harvestSavedMsg, FarmSnackbarTone.SUCCESS)
             }
         )
 
@@ -882,7 +869,6 @@ private fun PoultryHubSheetsHost(
 
         PoultryHubSheet.START_BATCH -> StartBatchBottomSheet(
             projectId = projectId,
-            currencyCode = poultryState.currencyCode,
             onDismiss = onDismiss,
             onSave = onSaveBatch
         )
@@ -905,14 +891,12 @@ private fun PoultryHubSheetsHost(
 
         PoultryHubSheet.LOG_EGGS -> LogEggsBottomSheet(
             batches = poultryState.batches,
-            currencyCode = poultryState.currencyCode,
             onDismiss = onDismiss,
             onSave = onSaveEggs
         )
 
         PoultryHubSheet.ADD_HEALTH -> AddBatchHealthBottomSheet(
             batches = poultryState.batches,
-            currencyCode = poultryState.currencyCode,
             onDismiss = onDismiss,
             onSave = onSaveHealth
         )
@@ -953,7 +937,6 @@ private fun CowHubSheetsHost(
         CowHubSheet.ADD_ANIMAL -> AddAnimalBottomSheet(
             projectId = projectId,
             existingAnimals = cowState.animals,
-            currencyCode = cowState.currencyCode,
             onDismiss = onDismiss,
             onSave = onSaveAnimal
         )
@@ -984,7 +967,6 @@ private fun CowHubSheetsHost(
         CowHubSheet.ADD_HEALTH -> AddHealthBottomSheet(
             animals = cowState.animals,
             preselectedAnimalId = null,
-            currencyCode = cowState.currencyCode,
             onDismiss = onDismiss,
             onSave = onSaveHealth
         )
@@ -992,7 +974,6 @@ private fun CowHubSheetsHost(
         CowHubSheet.ADD_FEED -> AddFeedLogBottomSheet(
             projectId = projectId,
             feedInventory = cowState.feedInventory,
-            currencyCode = cowState.currencyCode,
             onDismiss = onDismiss,
             onSave = onSaveFeed
         )

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.data.backup.FarmbookArchiveManager
 import com.farmbook.app.data.backup.GoogleDriveAuthGateway
 import com.farmbook.app.data.worker.WorkScheduler
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -168,10 +170,11 @@ class BackupViewModel @Inject constructor(
                 opState.value = opState.value.copy(progress = 0.5f + p * 0.5f)
             }
             upRes.onSuccess {
+                val recLabel = formatRecordCountLabel(manifest.recordCount)
                 preferencesRepository.recordBackupOutcome(
                     atMillis = System.currentTimeMillis(),
                     sizeBytes = archiveFile.length(),
-                    status = "Drive (${manifest.recordCount} records)",
+                    status = context.getString(R.string.backup_status_drive_fmt, recLabel),
                     resetFailures = true
                 )
                 opState.value = opState.value.copy(inProgress = false, progress = 1f)
@@ -200,10 +203,11 @@ class BackupViewModel @Inject constructor(
                         tmpFile.inputStream().use { it.copyTo(out) }
                     }
                 }.onSuccess {
+                    val recLabel = formatRecordCountLabel(manifest.recordCount)
                     preferencesRepository.recordBackupOutcome(
                         atMillis = System.currentTimeMillis(),
                         sizeBytes = tmpFile.length(),
-                        status = "Device (${manifest.recordCount} records)",
+                        status = context.getString(R.string.backup_status_device_fmt, recLabel),
                         resetFailures = true
                     )
                     opState.value = opState.value.copy(inProgress = false, progress = 1f)
@@ -289,6 +293,14 @@ class BackupViewModel @Inject constructor(
             file.delete()
             opState.value = opState.value.copy(inProgress = false, errorReason = mapReason(err))
         }
+    }
+
+    private suspend fun formatRecordCountLabel(count: Int): String {
+        val prefs = preferencesRepository.preferences.first()
+        val isBangla = context.resources.configuration.locales[0]?.language == "bn"
+        val cfg = prefs.toFormatConfig(isBangla)
+        val countStr = AppFormatter.formatNumber(count, decimals = 0, config = cfg)
+        return context.resources.getQuantityString(R.plurals.plural_records_count, count, countStr)
     }
 
     private fun mapReason(err: Throwable?): BackupFailureReason =

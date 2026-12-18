@@ -1,14 +1,14 @@
 package com.farmbook.app.feature.fish
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,51 +22,78 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.temperatureFromC
+import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.model.SafeRange
 import com.farmbook.app.domain.model.WaterQuality
-import java.util.Locale
 
-enum class WaterMetric(val paramKey: String, val label: String) {
-    DO("do", "DO mg/L"),
-    PH("ph", "pH"),
-    TEMP("temp", "Temp °C"),
-    AMMONIA("ammonia", "NH₃ mg/L")
+enum class WaterMetric(val paramKey: String) {
+    DO("do"),
+    PH("ph"),
+    TEMP("temp"),
+    AMMONIA("ammonia")
 }
 
-fun extractWaterMetricValue(water: WaterQuality, metric: WaterMetric): Double? = when (metric) {
+@Composable
+fun WaterMetric.localizedLabel(tempUnit: TemperatureUnit): String = when (this) {
+    WaterMetric.DO -> stringResource(R.string.fish_metric_do_unit)
+    WaterMetric.PH -> stringResource(R.string.fish_metric_ph)
+    WaterMetric.TEMP -> stringResource(R.string.fish_metric_temp_unit, tempUnit.symbol)
+    WaterMetric.AMMONIA -> stringResource(R.string.fish_metric_ammonia_unit)
+}
+
+fun extractWaterMetricValue(
+    water: WaterQuality,
+    metric: WaterMetric,
+    tempUnit: TemperatureUnit = TemperatureUnit.CELSIUS
+): Double? = when (metric) {
     WaterMetric.DO -> water.doMgL
     WaterMetric.PH -> water.ph
-    WaterMetric.TEMP -> water.tempC
+    WaterMetric.TEMP -> water.tempC?.let { temperatureFromC(it, tempUnit) }
     WaterMetric.AMMONIA -> water.ammoniaMgL
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WaterSafeBandChart(
     tests: List<WaterQuality>,
     safeRanges: List<SafeRange>,
     selectedMetric: WaterMetric,
     onSelectMetric: (WaterMetric) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tempUnit: TemperatureUnit = TemperatureUnit.CELSIUS
 ) {
-    val range = safeRanges.firstOrNull { it.parameter.equals(selectedMetric.paramKey, true) }
-    val points = tests.mapNotNull { t -> extractWaterMetricValue(t, selectedMetric) }
+    val cfg = FarmTheme.formatConfig
+    val rawRange = safeRanges.firstOrNull { it.parameter.equals(selectedMetric.paramKey, true) }
+    val range = if (rawRange != null && selectedMetric == WaterMetric.TEMP) {
+        rawRange.copy(
+            minOk = temperatureFromC(rawRange.minOk, tempUnit),
+            maxOk = temperatureFromC(rawRange.maxOk, tempUnit)
+        )
+    } else {
+        rawRange
+    }
+    val points = tests.mapNotNull { t -> extractWaterMetricValue(t, selectedMetric, tempUnit) }
     val fishAccent = FarmTheme.projectAccent(ProjectModuleType.FISH).accent
     val safeColor = FarmTheme.colors.gain
     val warnColor = FarmTheme.colors.loss
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
         ) {
             WaterMetric.entries.forEach { metric ->
                 FilterChip(
                     selected = selectedMetric == metric,
                     onClick = { onSelectMetric(metric) },
-                    label = { Text(metric.label) }
+                    label = { Text(metric.localizedLabel(tempUnit)) }
                 )
             }
         }
@@ -86,12 +113,12 @@ fun WaterSafeBandChart(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    String.format(Locale.US, "%.1f", maxPlot),
+                    AppFormatter.formatNumber(maxPlot, decimals = 1, config = cfg, southAsianGrouping = false),
                     style = FarmTheme.typography.caption,
                     color = FarmTheme.colors.inkMuted
                 )
                 Text(
-                    String.format(Locale.US, "%.1f", minPlot),
+                    AppFormatter.formatNumber(minPlot, decimals = 1, config = cfg, southAsianGrouping = false),
                     style = FarmTheme.typography.caption,
                     color = FarmTheme.colors.inkMuted
                 )

@@ -73,12 +73,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
 import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.UnitConversions
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -218,7 +218,8 @@ fun TapeDial(
         }
     }
 
-    val formattedCurrent = formatOneDecimal(animatableDisplay.value.toDouble().coerceIn(displayMin, displayMax))
+    val cfg = FarmTheme.formatConfig
+    val formattedCurrent = formatOneDecimal(animatableDisplay.value.toDouble().coerceIn(displayMin, displayMax), cfg)
     val a11yModifier = Modifier.tapeDialSemantics(
         label = label,
         stateText = "$formattedCurrent ${unit.symbol}",
@@ -243,7 +244,7 @@ fun TapeDial(
         TapeDialReadout(
             formattedCurrent = formattedCurrent,
             unitSymbol = unit.symbol,
-            formattedPrev = displayPrev?.let { formatOneDecimal(it) },
+            formattedPrev = displayPrev?.let { formatOneDecimal(it, cfg) },
             accentColor = accentColor,
             valueScale = valueScale
         )
@@ -295,8 +296,10 @@ private fun Modifier.tapeDialSemantics(
     bounds: RulerBounds,
     onSnapAndCommit: (Double, Boolean) -> Unit
 ): Modifier {
-    val incMinorLabel = stringResource(R.string.tape_dial_step_inc_minor, formatOneDecimal(bounds.step))
-    val decMinorLabel = stringResource(R.string.tape_dial_step_dec_minor, formatOneDecimal(bounds.step))
+    val cfg = FarmTheme.formatConfig
+    val stepStr = formatOneDecimal(bounds.step, cfg)
+    val incMinorLabel = stringResource(R.string.tape_dial_step_inc_minor, stepStr)
+    val decMinorLabel = stringResource(R.string.tape_dial_step_dec_minor, stepStr)
     val incMajorLabel = stringResource(R.string.tape_dial_step_inc_major)
     val decMajorLabel = stringResource(R.string.tape_dial_step_dec_major)
 
@@ -680,7 +683,8 @@ private fun TapeDialKeypadDialog(
 
 private fun round1(value: Double): Double = (value * 10.0).roundToInt() / 10.0
 
-private fun formatOneDecimal(value: Double): String = String.format(Locale.US, "%.1f", value)
+private fun formatOneDecimal(value: Double, cfg: FormatConfig): String =
+    AppFormatter.formatNumber(value, decimals = 1, config = cfg, southAsianGrouping = false)
 
 @Preview(showBackground = true)
 @Composable

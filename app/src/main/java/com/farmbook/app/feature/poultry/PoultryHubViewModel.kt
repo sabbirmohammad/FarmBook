@@ -1,9 +1,14 @@
 package com.farmbook.app.feature.poultry
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.farmbook.app.R
+import com.farmbook.app.core.common.units.EggUnit
+import com.farmbook.app.core.common.units.FeedUnit
+import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.domain.formulas.PoultryFormulas
 import com.farmbook.app.domain.model.Batch
@@ -20,6 +25,7 @@ import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.MonthlyCashPoint
+import com.farmbook.app.domain.model.PoultryBatchType
 import com.farmbook.app.domain.model.ProjectPnL
 import com.farmbook.app.domain.model.StandardCurve
 import com.farmbook.app.domain.model.StockMovement
@@ -31,6 +37,7 @@ import com.farmbook.app.domain.repository.PoultryCareRepository
 import com.farmbook.app.domain.repository.PoultryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -61,7 +68,9 @@ data class PoultryHubUiState(
     val projectPnl: ProjectPnL? = null,
     val costBreakdown: List<CategoryTotal> = emptyList(),
     val monthlyTrend: List<MonthlyCashPoint> = emptyList(),
-    val currencyCode: String = "USD"
+    val eggUnit: EggUnit = EggUnit.PIECE,
+    val feedUnit: FeedUnit = FeedUnit.KG,
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS
 )
 
 private data class PoultryCoreBundle(
@@ -83,7 +92,9 @@ private data class PoultryOpsBundle(
 private data class PoultryTrendsBundle(
     val breakdown: List<CategoryTotal>,
     val trend: List<MonthlyCashPoint>,
-    val currencyCode: String,
+    val eggUnit: EggUnit,
+    val feedUnit: FeedUnit,
+    val temperatureUnit: TemperatureUnit,
     val statusFilter: BatchStatus?
 )
 
@@ -94,7 +105,8 @@ class PoultryHubViewModel @Inject constructor(
     private val poultryCareRepository: PoultryCareRepository,
     private val financeRepository: FinanceRepository,
     private val labourInventoryRepository: LabourInventoryRepository,
-    preferencesRepository: UserPreferencesRepository
+    preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val projectId: String = savedStateHandle.toRoute<FarmBookRoute.ProjectHub>().projectId
@@ -134,7 +146,14 @@ class PoultryHubViewModel @Inject constructor(
         preferencesRepository.preferences,
         statusFilterFlow
     ) { breakdown, trend, prefs, statusFilter ->
-        PoultryTrendsBundle(breakdown, trend, prefs.currencyCode, statusFilter)
+        PoultryTrendsBundle(
+            breakdown = breakdown,
+            trend = trend,
+            eggUnit = prefs.eggUnit,
+            feedUnit = prefs.feedUnit,
+            temperatureUnit = prefs.temperatureUnit,
+            statusFilter = statusFilter
+        )
     }
 
     val uiState: StateFlow<PoultryHubUiState> = combine(
@@ -185,7 +204,9 @@ class PoultryHubViewModel @Inject constructor(
             projectPnl = ops.pnl,
             costBreakdown = trends.breakdown,
             monthlyTrend = trends.trend,
-            currencyCode = trends.currencyCode
+            eggUnit = trends.eggUnit,
+            feedUnit = trends.feedUnit,
+            temperatureUnit = trends.temperatureUnit
         )
     }
 
@@ -203,12 +224,15 @@ class PoultryHubViewModel @Inject constructor(
                         unitType = UnitType.BATCH,
                         unitId = batch.id,
                         kind = LedgerKind.EXPENSE,
-                        category = "Chicks",
+                        category = appContext.getString(R.string.poultry_cat_chicks),
                         amountMinor = batch.chickCostMinor,
                         date = batch.placementDate,
                         qty = batch.initialCount.toDouble(),
-                        unitName = "birds",
-                        note = "${batch.batchCode} · ${batch.strain}"
+                        unitName = appContext.getString(R.string.poultry_unit_birds),
+                        note = "${batch.batchCode} · ${batch.strain}",
+                        enteredCurrency = batch.enteredCurrency,
+                        enteredAmountMinor = batch.enteredAmountMinor,
+                        fxRateUsed = batch.fxRateUsed
                     )
                 )
             }
@@ -276,11 +300,14 @@ class PoultryHubViewModel @Inject constructor(
                         unitType = UnitType.BATCH,
                         unitId = record.batchId,
                         kind = LedgerKind.INCOME,
-                        category = "Egg sales",
+                        category = appContext.getString(R.string.poultry_cat_egg_sales),
                         amountMinor = sale,
                         date = record.date,
                         qty = record.traysSold?.toDouble(),
-                        unitName = "trays"
+                        unitName = appContext.getString(R.string.poultry_unit_trays),
+                        enteredCurrency = record.enteredCurrency,
+                        enteredAmountMinor = record.enteredAmountMinor,
+                        fxRateUsed = record.fxRateUsed
                     )
                 )
             }
@@ -298,10 +325,13 @@ class PoultryHubViewModel @Inject constructor(
                         unitType = UnitType.BATCH,
                         unitId = event.batchId,
                         kind = LedgerKind.EXPENSE,
-                        category = "Veterinary",
+                        category = appContext.getString(R.string.cow_vet_category),
                         amountMinor = cost,
                         date = event.date,
-                        note = event.name
+                        note = event.name,
+                        enteredCurrency = event.enteredCurrency,
+                        enteredAmountMinor = event.enteredAmountMinor,
+                        fxRateUsed = event.fxRateUsed
                     )
                 )
             }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,7 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -35,16 +33,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
-import com.farmbook.app.core.common.units.UnitConversions
+import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
+import com.farmbook.app.core.designsystem.component.FarmSnackbarState
+import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
 import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.SecondaryButton
+import com.farmbook.app.core.designsystem.component.rememberFarmSnackbarState
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.model.CropStage
-import com.farmbook.app.feature.cow.CowFormatters
-import java.util.Locale
+import com.farmbook.app.feature.common.resolveCropSeasonLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -59,13 +60,13 @@ private enum class PlotDetailSheet {
 
 @Composable
 fun PlotDetailRoute(
-    snackbarHostState: SnackbarHostState,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlotDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val snackbarState = rememberFarmSnackbarState()
     var sheet by remember { mutableStateOf(PlotDetailSheet.NONE) }
 
     if (state.isLoading) {
@@ -86,6 +87,7 @@ fun PlotDetailRoute(
 
     PlotDetailContent(
         state = state,
+        snackbarState = snackbarState,
         onBackClick = onBackClick,
         onStageSelect = { viewModel.advanceStage(it) },
         onOpenSheet = { sheet = it },
@@ -94,7 +96,7 @@ fun PlotDetailRoute(
     PlotDetailSheetsHost(
         sheet = sheet,
         state = state,
-        snackbarHostState = snackbarHostState,
+        snackbarState = snackbarState,
         scope = scope,
         viewModel = viewModel,
         onDismiss = { sheet = PlotDetailSheet.NONE }
@@ -105,16 +107,19 @@ fun PlotDetailRoute(
 @Composable
 private fun PlotDetailContent(
     state: PlotDetailUiState,
+    snackbarState: FarmSnackbarState,
     onBackClick: () -> Unit,
     onStageSelect: (CropStage) -> Unit,
     onOpenSheet: (PlotDetailSheet) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val cfg = FarmTheme.formatConfig
     val plot = state.plot ?: return
     val accent = FarmTheme.projectAccent(ProjectModuleType.CROP)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = FarmTheme.colors.bg,
+        snackbarHost = { FarmSnackbarHost(snackbarState) },
         topBar = {
             TopAppBar(
                 title = { Text(plot.name, style = FarmTheme.typography.screenTitle, color = FarmTheme.colors.ink) },
@@ -182,7 +187,7 @@ private fun PlotDetailContent(
             }
             state.summary?.let { sum ->
                 item(key = "plot_result") {
-                    SeasonResultCard(summary = sum, areaUnit = state.areaUnit, currencyCode = state.currencyCode)
+                    SeasonResultCard(summary = sum, areaUnit = state.areaUnit)
                 }
                 val npk = sum.npkTotals
                 if (npk.nKg > 0.0 || npk.pKg > 0.0 || npk.kKg > 0.0) {
@@ -190,12 +195,10 @@ private fun PlotDetailContent(
                 }
             }
             state.seasonComparison?.takeIf { it.previous != null }?.let { cmp ->
-                item(key = "plot_compare") {
-                    SeasonComparisonCard(comparison = cmp, currencyCode = state.currencyCode)
-                }
+                item(key = "plot_compare") { SeasonComparisonCard(comparison = cmp) }
             }
             items(state.activities, key = { "p_act_${it.id}" }) { act ->
-                CropActivityRowCard(act = act, cropName = state.activeCycle?.crop, currencyCode = state.currencyCode)
+                CropActivityRowCard(act = act, cropName = state.activeCycle?.crop)
             }
             items(state.scoutings, key = { "p_sct_${it.id}" }) { s ->
                 ScoutingRowCard(scouting = s)
@@ -203,11 +206,14 @@ private fun PlotDetailContent(
             items(state.soilTests, key = { "p_soil_${it.id}" }) { t ->
                 FarmCard {
                     Text(
-                        "Soil pH ${String.format(Locale.US, "%.1f", t.ph)}",
+                        stringResource(
+                            R.string.crop_soil_ph_single,
+                            AppFormatter.formatNumber(t.ph, decimals = 1, config = cfg, southAsianGrouping = false)
+                        ),
                         style = FarmTheme.typography.sectionTitle
                     )
                     Text(
-                        CowFormatters.formatFullDate(t.date),
+                        AppFormatter.formatDate(t.date, cfg),
                         style = FarmTheme.typography.label,
                         color = FarmTheme.colors.inkMuted
                     )
@@ -216,7 +222,7 @@ private fun PlotDetailContent(
                 }
             }
             items(state.harvests, key = { "p_har_${it.id}" }) { h ->
-                CropHarvestRowCard(harvest = h, currencyCode = state.currencyCode)
+                CropHarvestRowCard(harvest = h)
             }
         }
     }
@@ -224,20 +230,22 @@ private fun PlotDetailContent(
 
 @Composable
 private fun PlotHeroCard(state: PlotDetailUiState, onStageSelect: (CropStage) -> Unit) {
+    val cfg = FarmTheme.formatConfig
     val plot = state.plot ?: return
-    val areaVal = UnitConversions.areaFromSqm(plot.areaSqm, state.areaUnit)
+    val areaStr = AppFormatter.formatArea(plot.areaSqm, state.areaUnit, cfg)
     val cycle = state.activeCycle
     FarmCard {
         val header = if (cycle != null) {
-            "${cycle.crop}${cycle.variety?.let { " · $it" } ?: ""} (${cycle.season})"
+            val seasonStr = resolveCropSeasonLabel(cycle.season)
+            "${cycle.crop}${cycle.variety?.let { " · $it" } ?: ""} ($seasonStr)"
         } else {
-            String.format(Locale.US, "%.1f %s", areaVal, state.areaUnit.symbol)
+            areaStr
         }
         Text(header, style = FarmTheme.typography.sectionTitle)
         state.summary?.daysSinceSowing?.let { days ->
+            val daysStr = AppFormatter.formatNumber(days, decimals = 0, config = cfg)
             Text(
-                text = stringResource(R.string.crop_days_after_sowing_fmt, days) + " · " +
-                    String.format(Locale.US, "%.1f %s", areaVal, state.areaUnit.symbol),
+                text = "${stringResource(R.string.crop_days_after_sowing_fmt, daysStr)} · $areaStr",
                 style = FarmTheme.typography.label,
                 color = FarmTheme.colors.inkMuted
             )
@@ -253,7 +261,7 @@ private fun PlotHeroCard(state: PlotDetailUiState, onStageSelect: (CropStage) ->
 private fun PlotDetailSheetsHost(
     sheet: PlotDetailSheet,
     state: PlotDetailUiState,
-    snackbarHostState: SnackbarHostState,
+    snackbarState: FarmSnackbarState,
     scope: CoroutineScope,
     viewModel: PlotDetailViewModel,
     onDismiss: () -> Unit
@@ -271,11 +279,10 @@ private fun PlotDetailSheetsHost(
         PlotDetailSheet.CYCLE -> NewCropCycleBottomSheet(
             plots = listOf(plot),
             preselectedPlotId = plot.id,
-            currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = { cy ->
                 viewModel.saveCycle(cy)
-                scope.launch { snackbarHostState.showSnackbar(cycleSaved) }
+                scope.launch { snackbarState.show(cycleSaved, FarmSnackbarTone.SUCCESS) }
             }
         )
 
@@ -283,11 +290,10 @@ private fun PlotDetailSheetsHost(
             cycles = listOfNotNull(state.activeCycle),
             plots = listOf(plot),
             preselectedCycleId = state.activeCycle?.id,
-            currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = { act ->
                 viewModel.saveActivity(act)
-                scope.launch { snackbarHostState.showSnackbar(actSaved) }
+                scope.launch { snackbarState.show(actSaved, FarmSnackbarTone.SUCCESS) }
             }
         )
 
@@ -298,7 +304,7 @@ private fun PlotDetailSheetsHost(
             onDismiss = onDismiss,
             onSave = { sc ->
                 viewModel.saveScouting(sc)
-                scope.launch { snackbarHostState.showSnackbar(scoutSaved) }
+                scope.launch { snackbarState.show(scoutSaved, FarmSnackbarTone.SUCCESS) }
             }
         )
 
@@ -308,7 +314,7 @@ private fun PlotDetailSheetsHost(
             onDismiss = onDismiss,
             onSave = { t ->
                 viewModel.saveSoilTest(t)
-                scope.launch { snackbarHostState.showSnackbar(soilSaved) }
+                scope.launch { snackbarState.show(soilSaved, FarmSnackbarTone.SUCCESS) }
             }
         )
 
@@ -316,11 +322,10 @@ private fun PlotDetailSheetsHost(
             cycles = listOfNotNull(state.activeCycle),
             plots = listOf(plot),
             preselectedCycleId = state.activeCycle?.id,
-            currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = { h, complete ->
                 viewModel.saveHarvest(h, complete)
-                scope.launch { snackbarHostState.showSnackbar(harvestSaved) }
+                scope.launch { snackbarState.show(harvestSaved, FarmSnackbarTone.SUCCESS) }
             }
         )
     }

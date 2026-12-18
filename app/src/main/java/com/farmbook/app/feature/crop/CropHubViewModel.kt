@@ -1,10 +1,13 @@
 package com.farmbook.app.feature.crop
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.farmbook.app.R
 import com.farmbook.app.core.common.units.AreaUnit
+import com.farmbook.app.core.common.units.UnitConversions
 import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.domain.formulas.CropFormulas
 import com.farmbook.app.domain.model.CategoryTotal
@@ -34,7 +37,9 @@ import com.farmbook.app.domain.repository.CropRepository
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
+import com.farmbook.app.feature.common.labelRes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -93,7 +98,8 @@ class CropHubViewModel @Inject constructor(
     private val cropCareRepository: CropCareRepository,
     private val financeRepository: FinanceRepository,
     private val farmRepository: FarmRepository,
-    preferencesRepository: UserPreferencesRepository
+    preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val projectId: String = savedStateHandle.toRoute<FarmBookRoute.ProjectHub>().projectId
@@ -132,18 +138,20 @@ class CropHubViewModel @Inject constructor(
         financeFlow,
         preferencesRepository.preferences
     ) { core, care, finance, prefs ->
-        buildCropHubUiState(core, care, finance, prefs.areaUnit, prefs.currencyCode)
+        buildCropHubUiState(core, care, finance, prefs.areaUnit, prefs.bighaDecimals, prefs.currencyCode)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = CropHubUiState(isLoading = true)
     )
 
+    @Suppress("LongParameterList")
     private fun buildCropHubUiState(
         core: CropCoreBundle,
         care: CropCareBundle,
         finance: CropFinanceBundle,
         areaUnit: AreaUnit,
+        bighaDecimals: Double,
         currencyCode: String
     ): CropHubUiState {
         val actsByCycle = core.activities.groupBy { it.cycleId }
@@ -159,7 +167,8 @@ class CropHubViewModel @Inject constructor(
                 harvestsByCycle = harvestsByCycle,
                 scoutsByCycle = scoutsByCycle,
                 soils = soilsByPlot[plot.id].orEmpty(),
-                areaUnit = areaUnit
+                areaUnit = areaUnit,
+                bighaDecimals = bighaDecimals
             )
         }
         val comparisons = buildSeasonComparisons(
@@ -167,7 +176,8 @@ class CropHubViewModel @Inject constructor(
             cycles = core.cycles,
             actsByCycle = actsByCycle,
             harvestsByCycle = harvestsByCycle,
-            areaUnit = areaUnit
+            areaUnit = areaUnit,
+            bighaDecimals = bighaDecimals
         )
         return CropHubUiState(
             isLoading = false,
@@ -191,6 +201,7 @@ class CropHubViewModel @Inject constructor(
         )
     }
 
+    @Suppress("LongParameterList")
     private fun buildPlotSnapshot(
         plot: Plot,
         cycles: List<CropCycle>,
@@ -198,7 +209,8 @@ class CropHubViewModel @Inject constructor(
         harvestsByCycle: Map<String, List<CropHarvest>>,
         scoutsByCycle: Map<String, List<Scouting>>,
         soils: List<SoilTest>,
-        areaUnit: AreaUnit
+        areaUnit: AreaUnit,
+        bighaDecimals: Double
     ): PlotSnapshot {
         val active = cycles.firstOrNull { it.status == CropCycleStatus.GROWING || it.status == CropCycleStatus.PREP }
         val latest = active ?: cycles.firstOrNull()
@@ -209,7 +221,8 @@ class CropHubViewModel @Inject constructor(
                 activities = actsByCycle[c.id].orEmpty(),
                 harvests = harvestsByCycle[c.id].orEmpty(),
                 asOf = today,
-                displayAreaUnit = areaUnit
+                displayAreaUnit = areaUnit,
+                bighaDecimals = bighaDecimals
             )
         }
         val scouts = latest?.let { scoutsByCycle[it.id].orEmpty() }.orEmpty()
@@ -224,33 +237,43 @@ class CropHubViewModel @Inject constructor(
         )
     }
 
+    @Suppress("LongParameterList")
     private fun buildSeasonComparisons(
         plots: List<Plot>,
         cycles: List<CropCycle>,
         actsByCycle: Map<String, List<CropActivity>>,
         harvestsByCycle: Map<String, List<CropHarvest>>,
-        areaUnit: AreaUnit
+        areaUnit: AreaUnit,
+        bighaDecimals: Double
     ): List<SeasonComparison> {
         val plotMap = plots.associateBy { it.id }
         return plots.mapNotNull { plot ->
             val plotCycles = cycles.filter { it.plotId == plot.id }
             val current = plotCycles.firstOrNull() ?: return@mapNotNull null
             val previous = plotCycles.drop(1).firstOrNull()
-            val curSummary = summarizeCycle(current, plotMap[current.plotId], actsByCycle, harvestsByCycle, areaUnit)
-                ?: return@mapNotNull null
+            val curSummary = summarizeCycle(
+                current,
+                plotMap[current.plotId],
+                actsByCycle,
+                harvestsByCycle,
+                areaUnit,
+                bighaDecimals
+            ) ?: return@mapNotNull null
             val prevSummary = previous?.let { prev ->
-                summarizeCycle(prev, plotMap[prev.plotId], actsByCycle, harvestsByCycle, areaUnit)
+                summarizeCycle(prev, plotMap[prev.plotId], actsByCycle, harvestsByCycle, areaUnit, bighaDecimals)
             }
             CropFormulas.compareSeasons(curSummary, prevSummary)
         }
     }
 
+    @Suppress("LongParameterList")
     private fun summarizeCycle(
         cycle: CropCycle,
         plot: Plot?,
         actsByCycle: Map<String, List<CropActivity>>,
         harvestsByCycle: Map<String, List<CropHarvest>>,
-        areaUnit: AreaUnit
+        areaUnit: AreaUnit,
+        bighaDecimals: Double = UnitConversions.DEFAULT_BIGHA_DECIMALS
     ): CycleSummary? = plot?.let {
         CropFormulas.computeCycleSummary(
             cycle = cycle,
@@ -258,7 +281,8 @@ class CropHubViewModel @Inject constructor(
             activities = actsByCycle[cycle.id].orEmpty(),
             harvests = harvestsByCycle[cycle.id].orEmpty(),
             asOf = today,
-            displayAreaUnit = areaUnit
+            displayAreaUnit = areaUnit,
+            bighaDecimals = bighaDecimals
         )
     }
 
@@ -273,10 +297,13 @@ class CropHubViewModel @Inject constructor(
                         unitType = UnitType.PLOT,
                         unitId = plot.id,
                         kind = LedgerKind.EXPENSE,
-                        category = "Land lease",
+                        category = appContext.getString(R.string.crop_cat_lease),
                         amountMinor = leaseCost,
                         date = today,
-                        note = plot.name
+                        note = plot.name,
+                        enteredCurrency = plot.enteredCurrency,
+                        enteredAmountMinor = plot.enteredAmountMinor,
+                        fxRateUsed = plot.fxRateUsed
                     )
                 )
             }
@@ -294,12 +321,15 @@ class CropHubViewModel @Inject constructor(
                         unitType = UnitType.PLOT,
                         unitId = cycle.plotId,
                         kind = LedgerKind.EXPENSE,
-                        category = "Seed",
+                        category = appContext.getString(R.string.crop_cat_seed),
                         amountMinor = seedCost,
                         date = cycle.sowDate ?: today,
                         qty = cycle.seedQtyKg,
-                        unitName = "kg",
-                        note = "${cycle.crop} · ${cycle.season}"
+                        unitName = appContext.getString(R.string.unit_weight_kg),
+                        note = "${cycle.crop} · ${cycle.season}",
+                        enteredCurrency = cycle.enteredCurrency,
+                        enteredAmountMinor = cycle.enteredAmountMinor,
+                        fxRateUsed = cycle.fxRateUsed
                     )
                 )
             }
@@ -317,6 +347,7 @@ class CropHubViewModel @Inject constructor(
             cropRepository.saveActivity(activity)
             val cycle = uiState.value.cycles.firstOrNull { it.id == activity.cycleId }
             val cost = activity.costMinor ?: 0L
+            val actTypeLabel = appContext.getString(activity.type.labelRes())
             if (cost > 0L) {
                 financeRepository.saveEntry(
                     LedgerEntry(
@@ -324,24 +355,26 @@ class CropHubViewModel @Inject constructor(
                         unitType = UnitType.PLOT,
                         unitId = cycle?.plotId,
                         kind = LedgerKind.EXPENSE,
-                        category = activity.type.name.replace("_", " ").lowercase()
-                            .replaceFirstChar { it.uppercaseChar() },
+                        category = actTypeLabel,
                         amountMinor = cost,
                         date = activity.date,
                         qty = activity.qty,
                         unitName = activity.unit,
-                        note = activity.product ?: activity.note
+                        note = activity.product ?: activity.note,
+                        enteredCurrency = activity.enteredCurrency,
+                        enteredAmountMinor = activity.enteredAmountMinor,
+                        fxRateUsed = activity.fxRateUsed
                     )
                 )
             }
             val phi = activity.phiDays ?: 0
             if (phi > 0) {
                 val safeDate = activity.date.plusDays(phi.toLong())
-                val productName = activity.product?.takeIf { it.isNotBlank() } ?: activity.type.name
+                val productName = activity.product?.takeIf { it.isNotBlank() } ?: actTypeLabel
                 farmRepository.saveTask(
                     TaskItem(
                         projectId = projectId,
-                        title = "PHI wait ends ($productName)",
+                        title = appContext.getString(R.string.crop_phi_task_fmt, productName),
                         dueAt = safeDate,
                         source = TaskSource.AUTO,
                         ruleKey = "crop_phi_${activity.id}"
@@ -358,10 +391,11 @@ class CropHubViewModel @Inject constructor(
                 val cycle = uiState.value.cycles.firstOrNull { it.id == scouting.cycleId }
                 val plot = uiState.value.plots.firstOrNull { it.id == cycle?.plotId }
                 val label = plot?.name ?: cycle?.crop ?: ""
+                val kindLabel = appContext.getString(scouting.kind.labelRes()).lowercase()
                 farmRepository.saveTask(
                     TaskItem(
                         projectId = projectId,
-                        title = "Re-check ${scouting.kind.name.lowercase()} · $label",
+                        title = appContext.getString(R.string.crop_scout_task_fmt, kindLabel, label),
                         dueAt = scouting.date.plusDays(3),
                         source = TaskSource.AUTO,
                         ruleKey = "crop_scout_${scouting.id}"
@@ -390,12 +424,15 @@ class CropHubViewModel @Inject constructor(
                         unitType = UnitType.PLOT,
                         unitId = cycle?.plotId,
                         kind = LedgerKind.INCOME,
-                        category = "Crop harvest",
+                        category = appContext.getString(R.string.crop_cat_harvest),
                         amountMinor = harvest.totalRevenueMinor,
                         date = harvest.date,
                         qty = harvest.soldQtyKg ?: harvest.qtyKg,
-                        unitName = "kg",
-                        partyName = harvest.buyer
+                        unitName = appContext.getString(R.string.unit_weight_kg),
+                        partyName = harvest.buyer,
+                        enteredCurrency = harvest.enteredCurrency,
+                        enteredAmountMinor = harvest.enteredAmountMinor,
+                        fxRateUsed = harvest.fxRateUsed
                     )
                 )
             }

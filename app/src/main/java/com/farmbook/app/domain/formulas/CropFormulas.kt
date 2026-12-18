@@ -54,16 +54,26 @@ object CropFormulas {
         return (soldQtyKg * pricePerKgMinor.toDouble()).roundToLong()
     }
 
-    fun yieldPerDisplayArea(totalYieldKg: Double, areaSqm: Double, unit: AreaUnit): Double? {
+    fun yieldPerDisplayArea(
+        totalYieldKg: Double,
+        areaSqm: Double,
+        unit: AreaUnit,
+        bighaDecimals: Double = UnitConversions.DEFAULT_BIGHA_DECIMALS
+    ): Double? {
         if (totalYieldKg < 0.0 || areaSqm <= 0.0) return null
-        val displayArea = UnitConversions.areaFromSqm(areaSqm, unit)
+        val displayArea = UnitConversions.areaFromSqm(areaSqm, unit, bighaDecimals)
         if (displayArea <= 0.0) return null
         return totalYieldKg / displayArea
     }
 
-    fun costPerDisplayAreaMinor(totalCostMinor: Long, areaSqm: Double, unit: AreaUnit): Long? {
+    fun costPerDisplayAreaMinor(
+        totalCostMinor: Long,
+        areaSqm: Double,
+        unit: AreaUnit,
+        bighaDecimals: Double = UnitConversions.DEFAULT_BIGHA_DECIMALS
+    ): Long? {
         if (totalCostMinor < 0L || areaSqm <= 0.0) return null
-        val displayArea = UnitConversions.areaFromSqm(areaSqm, unit)
+        val displayArea = UnitConversions.areaFromSqm(areaSqm, unit, bighaDecimals)
         if (displayArea <= 0.0) return null
         return (totalCostMinor.toDouble() / displayArea).roundToLong()
     }
@@ -71,13 +81,15 @@ object CropFormulas {
     fun nextStage(current: CropStage): CropStage =
         CropStage.entries.firstOrNull { it.stepIndex == current.stepIndex + 1 } ?: current
 
+    @Suppress("LongParameterList")
     fun computeCycleSummary(
         cycle: CropCycle,
         plot: Plot,
         activities: List<CropActivity>,
         harvests: List<CropHarvest>,
         asOf: LocalDate,
-        displayAreaUnit: AreaUnit = plot.areaDisplayUnit
+        displayAreaUnit: AreaUnit = plot.areaDisplayUnit,
+        bighaDecimals: Double = UnitConversions.DEFAULT_BIGHA_DECIMALS
     ): CycleSummary {
         val daysSinceSowing = cycle.sowDate?.let { ChronoUnit.DAYS.between(it, asOf).toInt().coerceAtLeast(0) }
         val totalYieldKg = harvests.sumOf { it.qtyKg }
@@ -95,7 +107,7 @@ object CropFormulas {
             daysSinceSowing = daysSinceSowing,
             totalYieldKg = totalYieldKg,
             yieldPerDisplayArea = if (totalYieldKg > 0.0) {
-                yieldPerDisplayArea(totalYieldKg, plot.areaSqm, displayAreaUnit)
+                yieldPerDisplayArea(totalYieldKg, plot.areaSqm, displayAreaUnit, bighaDecimals)
             } else {
                 null
             },
@@ -105,7 +117,7 @@ object CropFormulas {
             benefitCostRatio = bc,
             breakEvenPricePerKgMinor = breakEven,
             costPerKgMinor = costPerKg,
-            costPerDisplayAreaMinor = costPerDisplayAreaMinor(totalCost, plot.areaSqm, displayAreaUnit),
+            costPerDisplayAreaMinor = costPerDisplayAreaMinor(totalCost, plot.areaSqm, displayAreaUnit, bighaDecimals),
             npkTotals = npkTotals(activities),
             phiWarnings = activePhiWarnings(activities, asOf)
         )

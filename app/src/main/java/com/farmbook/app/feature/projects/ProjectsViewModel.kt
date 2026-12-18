@@ -2,11 +2,13 @@ package com.farmbook.app.feature.projects
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.designsystem.component.DeltaDirection
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.Project
+import com.farmbook.app.domain.model.ProjectStatus
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
@@ -33,7 +35,6 @@ data class ProjectsUiState(
     val isLoading: Boolean = true,
     val isGrid: Boolean = true,
     val query: String = "",
-    val currencyCode: String = "USD",
     val items: List<ProjectCardItem> = emptyList()
 )
 
@@ -53,7 +54,7 @@ class ProjectsViewModel @Inject constructor(
         preferencesRepository.preferences,
         queryFlow,
         isGridFlow
-    ) { projects, entries, prefs, query, isGrid ->
+    ) { projects, entries, _, query, isGrid ->
         val today = LocalDate.now()
         val currentMonth = YearMonth.from(today)
         val filtered = if (query.isBlank()) {
@@ -98,7 +99,6 @@ class ProjectsViewModel @Inject constructor(
             isLoading = false,
             isGrid = isGrid,
             query = query,
-            currencyCode = prefs.currencyCode,
             items = cardItems
         )
     }.stateIn(
@@ -115,18 +115,19 @@ class ProjectsViewModel @Inject constructor(
         isGridFlow.update { !it }
     }
 
-    fun createProject(name: String, type: ProjectModuleType, budgetText: String, currencyCode: String) {
+    fun createProject(name: String, type: ProjectModuleType, budgetText: String, formatConfig: FormatConfig) {
         if (name.isBlank()) return
         viewModelScope.launch {
             val farm = farmRepository.getPrimaryFarm() ?: return@launch
-            val budgetMinor = MoneyFormatter.fromMajorString(budgetText, currencyCode)
+            val budgetMinor = AppFormatter.parseMoneyToPoisha(budgetText, formatConfig)?.first?.poisha
             farmRepository.saveProject(
                 Project(
                     farmId = farm.id,
                     type = type,
                     name = name.trim(),
                     startDate = LocalDate.now(),
-                    budgetTotalMinor = budgetMinor
+                    budgetTotalMinor = budgetMinor,
+                    status = ProjectStatus.ACTIVE
                 )
             )
         }

@@ -6,24 +6,20 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -44,14 +40,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.common.format.filterDecimalInput
+import com.farmbook.app.core.common.format.formatSignedWeightDelta
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.UnitConversions
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.component.DeltaDirection
 import com.farmbook.app.core.designsystem.component.DeltaPill
-import com.farmbook.app.core.designsystem.component.FarmBottomSheet
 import com.farmbook.app.core.designsystem.component.FarmCard
-import com.farmbook.app.core.designsystem.component.PrimaryButton
+import com.farmbook.app.core.designsystem.component.FarmDialog
+import com.farmbook.app.core.designsystem.component.FarmDialogTone
+import com.farmbook.app.core.designsystem.component.FarmSheet
+import com.farmbook.app.core.designsystem.component.FarmSheetDetent
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.component.TapeDial
 import com.farmbook.app.core.designsystem.component.TapeUnit
@@ -62,7 +64,6 @@ import com.farmbook.app.domain.formulas.FarmFormulas
 import com.farmbook.app.domain.model.AnimalWeight
 import com.farmbook.app.domain.model.WeightMethod
 import java.time.LocalDate
-import java.util.Locale
 import kotlin.math.abs
 
 private val bcsOptions = listOf(1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5)
@@ -124,6 +125,7 @@ fun RecordWeightBottomSheet(
     onSave: (AnimalWeight, Double?) -> Unit
 ) {
     val context = LocalContext.current
+    val cfg = FarmTheme.formatConfig
     val form = rememberRecordWeightFormState(animals, preselectedAnimalId, weightUnit, lengthUnit)
     val activeRow = animals.firstOrNull { it.animal.id == form.selectedAnimalId }
     val prevWeight = activeRow?.latestWeight
@@ -137,10 +139,43 @@ fun RecordWeightBottomSheet(
         }
     }
 
+    val dualScaleKg = resolveDualScaleKg(form, cfg)
+    val tapeEstKg = FarmFormulas.tapeWeightKg(
+        form.heartGirthCm,
+        form.bodyLengthCm,
+        activeRow?.calibrationFactor ?: 1.0
+    ) ?: 0.0
+
+    val submitReading: (AnimalWeight, Double?) -> Unit = { candidate, dualKg ->
+        val effectiveNewKg = dualKg ?: candidate.weightKg
+        if (CowFormulas.shouldWarnLargeWeightChange(prevWeight?.weightKg, effectiveNewKg)) {
+            form.pendingBigChangeSave = candidate to dualKg
+        } else {
+            onSave(candidate, dualKg)
+            onDismiss()
+        }
+    }
+
+    val btn = resolveRecordWeightButtons(form, tapeEstKg, dualScaleKg)
+
     val subtitle = activeRow?.animal?.let { "${it.tag}${it.name?.let { n -> " · $n" }.orEmpty()}" }
-    FarmBottomSheet(
+    FarmSheet(
         title = stringResource(R.string.cow_record_weight_title),
         subtitle = subtitle,
+        detent = FarmSheetDetent.EXPANDED,
+        primaryLabel = btn.primaryLabel,
+        primaryEnabled = btn.primaryEnabled,
+        onPrimaryClick = {
+            handleRecordWeightPrimaryClick(form, activeRow, tapeEstKg, dualScaleKg, submitReading)
+        },
+        secondaryLabel = btn.secondaryLabel,
+        onSecondaryClick = {
+            if (form.method == WeightMethod.TAPE && form.tapeStep > 1) {
+                form.tapeStep--
+            } else {
+                onDismiss()
+            }
+        },
         onDismissRequest = onDismiss
     ) {
         RecordWeightSheetBody(
@@ -149,18 +184,11 @@ fun RecordWeightBottomSheet(
             form = form,
             activeRow = activeRow,
             prevWeight = prevWeight,
+            dualScaleKg = dualScaleKg,
+            cfg = cfg,
             hapticsEnabled = hapticsEnabled,
             onPickPhoto = {
                 photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-            onSubmit = { candidate, dualScaleKg ->
-                val effectiveNewKg = dualScaleKg ?: candidate.weightKg
-                if (CowFormulas.shouldWarnLargeWeightChange(prevWeight?.weightKg, effectiveNewKg)) {
-                    form.pendingBigChangeSave = candidate to dualScaleKg
-                } else {
-                    onSave(candidate, dualScaleKg)
-                    onDismiss()
-                }
             }
         )
     }
@@ -170,12 +198,92 @@ fun RecordWeightBottomSheet(
             prevWeightKg = prevWeight?.weightKg,
             newWeightKg = dualKg ?: candidate.weightKg,
             weightUnit = form.activeWeightUnit,
+            cfg = cfg,
             onDismiss = { form.pendingBigChangeSave = null },
             onConfirm = {
                 form.pendingBigChangeSave = null
                 onSave(candidate, dualKg)
                 onDismiss()
             }
+        )
+    }
+}
+
+private data class RecordWeightButtonSpec(
+    val primaryLabel: String,
+    val primaryEnabled: Boolean,
+    val secondaryLabel: String
+)
+
+@Composable
+private fun resolveRecordWeightButtons(
+    form: RecordWeightFormState,
+    tapeEstKg: Double,
+    dualScaleKg: Double?
+): RecordWeightButtonSpec {
+    val primaryLabel = when {
+        form.method == WeightMethod.SCALE -> stringResource(R.string.cow_save_weight)
+        form.tapeStep < 3 -> stringResource(R.string.cow_step_next)
+        else -> stringResource(R.string.cow_save_estimate)
+    }
+    val secondaryLabel = if (form.method == WeightMethod.TAPE && form.tapeStep > 1) {
+        stringResource(R.string.cow_step_back)
+    } else {
+        stringResource(R.string.action_cancel)
+    }
+    val primaryEnabled = when {
+        form.method == WeightMethod.SCALE -> form.selectedAnimalId != null
+        form.tapeStep < 3 -> true
+        else -> form.selectedAnimalId != null && tapeEstKg > 0.0 && (!form.hasScaleAlso || dualScaleKg != null)
+    }
+    return RecordWeightButtonSpec(primaryLabel, primaryEnabled, secondaryLabel)
+}
+
+private fun resolveDualScaleKg(form: RecordWeightFormState, cfg: FormatConfig): Double? {
+    if (!form.hasScaleAlso) return null
+    return AppFormatter.parseNumber(form.dualScaleText)
+        ?.takeIf { it > 0.0 }
+        ?.let { UnitConversions.weightToKg(it, form.activeWeightUnit, cfg.maundKg) }
+}
+
+private fun handleRecordWeightPrimaryClick(
+    form: RecordWeightFormState,
+    activeRow: AnimalSummaryRow?,
+    tapeEstKg: Double,
+    dualScaleKg: Double?,
+    onSubmit: (AnimalWeight, Double?) -> Unit
+) {
+    if (form.method == WeightMethod.SCALE) {
+        val animalId = form.selectedAnimalId ?: return
+        onSubmit(
+            AnimalWeight(
+                animalId = animalId,
+                date = LocalDate.now(),
+                method = WeightMethod.SCALE,
+                weightKg = form.scaleWeightKg,
+                bcs = form.selectedBcs,
+                photoUri = form.photoUri
+            ),
+            null
+        )
+    } else if (form.tapeStep < 3) {
+        form.tapeStep++
+    } else {
+        val animalId = form.selectedAnimalId ?: return
+        onSubmit(
+            AnimalWeight(
+                animalId = animalId,
+                date = LocalDate.now(),
+                method = WeightMethod.TAPE,
+                weightKg = tapeEstKg,
+                heartGirthCm = form.heartGirthCm,
+                bodyLengthCm = form.bodyLengthCm,
+                bcs = form.selectedBcs,
+                estimatedWeightKg = tapeEstKg,
+                calibrationFactor = activeRow?.calibrationFactor,
+                photoUri = form.photoUri
+            ),
+            dualScaleKg
         )
     }
 }
@@ -187,101 +295,64 @@ private fun RecordWeightSheetBody(
     form: RecordWeightFormState,
     activeRow: AnimalSummaryRow?,
     prevWeight: AnimalWeight?,
+    dualScaleKg: Double?,
+    cfg: FormatConfig,
     hapticsEnabled: Boolean,
-    onPickPhoto: () -> Unit,
-    onSubmit: (AnimalWeight, Double?) -> Unit
+    onPickPhoto: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
-    ) {
-        if (preselectedAnimalId == null && animals.isNotEmpty()) {
-            AnimalSelectionChips(animals = animals, selectedAnimalId = form.selectedAnimalId) { newId ->
-                form.selectedAnimalId = newId
-                val rowPrev = animals.firstOrNull { it.animal.id == newId }?.latestWeight
-                form.scaleWeightKg = (rowPrev?.weightKg ?: 280.0).coerceIn(20.0, 1100.0)
-                form.heartGirthCm = (rowPrev?.heartGirthCm ?: 155.0).coerceIn(45.0, 270.0)
-                form.bodyLengthCm = (rowPrev?.bodyLengthCm ?: 135.0).coerceIn(45.0, 240.0)
-            }
+    if (preselectedAnimalId == null && animals.isNotEmpty()) {
+        AnimalSelectionChips(animals = animals, selectedAnimalId = form.selectedAnimalId) { newId ->
+            form.selectedAnimalId = newId
+            val rowPrev = animals.firstOrNull { it.animal.id == newId }?.latestWeight
+            form.scaleWeightKg = (rowPrev?.weightKg ?: 280.0).coerceIn(20.0, 1100.0)
+            form.heartGirthCm = (rowPrev?.heartGirthCm ?: 155.0).coerceIn(45.0, 270.0)
+            form.bodyLengthCm = (rowPrev?.bodyLengthCm ?: 135.0).coerceIn(45.0, 240.0)
         }
-        MethodToggleRow(method = form.method, onSelect = {
-            form.method = it
-            if (it == WeightMethod.TAPE) form.tapeStep = 1
-        })
-        if (form.method == WeightMethod.SCALE) {
-            ScaleWeightSection(
-                scaleWeightKg = form.scaleWeightKg,
-                onWeightChange = { form.scaleWeightKg = it },
-                prevWeightKg = prevWeight?.weightKg,
-                activeWeightUnit = form.activeWeightUnit,
-                onUnitChange = { form.activeWeightUnit = it },
-                selectedBcs = form.selectedBcs,
-                onBcsSelect = { form.selectedBcs = if (form.selectedBcs == it) null else it },
-                hasPhoto = form.photoUri != null,
-                canSave = form.selectedAnimalId != null,
-                hapticsEnabled = hapticsEnabled,
-                onPickPhoto = onPickPhoto,
-                onSave = {
-                    val animalId = form.selectedAnimalId ?: return@ScaleWeightSection
-                    onSubmit(
-                        AnimalWeight(
-                            animalId = animalId,
-                            date = LocalDate.now(),
-                            method = WeightMethod.SCALE,
-                            weightKg = form.scaleWeightKg,
-                            bcs = form.selectedBcs,
-                            photoUri = form.photoUri
-                        ),
-                        null
-                    )
-                }
-            )
-        } else {
-            TapeWizardContent(
-                tapeStep = form.tapeStep,
-                onStepChange = { form.tapeStep = it },
-                heartGirthCm = form.heartGirthCm,
-                onHeartGirthChange = { form.heartGirthCm = it },
-                bodyLengthCm = form.bodyLengthCm,
-                onBodyLengthChange = { form.bodyLengthCm = it },
-                prevWeight = prevWeight,
-                calibrationFactor = activeRow?.calibrationFactor,
-                activeLengthUnit = form.activeLengthUnit,
-                onLengthUnitChange = { form.activeLengthUnit = it },
-                activeWeightUnit = form.activeWeightUnit,
-                selectedBcs = form.selectedBcs,
-                onBcsSelect = { form.selectedBcs = if (form.selectedBcs == it) null else it },
-                hasScaleAlso = form.hasScaleAlso,
-                onHasScaleAlsoChange = { form.hasScaleAlso = it },
-                dualScaleText = form.dualScaleText,
-                onDualScaleTextChange = { form.dualScaleText = it },
-                hapticsEnabled = hapticsEnabled,
-                onSaveEstimate = { estKg, dualKg ->
-                    val animalId = form.selectedAnimalId ?: return@TapeWizardContent
-                    onSubmit(
-                        AnimalWeight(
-                            animalId = animalId,
-                            date = LocalDate.now(),
-                            method = WeightMethod.TAPE,
-                            weightKg = estKg,
-                            heartGirthCm = form.heartGirthCm,
-                            bodyLengthCm = form.bodyLengthCm,
-                            bcs = form.selectedBcs,
-                            estimatedWeightKg = estKg,
-                            calibrationFactor = activeRow?.calibrationFactor,
-                            photoUri = form.photoUri
-                        ),
-                        dualKg
-                    )
-                }
-            )
-        }
-        Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
+    }
+    MethodToggleRow(method = form.method, onSelect = {
+        form.method = it
+        if (it == WeightMethod.TAPE) form.tapeStep = 1
+    })
+    if (form.method == WeightMethod.SCALE) {
+        ScaleWeightSection(
+            scaleWeightKg = form.scaleWeightKg,
+            onWeightChange = { form.scaleWeightKg = it },
+            prevWeightKg = prevWeight?.weightKg,
+            activeWeightUnit = form.activeWeightUnit,
+            onUnitChange = { form.activeWeightUnit = it },
+            selectedBcs = form.selectedBcs,
+            onBcsSelect = { form.selectedBcs = if (form.selectedBcs == it) null else it },
+            hasPhoto = form.photoUri != null,
+            cfg = cfg,
+            hapticsEnabled = hapticsEnabled,
+            onPickPhoto = onPickPhoto
+        )
+    } else {
+        TapeWizardContent(
+            tapeStep = form.tapeStep,
+            heartGirthCm = form.heartGirthCm,
+            onHeartGirthChange = { form.heartGirthCm = it },
+            bodyLengthCm = form.bodyLengthCm,
+            onBodyLengthChange = { form.bodyLengthCm = it },
+            prevWeight = prevWeight,
+            calibrationFactor = activeRow?.calibrationFactor,
+            activeLengthUnit = form.activeLengthUnit,
+            onLengthUnitChange = { form.activeLengthUnit = it },
+            activeWeightUnit = form.activeWeightUnit,
+            selectedBcs = form.selectedBcs,
+            onBcsSelect = { form.selectedBcs = if (form.selectedBcs == it) null else it },
+            hasScaleAlso = form.hasScaleAlso,
+            onHasScaleAlsoChange = { form.hasScaleAlso = it },
+            dualScaleText = form.dualScaleText,
+            onDualScaleTextChange = { form.dualScaleText = filterDecimalInput(it) },
+            dualScaleKg = dualScaleKg,
+            cfg = cfg,
+            hapticsEnabled = hapticsEnabled
+        )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AnimalSelectionChips(
     animals: List<AnimalSummaryRow>,
@@ -293,10 +364,7 @@ private fun AnimalSelectionChips(
         style = FarmTheme.typography.label,
         color = FarmTheme.colors.inkMuted
     )
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-    ) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
         animals.forEach { row ->
             FilterChip(
                 selected = row.animal.id == selectedAnimalId,
@@ -333,10 +401,9 @@ private fun ScaleWeightSection(
     selectedBcs: Double?,
     onBcsSelect: (Double) -> Unit,
     hasPhoto: Boolean,
-    canSave: Boolean,
+    cfg: FormatConfig,
     hapticsEnabled: Boolean,
-    onPickPhoto: () -> Unit,
-    onSave: () -> Unit
+    onPickPhoto: () -> Unit
 ) {
     val cowAccent = FarmTheme.projectAccent(ProjectModuleType.COW).accent
     TapeDial(
@@ -352,20 +419,12 @@ private fun ScaleWeightSection(
         accentColor = cowAccent,
         hapticsEnabled = hapticsEnabled
     )
-    BcsChipRow(selectedBcs = selectedBcs, onSelect = onBcsSelect)
-    Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-        SecondaryButton(
-            text = stringResource(if (hasPhoto) R.string.cow_photo_attached else R.string.cow_photo_pick),
-            onClick = onPickPhoto,
-            modifier = Modifier.weight(1f)
-        )
-        PrimaryButton(
-            text = stringResource(R.string.cow_save_weight),
-            enabled = canSave,
-            onClick = onSave,
-            modifier = Modifier.weight(1f)
-        )
-    }
+    BcsChipRow(selectedBcs = selectedBcs, cfg = cfg, onSelect = onBcsSelect)
+    SecondaryButton(
+        text = stringResource(if (hasPhoto) R.string.cow_photo_attached else R.string.cow_photo_pick),
+        onClick = onPickPhoto,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable
@@ -373,39 +432,29 @@ private fun LargeChangeConfirmDialog(
     prevWeightKg: Double?,
     newWeightKg: Double,
     weightUnit: WeightUnit,
+    cfg: FormatConfig,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
     val pct = prevWeightKg?.let { FarmFormulas.weightDeltaPct(it, newWeightKg) }?.let { abs(it) } ?: 0.0
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.cow_big_change_title)) },
-        text = {
-            Text(
-                stringResource(
-                    R.string.cow_big_change_message,
-                    pct,
-                    CowFormatters.formatWeight(prevWeightKg, weightUnit)
-                )
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.cow_action_save_anyway))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        }
+    FarmDialog(
+        title = stringResource(R.string.cow_big_change_title),
+        message = stringResource(
+            R.string.cow_big_change_message,
+            AppFormatter.formatNumber(pct, 0, cfg),
+            AppFormatter.formatWeight(prevWeightKg, weightUnit, cfg)
+        ),
+        tone = FarmDialogTone.CAUTION,
+        confirmLabel = stringResource(R.string.cow_action_save_anyway),
+        dismissLabel = stringResource(R.string.action_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
     )
 }
 
 @Composable
 private fun TapeWizardContent(
     tapeStep: Int,
-    onStepChange: (Int) -> Unit,
     heartGirthCm: Double,
     onHeartGirthChange: (Double) -> Unit,
     bodyLengthCm: Double,
@@ -421,8 +470,9 @@ private fun TapeWizardContent(
     onHasScaleAlsoChange: (Boolean) -> Unit,
     dualScaleText: String,
     onDualScaleTextChange: (String) -> Unit,
-    hapticsEnabled: Boolean,
-    onSaveEstimate: (Double, Double?) -> Unit
+    dualScaleKg: Double?,
+    cfg: FormatConfig,
+    hapticsEnabled: Boolean
 ) {
     when (tapeStep) {
         1 -> TapeStepHeartGirth(
@@ -431,8 +481,7 @@ private fun TapeWizardContent(
             activeLengthUnit = activeLengthUnit,
             hapticsEnabled = hapticsEnabled,
             onHeartGirthChange = onHeartGirthChange,
-            onLengthUnitChange = onLengthUnitChange,
-            onNext = { onStepChange(2) }
+            onLengthUnitChange = onLengthUnitChange
         )
 
         2 -> TapeStepBodyLength(
@@ -441,9 +490,7 @@ private fun TapeWizardContent(
             activeLengthUnit = activeLengthUnit,
             hapticsEnabled = hapticsEnabled,
             onBodyLengthChange = onBodyLengthChange,
-            onLengthUnitChange = onLengthUnitChange,
-            onBack = { onStepChange(1) },
-            onNext = { onStepChange(3) }
+            onLengthUnitChange = onLengthUnitChange
         )
 
         else -> TapeStepEstimate(
@@ -458,8 +505,8 @@ private fun TapeWizardContent(
             onHasScaleAlsoChange = onHasScaleAlsoChange,
             dualScaleText = dualScaleText,
             onDualScaleTextChange = onDualScaleTextChange,
-            onBack = { onStepChange(2) },
-            onSaveEstimate = onSaveEstimate
+            dualScaleKg = dualScaleKg,
+            cfg = cfg
         )
     }
 }
@@ -471,8 +518,7 @@ private fun TapeStepHeartGirth(
     activeLengthUnit: LengthUnit,
     hapticsEnabled: Boolean,
     onHeartGirthChange: (Double) -> Unit,
-    onLengthUnitChange: (LengthUnit) -> Unit,
-    onNext: () -> Unit
+    onLengthUnitChange: (LengthUnit) -> Unit
 ) {
     val lenUnit = if (activeLengthUnit == LengthUnit.CM) TapeUnit.Cm else TapeUnit.Inch
     val cowAccent = FarmTheme.projectAccent(ProjectModuleType.COW).accent
@@ -500,11 +546,6 @@ private fun TapeStepHeartGirth(
         accentColor = cowAccent,
         hapticsEnabled = hapticsEnabled
     )
-    PrimaryButton(
-        text = stringResource(R.string.cow_step_next),
-        onClick = onNext,
-        modifier = Modifier.fillMaxWidth()
-    )
 }
 
 @Composable
@@ -514,9 +555,7 @@ private fun TapeStepBodyLength(
     activeLengthUnit: LengthUnit,
     hapticsEnabled: Boolean,
     onBodyLengthChange: (Double) -> Unit,
-    onLengthUnitChange: (LengthUnit) -> Unit,
-    onBack: () -> Unit,
-    onNext: () -> Unit
+    onLengthUnitChange: (LengthUnit) -> Unit
 ) {
     val lenUnit = if (activeLengthUnit == LengthUnit.CM) TapeUnit.Cm else TapeUnit.Inch
     val cowAccent = FarmTheme.projectAccent(ProjectModuleType.COW).accent
@@ -544,10 +583,6 @@ private fun TapeStepBodyLength(
         accentColor = cowAccent,
         hapticsEnabled = hapticsEnabled
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-        SecondaryButton(text = stringResource(R.string.cow_step_back), onClick = onBack, modifier = Modifier.weight(1f))
-        PrimaryButton(text = stringResource(R.string.cow_step_next), onClick = onNext, modifier = Modifier.weight(1f))
-    }
 }
 
 @Composable
@@ -563,8 +598,8 @@ private fun TapeStepEstimate(
     onHasScaleAlsoChange: (Boolean) -> Unit,
     dualScaleText: String,
     onDualScaleTextChange: (String) -> Unit,
-    onBack: () -> Unit,
-    onSaveEstimate: (Double, Double?) -> Unit
+    dualScaleKg: Double?,
+    cfg: FormatConfig
 ) {
     val estKg = FarmFormulas.tapeWeightKg(heartGirthCm, bodyLengthCm, calibrationFactor ?: 1.0) ?: 0.0
     val rawKg = FarmFormulas.tapeWeightKg(heartGirthCm, bodyLengthCm, 1.0) ?: estKg
@@ -581,7 +616,7 @@ private fun TapeStepEstimate(
         ) {
             Column {
                 Text(
-                    text = CowFormatters.formatWeight(estKg, activeWeightUnit),
+                    text = AppFormatter.formatWeight(estKg, activeWeightUnit, cfg),
                     style = FarmTheme.typography.heroNumber,
                     color = FarmTheme.colors.ink
                 )
@@ -601,14 +636,13 @@ private fun TapeStepEstimate(
             prevWeight?.weightKg?.let { prev ->
                 val delta = estKg - prev
                 DeltaPill(
-                    text = CowFormatters.formatSignedWeightDelta(delta, activeWeightUnit).orEmpty(),
+                    text = formatSignedWeightDelta(delta, activeWeightUnit, cfg).orEmpty(),
                     direction = if (delta >= 0) DeltaDirection.GAIN else DeltaDirection.LOSS
                 )
             }
         }
     }
-    BcsChipRow(selectedBcs = selectedBcs, onSelect = onBcsSelect)
-
+    BcsChipRow(selectedBcs = selectedBcs, cfg = cfg, onSelect = onBcsSelect)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = hasScaleAlso, onCheckedChange = onHasScaleAlsoChange)
         Text(
@@ -616,11 +650,6 @@ private fun TapeStepEstimate(
             style = FarmTheme.typography.body,
             color = FarmTheme.colors.ink
         )
-    }
-    val dualScaleKg = if (hasScaleAlso) {
-        dualScaleText.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { UnitConversions.weightToKg(it, activeWeightUnit) }
-    } else {
-        null
     }
     if (hasScaleAlso) {
         OutlinedTextField(
@@ -633,20 +662,14 @@ private fun TapeStepEstimate(
         )
         dualScaleKg?.let { FarmFormulas.calibrationFactor(it, rawKg) }?.let { factor ->
             Text(
-                text = stringResource(R.string.cow_tape_calibration_note, factor),
+                text = stringResource(
+                    R.string.cow_tape_calibration_note,
+                    AppFormatter.formatNumber(factor, 2, cfg)
+                ),
                 style = FarmTheme.typography.label,
                 color = FarmTheme.colors.gain
             )
         }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-        SecondaryButton(text = stringResource(R.string.cow_step_back), onClick = onBack, modifier = Modifier.weight(1f))
-        PrimaryButton(
-            text = stringResource(R.string.cow_save_estimate),
-            enabled = estKg > 0.0 && (!hasScaleAlso || dualScaleKg != null),
-            onClick = { onSaveEstimate(estKg, dualScaleKg) },
-            modifier = Modifier.weight(1f)
-        )
     }
 }
 
@@ -704,23 +727,21 @@ private fun CowTapeGuideDiagram(isHeartGirth: Boolean) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BcsChipRow(selectedBcs: Double?, onSelect: (Double) -> Unit) {
+private fun BcsChipRow(selectedBcs: Double?, cfg: FormatConfig, onSelect: (Double) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             stringResource(R.string.cow_bcs_label),
             style = FarmTheme.typography.label,
             color = FarmTheme.colors.inkMuted
         )
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-        ) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             bcsOptions.forEach { score ->
                 FilterChip(
                     selected = selectedBcs == score,
                     onClick = { onSelect(score) },
-                    label = { Text(String.format(Locale.US, "%.1f", score)) }
+                    label = { Text(AppFormatter.formatNumber(score, 1, cfg)) }
                 )
             }
         }
@@ -740,6 +761,7 @@ fun WeighGroupBottomSheet(
         onDismiss()
         return
     }
+    val cfg = FarmTheme.formatConfig
     var idx by remember { mutableIntStateOf(0) }
     var recordedCount by remember { mutableIntStateOf(0) }
     val current = animals[idx]
@@ -747,60 +769,54 @@ fun WeighGroupBottomSheet(
         mutableDoubleStateOf((current.latestWeight?.weightKg ?: 260.0).coerceIn(20.0, 1100.0))
     }
 
-    FarmBottomSheet(
-        title = stringResource(R.string.cow_weigh_group_title, idx + 1, animals.size),
+    FarmSheet(
+        title = stringResource(
+            R.string.cow_weigh_group_title,
+            AppFormatter.formatNumber(idx + 1, 0, cfg),
+            AppFormatter.formatNumber(animals.size, 0, cfg)
+        ),
         subtitle = "${current.animal.tag}${current.animal.name?.let { " · $it" }.orEmpty()}",
+        detent = FarmSheetDetent.HALF,
+        primaryLabel = stringResource(R.string.cow_weigh_group_save_next),
+        onPrimaryClick = {
+            onSaveWeight(
+                AnimalWeight(
+                    animalId = current.animal.id,
+                    date = LocalDate.now(),
+                    method = WeightMethod.SCALE,
+                    weightKg = weightKg
+                )
+            )
+            recordedCount++
+            if (idx < animals.lastIndex) {
+                idx++
+            } else {
+                onComplete(recordedCount)
+                onDismiss()
+            }
+        },
+        secondaryLabel = stringResource(R.string.cow_weigh_group_skip),
+        onSecondaryClick = {
+            if (idx < animals.lastIndex) {
+                idx++
+            } else {
+                onComplete(recordedCount)
+                onDismiss()
+            }
+        },
         onDismissRequest = onDismiss
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)) {
-            TapeDial(
-                label = stringResource(R.string.gallery_tape_weight_label),
-                valueCanonical = weightKg,
-                onValueCanonicalChange = { weightKg = it },
-                minCanonical = 10.0,
-                maxCanonical = 1200.0,
-                stepDisplay = 0.5,
-                previousCanonical = current.latestWeight?.weightKg,
-                unit = if (weightUnit == WeightUnit.KG) TapeUnit.Kg else TapeUnit.Lb,
-                accentColor = FarmTheme.projectAccent(ProjectModuleType.COW).accent,
-                hapticsEnabled = hapticsEnabled
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                SecondaryButton(
-                    text = stringResource(R.string.cow_weigh_group_skip),
-                    onClick = {
-                        if (idx < animals.lastIndex) {
-                            idx++
-                        } else {
-                            onComplete(recordedCount)
-                            onDismiss()
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                PrimaryButton(
-                    text = stringResource(R.string.cow_weigh_group_save_next),
-                    onClick = {
-                        onSaveWeight(
-                            AnimalWeight(
-                                animalId = current.animal.id,
-                                date = LocalDate.now(),
-                                method = WeightMethod.SCALE,
-                                weightKg = weightKg
-                            )
-                        )
-                        recordedCount++
-                        if (idx < animals.lastIndex) {
-                            idx++
-                        } else {
-                            onComplete(recordedCount)
-                            onDismiss()
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
-        }
+        TapeDial(
+            label = stringResource(R.string.gallery_tape_weight_label),
+            valueCanonical = weightKg,
+            onValueCanonicalChange = { weightKg = it },
+            minCanonical = 10.0,
+            maxCanonical = 1200.0,
+            stepDisplay = 0.5,
+            previousCanonical = current.latestWeight?.weightKg,
+            unit = if (weightUnit == WeightUnit.KG) TapeUnit.Kg else TapeUnit.Lb,
+            accentColor = FarmTheme.projectAccent(ProjectModuleType.COW).accent,
+            hapticsEnabled = hapticsEnabled
+        )
     }
 }

@@ -19,9 +19,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
+import com.farmbook.app.core.common.format.formatMonthShort
+import com.farmbook.app.core.common.format.poishaToDisplayMajor
 import com.farmbook.app.core.common.units.AreaUnit
-import com.farmbook.app.core.common.units.UnitConversions
+import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.component.ChartCard
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.component.ChartTableRow
@@ -46,9 +49,9 @@ import com.farmbook.app.domain.model.PhiWarning
 import com.farmbook.app.domain.model.PlotSnapshot
 import com.farmbook.app.domain.model.Scouting
 import com.farmbook.app.domain.model.SeasonComparison
-import com.farmbook.app.feature.cow.CowFormatters
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.farmbook.app.feature.common.labelRes
+import com.farmbook.app.feature.common.resolveCropSeasonLabel
+import java.time.YearMonth
 
 data class CropHubActions(
     val onPlotClick: (String) -> Unit,
@@ -108,15 +111,16 @@ private fun LazyListScope.cropPlotsItems(state: CropHubUiState, actions: CropHub
 
 @Composable
 private fun PlotSnapshotCard(snap: PlotSnapshot, state: CropHubUiState, onClick: () -> Unit) {
-    val areaVal = UnitConversions.areaFromSqm(snap.plot.areaSqm, state.areaUnit)
+    val cfg = FarmTheme.formatConfig
     val summary = snap.summary
     val cycle = snap.latestCycle
-    val subtitleParts = buildList {
-        add(String.format(Locale.US, "%.1f %s", areaVal, state.areaUnit.symbol))
-        if (cycle != null) add("${cycle.crop} · ${cycle.season}")
-        summary?.daysSinceSowing?.let { add("${it}d") }
+    val areaStr = AppFormatter.formatArea(snap.plot.areaSqm, state.areaUnit, cfg)
+    val seasonStr = cycle?.let { "${it.crop} · ${resolveCropSeasonLabel(it.season)}" }
+    val daysStr = summary?.daysSinceSowing?.let {
+        stringResource(R.string.crop_days_short_fmt, AppFormatter.formatNumber(it, decimals = 0, config = cfg))
     }
-    val metric = MoneyFormatter.format(summary?.costMinor, state.currencyCode)
+    val subtitleParts = listOfNotNull(areaStr, seasonStr, daysStr)
+    val metric = AppFormatter.formatMoney(summary?.costMinor, cfg)
     val firstPhi = summary?.phiWarnings?.firstOrNull()
     val dueText = firstPhi?.let { stringResource(R.string.crop_phi_warning_title) }
     Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
@@ -157,13 +161,13 @@ private fun LazyListScope.cropActivitiesItems(state: CropHubUiState, actions: Cr
     }
     val cycleNames = state.cycles.associate { it.id to it.crop }
     items(state.activities, key = { "act_${it.id}" }) { act ->
-        CropActivityRowCard(act = act, cropName = cycleNames[act.cycleId], currencyCode = state.currencyCode)
+        CropActivityRowCard(act = act, cropName = cycleNames[act.cycleId])
     }
 }
 
 @Composable
 fun PhiWarningsCard(warnings: List<PhiWarning>) {
-    val dateFmt = DateTimeFormatter.ofPattern("d MMM")
+    val cfg = FarmTheme.formatConfig
     FarmCard(containerColor = FarmTheme.colors.lossSoft, borderColor = FarmTheme.colors.loss) {
         Text(
             stringResource(R.string.crop_phi_warning_title),
@@ -171,9 +175,10 @@ fun PhiWarningsCard(warnings: List<PhiWarning>) {
             color = FarmTheme.colors.loss
         )
         warnings.forEach { w ->
+            val daysStr = AppFormatter.formatNumber(w.daysRemaining, decimals = 0, config = cfg)
+            val dateStr = AppFormatter.formatDate(w.safeHarvestDate, cfg, DateStyle.SHORT)
             Text(
-                text = "${w.product} · " +
-                    stringResource(R.string.crop_phi_countdown_fmt, w.daysRemaining, w.safeHarvestDate.format(dateFmt)),
+                text = "${w.product} · ${stringResource(R.string.crop_phi_countdown_fmt, daysStr, dateStr)}",
                 style = FarmTheme.typography.body,
                 color = FarmTheme.colors.ink
             )
@@ -183,11 +188,17 @@ fun PhiWarningsCard(warnings: List<PhiWarning>) {
 
 @Composable
 fun NpkSummaryCard(npk: NpkTotals) {
+    val cfg = FarmTheme.formatConfig
     FarmCard {
         Text(stringResource(R.string.crop_npk_summary_title), style = FarmTheme.typography.sectionTitle)
         Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
         Text(
-            text = stringResource(R.string.crop_npk_totals_fmt, npk.nKg, npk.pKg, npk.kKg),
+            text = stringResource(
+                R.string.crop_npk_totals_fmt,
+                AppFormatter.formatNumber(npk.nKg, decimals = 1, config = cfg, southAsianGrouping = false),
+                AppFormatter.formatNumber(npk.pKg, decimals = 1, config = cfg, southAsianGrouping = false),
+                AppFormatter.formatNumber(npk.kKg, decimals = 1, config = cfg, southAsianGrouping = false)
+            ),
             style = FarmTheme.typography.numericBody,
             color = FarmTheme.projectAccent(ProjectModuleType.CROP).accent
         )
@@ -195,22 +206,34 @@ fun NpkSummaryCard(npk: NpkTotals) {
 }
 
 @Composable
-fun CropActivityRowCard(act: CropActivity, cropName: String?, currencyCode: String) {
+fun CropActivityRowCard(act: CropActivity, cropName: String?) {
+    val cfg = FarmTheme.formatConfig
     FarmCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(modifier = Modifier.weight(1f)) {
-                val typeLabel = stringResource(cropActivityLabelRes(act.type))
+                val typeLabel = stringResource(act.type.labelRes())
                 val heading = listOfNotNull(typeLabel, act.product).joinToString(" · ")
                 Text(heading, style = FarmTheme.typography.sectionTitle)
-                val meta = buildList {
-                    if (!cropName.isNullOrBlank()) add(cropName)
-                    add(CowFormatters.formatFullDate(act.date))
-                    act.qty?.let { q -> add(String.format(Locale.US, "%.1f %s", q, act.unit ?: "")) }
-                    act.hours?.let { h -> add(String.format(Locale.US, "%.1f h", h)) }
+                val qtyStr = act.qty?.let { q ->
+                    val num = AppFormatter.formatNumber(q, decimals = 1, config = cfg, trimTrailingZeros = true)
+                    val unitPart = act.unit?.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+                    "$num$unitPart"
                 }
+                val hoursStr = act.hours?.let { h ->
+                    stringResource(
+                        R.string.crop_hours_short_fmt,
+                        AppFormatter.formatNumber(h, decimals = 1, config = cfg, trimTrailingZeros = true)
+                    )
+                }
+                val meta = listOfNotNull(
+                    cropName?.takeIf { it.isNotBlank() },
+                    AppFormatter.formatDate(act.date, cfg),
+                    qtyStr,
+                    hoursStr
+                )
                 Text(meta.joinToString(" · "), style = FarmTheme.typography.label, color = FarmTheme.colors.inkMuted)
             }
-            Text(MoneyFormatter.format(act.costMinor, currencyCode), style = FarmTheme.typography.numericBody)
+            Text(AppFormatter.formatMoney(act.costMinor, cfg), style = FarmTheme.typography.numericBody)
         }
     }
 }
@@ -242,6 +265,7 @@ private fun LazyListScope.cropScoutingItems(state: CropHubUiState, actions: Crop
 
 @Composable
 fun ScoutingRowCard(scouting: Scouting) {
+    val cfg = FarmTheme.formatConfig
     val sevColor = when {
         scouting.severity1to5 >= 4 -> FarmTheme.colors.loss
         scouting.severity1to5 == 3 -> FarmTheme.colors.warn
@@ -255,7 +279,7 @@ fun ScoutingRowCard(scouting: Scouting) {
             if (!scouting.photoUri.isNullOrBlank()) {
                 AsyncImage(
                     model = scouting.photoUri,
-                    contentDescription = scouting.note ?: scouting.kind.name,
+                    contentDescription = scouting.note ?: stringResource(scouting.kind.labelRes()),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(56.dp)
@@ -263,15 +287,23 @@ fun ScoutingRowCard(scouting: Scouting) {
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(scoutingKindLabelRes(scouting.kind)), style = FarmTheme.typography.sectionTitle)
+                Text(stringResource(scouting.kind.labelRes()), style = FarmTheme.typography.sectionTitle)
                 Text(
-                    CowFormatters.formatFullDate(scouting.date),
+                    AppFormatter.formatDate(scouting.date, cfg),
                     style = FarmTheme.typography.label,
                     color = FarmTheme.colors.inkMuted
                 )
                 scouting.note?.let { Text(it, style = FarmTheme.typography.body) }
             }
-            Text("${scouting.severity1to5}/5", style = FarmTheme.typography.kpi, color = sevColor)
+            Text(
+                stringResource(
+                    R.string.crop_severity_out_of_five,
+                    AppFormatter.formatNumber(scouting.severity1to5, decimals = 0, config = cfg),
+                    AppFormatter.formatNumber(5, decimals = 0, config = cfg)
+                ),
+                style = FarmTheme.typography.kpi,
+                color = sevColor
+            )
         }
     }
 }
@@ -294,11 +326,17 @@ private fun LazyListScope.cropWeatherSoilItems(state: CropHubUiState, actions: C
     }
     if (state.rainfalls.isNotEmpty()) {
         item(key = "crop_rainfall_chart") {
+            val cfg = FarmTheme.formatConfig
             val title = stringResource(R.string.crop_rainfall_chart_title)
+            val dateHeader = stringResource(R.string.crop_table_date_header)
+            val mmHeader = stringResource(R.string.crop_table_mm_header)
             val rows = state.rainfalls.reversed().map { r ->
                 ChartTableRow(
-                    CowFormatters.formatFullDate(r.date),
-                    String.format(Locale.US, "%.1f mm", r.mm)
+                    AppFormatter.formatDate(r.date, cfg),
+                    stringResource(
+                        R.string.crop_rainfall_mm_fmt,
+                        AppFormatter.formatNumber(r.mm, decimals = 1, config = cfg)
+                    )
                 )
             }
             ChartCard(
@@ -306,7 +344,7 @@ private fun LazyListScope.cropWeatherSoilItems(state: CropHubUiState, actions: C
                 selectedPeriod = ChartPeriod.D30,
                 onPeriodSelected = {},
                 periods = listOf(ChartPeriod.D30),
-                onViewAsTableClick = { actions.onOpenTable(title, "Date", "mm", rows) },
+                onViewAsTableClick = { actions.onOpenTable(title, dateHeader, mmHeader, rows) },
                 insight = stringResource(R.string.crop_rainfall_chart_insight)
             ) {
                 RainfallBarChart(rainfalls = state.rainfalls)
@@ -315,14 +353,19 @@ private fun LazyListScope.cropWeatherSoilItems(state: CropHubUiState, actions: C
     }
     val plotNames = state.plots.associate { it.id to it.name }
     items(state.soilTests, key = { "soil_${it.id}" }) { test ->
+        val cfg = FarmTheme.formatConfig
         FarmCard {
-            val pName = plotNames[test.plotId] ?: ""
+            val pName = plotNames[test.plotId].orEmpty()
             Text(
-                "$pName · pH ${String.format(Locale.US, "%.1f", test.ph)}",
+                stringResource(
+                    R.string.crop_soil_ph_title,
+                    pName,
+                    AppFormatter.formatNumber(test.ph, decimals = 1, config = cfg, southAsianGrouping = false)
+                ),
                 style = FarmTheme.typography.sectionTitle
             )
             Text(
-                CowFormatters.formatFullDate(test.date) + (test.lab?.let { " · $it" } ?: ""),
+                AppFormatter.formatDate(test.date, cfg) + (test.lab?.let { " · $it" } ?: ""),
                 style = FarmTheme.typography.label,
                 color = FarmTheme.colors.inkMuted
             )
@@ -342,19 +385,21 @@ private fun LazyListScope.cropHarvestItems(state: CropHubUiState, actions: CropH
         )
     }
     items(state.seasonComparisons, key = { "cmp_${it.current.cycle.id}" }) { cmp ->
-        SeasonResultCard(summary = cmp.current, areaUnit = state.areaUnit, currencyCode = state.currencyCode)
+        SeasonResultCard(summary = cmp.current, areaUnit = state.areaUnit)
         if (cmp.previous != null) {
             Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-            SeasonComparisonCard(comparison = cmp, currencyCode = state.currencyCode)
+            SeasonComparisonCard(comparison = cmp)
         }
     }
     items(state.harvests, key = { "har_${it.id}" }) { h ->
-        CropHarvestRowCard(harvest = h, currencyCode = state.currencyCode)
+        CropHarvestRowCard(harvest = h)
     }
 }
 
 @Composable
-fun SeasonResultCard(summary: CycleSummary, areaUnit: AreaUnit, currencyCode: String) {
+fun SeasonResultCard(summary: CycleSummary, areaUnit: AreaUnit) {
+    val cfg = FarmTheme.formatConfig
+    val areaLabel = stringResource(areaUnit.labelRes())
     FarmCard {
         Text(
             "${stringResource(R.string.crop_season_result_title)} · ${summary.plot.name} (${summary.cycle.crop})",
@@ -363,20 +408,22 @@ fun SeasonResultCard(summary: CycleSummary, areaUnit: AreaUnit, currencyCode: St
         Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
         Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             KpiTile(
-                label = stringResource(R.string.crop_yield_per_area_label, areaUnit.symbol),
-                value = summary.yieldPerDisplayArea?.let { String.format(Locale.US, "%.1f kg", it) }
-                    ?: MoneyFormatter.EM_DASH,
+                label = stringResource(R.string.crop_yield_per_area_label, areaLabel),
+                value = summary.yieldPerDisplayArea?.let {
+                    AppFormatter.formatWeight(it, WeightUnit.KG, cfg)
+                } ?: AppFormatter.EM_DASH,
                 modifier = Modifier.weight(1f)
             )
             KpiTile(
-                label = stringResource(R.string.crop_cost_per_area_label, areaUnit.symbol),
-                value = MoneyFormatter.format(summary.costPerDisplayAreaMinor, currencyCode),
+                label = stringResource(R.string.crop_cost_per_area_label, areaLabel),
+                value = AppFormatter.formatMoney(summary.costPerDisplayAreaMinor, cfg),
                 modifier = Modifier.weight(1f)
             )
             KpiTile(
                 label = stringResource(R.string.crop_bc_ratio_label),
-                value = summary.benefitCostRatio?.let { String.format(Locale.US, "%.2f", it) }
-                    ?: MoneyFormatter.EM_DASH,
+                value = summary.benefitCostRatio?.let {
+                    AppFormatter.formatNumber(it, decimals = 2, config = cfg, southAsianGrouping = false)
+                } ?: AppFormatter.EM_DASH,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -384,17 +431,17 @@ fun SeasonResultCard(summary: CycleSummary, areaUnit: AreaUnit, currencyCode: St
         Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             KpiTile(
                 label = stringResource(R.string.crop_breakeven_label),
-                value = MoneyFormatter.format(summary.breakEvenPricePerKgMinor, currencyCode),
+                value = AppFormatter.formatMoney(summary.breakEvenPricePerKgMinor, cfg),
                 modifier = Modifier.weight(1f)
             )
             KpiTile(
                 label = stringResource(R.string.crop_cost_per_kg_label),
-                value = MoneyFormatter.format(summary.costPerKgMinor, currencyCode),
+                value = AppFormatter.formatMoney(summary.costPerKgMinor, cfg),
                 modifier = Modifier.weight(1f)
             )
             KpiTile(
                 label = stringResource(R.string.pnl_net_profit),
-                value = MoneyFormatter.format(summary.netProfitMinor, currencyCode),
+                value = AppFormatter.formatMoney(summary.netProfitMinor, cfg),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -402,12 +449,17 @@ fun SeasonResultCard(summary: CycleSummary, areaUnit: AreaUnit, currencyCode: St
 }
 
 @Composable
-fun SeasonComparisonCard(comparison: SeasonComparison, currencyCode: String) {
+fun SeasonComparisonCard(comparison: SeasonComparison) {
+    val cfg = FarmTheme.formatConfig
     val prev = comparison.previous ?: return
     FarmCard {
         Text(stringResource(R.string.crop_season_compare_title), style = FarmTheme.typography.sectionTitle)
         Text(
-            "${comparison.current.cycle.season} vs ${prev.cycle.season}",
+            stringResource(
+                R.string.crop_season_compare_vs_fmt,
+                resolveCropSeasonLabel(comparison.current.cycle.season),
+                resolveCropSeasonLabel(prev.cycle.season)
+            ),
             style = FarmTheme.typography.label,
             color = FarmTheme.colors.inkMuted
         )
@@ -419,10 +471,15 @@ fun SeasonComparisonCard(comparison: SeasonComparison, currencyCode: String) {
                     delta < 0.0 -> DeltaDirection.LOSS
                     else -> DeltaDirection.NEUTRAL
                 }
-                DeltaPill(text = String.format(Locale.US, "%+.1f%% yield", delta), direction = dir)
+                val pctStr = AppFormatter.formatPercent(delta, decimals = 1, config = cfg)
+                val signed = if (delta > 0.0) "+$pctStr" else pctStr
+                DeltaPill(text = stringResource(R.string.crop_yield_delta_fmt, signed), direction = dir)
             }
             Text(
-                text = "Prev profit: ${MoneyFormatter.format(prev.netProfitMinor, currencyCode)}",
+                text = stringResource(
+                    R.string.crop_prev_profit_fmt,
+                    AppFormatter.formatMoney(prev.netProfitMinor, cfg)
+                ),
                 style = FarmTheme.typography.numericLabel,
                 color = FarmTheme.colors.inkMuted
             )
@@ -431,20 +488,21 @@ fun SeasonComparisonCard(comparison: SeasonComparison, currencyCode: String) {
 }
 
 @Composable
-fun CropHarvestRowCard(harvest: CropHarvest, currencyCode: String) {
+fun CropHarvestRowCard(harvest: CropHarvest) {
+    val cfg = FarmTheme.formatConfig
     FarmCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(CowFormatters.formatFullDate(harvest.date), style = FarmTheme.typography.sectionTitle)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(AppFormatter.formatDate(harvest.date, cfg), style = FarmTheme.typography.sectionTitle)
                 Text(
-                    String.format(Locale.US, "%.1f kg", harvest.qtyKg) +
+                    AppFormatter.formatWeight(harvest.qtyKg, WeightUnit.KG, cfg) +
                         (harvest.buyer?.let { " · $it" } ?: ""),
                     style = FarmTheme.typography.label,
                     color = FarmTheme.colors.inkMuted
                 )
             }
             Text(
-                MoneyFormatter.format(harvest.totalRevenueMinor, currencyCode),
+                AppFormatter.formatMoney(harvest.totalRevenueMinor, cfg),
                 style = FarmTheme.typography.numericBody
             )
         }
@@ -454,23 +512,24 @@ fun CropHarvestRowCard(harvest: CropHarvest, currencyCode: String) {
 private fun LazyListScope.cropMoneyItems(state: CropHubUiState, actions: CropHubActions) {
     val pnl = state.projectPnl
     item(key = "crop_money_pnl") {
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Text(stringResource(R.string.pnl_statement_title), style = FarmTheme.typography.sectionTitle)
             Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
             Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
                 KpiTile(
                     stringResource(R.string.today_income_label),
-                    MoneyFormatter.format(pnl?.incomeMinor, state.currencyCode),
+                    AppFormatter.formatMoney(pnl?.incomeMinor, cfg),
                     Modifier.weight(1f)
                 )
                 KpiTile(
                     stringResource(R.string.pnl_operating_cost),
-                    MoneyFormatter.format(pnl?.expenseMinor, state.currencyCode),
+                    AppFormatter.formatMoney(pnl?.expenseMinor, cfg),
                     Modifier.weight(1f)
                 )
                 KpiTile(
                     stringResource(R.string.pnl_net_profit),
-                    MoneyFormatter.format(pnl?.netProfitMinor, state.currencyCode),
+                    AppFormatter.formatMoney(pnl?.netProfitMinor, cfg),
                     Modifier.weight(1f)
                 )
             }
@@ -478,23 +537,26 @@ private fun LazyListScope.cropMoneyItems(state: CropHubUiState, actions: CropHub
     }
     if (state.monthlyTrend.isNotEmpty()) {
         item(key = "crop_money_trend") {
-            val labels = state.monthlyTrend.map { it.yearMonth.takeLast(5) }
-            val inc = state.monthlyTrend.map { MoneyFormatter.toMajorDouble(it.incomeMinor, state.currencyCode) }
-            val cost = state.monthlyTrend.map { MoneyFormatter.toMajorDouble(it.costMinor, state.currencyCode) }
+            val cfg = FarmTheme.formatConfig
+            val labels = state.monthlyTrend.map { formatMonthShort(YearMonth.parse(it.yearMonth), cfg) }
+            val inc = state.monthlyTrend.map { poishaToDisplayMajor(it.incomeMinor, cfg) }
+            val cost = state.monthlyTrend.map { poishaToDisplayMajor(it.costMinor, cfg) }
             val rows = state.monthlyTrend.map {
                 ChartTableRow(
-                    it.yearMonth,
-                    MoneyFormatter.format(it.incomeMinor, state.currencyCode),
-                    MoneyFormatter.format(it.costMinor, state.currencyCode)
+                    formatMonthShort(YearMonth.parse(it.yearMonth), cfg),
+                    AppFormatter.formatMoney(it.incomeMinor, cfg),
+                    AppFormatter.formatMoney(it.costMinor, cfg)
                 )
             }
             val title = stringResource(R.string.pnl_monthly_trend)
+            val incomeHeader = stringResource(R.string.today_income_label)
+            val costHeader = stringResource(R.string.pnl_operating_cost)
             ChartCard(
                 title = title,
                 selectedPeriod = ChartPeriod.Y1,
                 onPeriodSelected = {},
                 periods = listOf(ChartPeriod.Y1),
-                onViewAsTableClick = { actions.onOpenTable(title, "Income", "Cost", rows) },
+                onViewAsTableClick = { actions.onOpenTable(title, incomeHeader, costHeader, rows) },
                 insight = stringResource(R.string.pnl_monthly_insight)
             ) {
                 PairedColumnChart(labels = labels, primarySeries = inc, secondarySeries = cost)
@@ -503,11 +565,12 @@ private fun LazyListScope.cropMoneyItems(state: CropHubUiState, actions: CropHub
     }
     if (state.costBreakdown.isNotEmpty()) {
         item(key = "crop_money_breakdown") {
+            val cfg = FarmTheme.formatConfig
             FarmCard {
                 Text(stringResource(R.string.pnl_cost_breakdown), style = FarmTheme.typography.sectionTitle)
                 HorizontalBreakdownBars(
                     items = state.costBreakdown.map {
-                        Triple(it.category, it.totalMinor, MoneyFormatter.format(it.totalMinor, state.currencyCode))
+                        Triple(it.category, it.totalMinor, AppFormatter.formatMoney(it.totalMinor, cfg))
                     },
                     barColor = FarmTheme.projectAccent(ProjectModuleType.CROP).accent
                 )
@@ -518,24 +581,25 @@ private fun LazyListScope.cropMoneyItems(state: CropHubUiState, actions: CropHub
 
 private fun LazyListScope.cropInsightsItems(state: CropHubUiState) {
     item(key = "crop_insights") {
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Text(stringResource(R.string.project_tab_insights), style = FarmTheme.typography.sectionTitle)
             state.snapshots.forEach { snap ->
                 val summary = snap.summary
                 Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
                 Text(
-                    "${snap.plot.name} · ${snap.latestCycle?.crop ?: MoneyFormatter.EM_DASH}",
+                    "${snap.plot.name} · ${snap.latestCycle?.crop ?: AppFormatter.EM_DASH}",
                     style = FarmTheme.typography.label
                 )
+                val bc = summary?.benefitCostRatio?.let {
+                    AppFormatter.formatNumber(it, decimals = 2, config = cfg, southAsianGrouping = false)
+                } ?: AppFormatter.EM_DASH
+                val yieldStr = summary?.totalYieldKg?.takeIf { it > 0.0 }?.let {
+                    AppFormatter.formatWeight(it, WeightUnit.KG, cfg)
+                } ?: AppFormatter.EM_DASH
+                val netStr = AppFormatter.formatMoney(summary?.netProfitMinor, cfg)
                 Text(
-                    text =
-                        "B:C ${summary?.benefitCostRatio?.let {
-                            String.format(Locale.US, "%.2f", it)
-                        } ?: MoneyFormatter.EM_DASH} · " +
-                            "Yield ${summary?.totalYieldKg?.takeIf {
-                                it > 0.0
-                            }?.let { String.format(Locale.US, "%.0f kg", it) } ?: MoneyFormatter.EM_DASH} · " +
-                            "Net ${MoneyFormatter.format(summary?.netProfitMinor, state.currencyCode)}",
+                    text = stringResource(R.string.crop_insights_summary_fmt, bc, yieldStr, netStr),
                     style = FarmTheme.typography.numericLabel,
                     color = FarmTheme.colors.inkMuted
                 )

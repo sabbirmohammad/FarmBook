@@ -1,9 +1,11 @@
 package com.farmbook.app.feature.fish
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.farmbook.app.R
 import com.farmbook.app.core.common.units.AreaUnit
 import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
@@ -39,6 +41,7 @@ import com.farmbook.app.domain.repository.FishRepository
 import com.farmbook.app.domain.repository.LabourInventoryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -103,7 +106,8 @@ class FishHubViewModel @Inject constructor(
     private val financeRepository: FinanceRepository,
     private val farmRepository: FarmRepository,
     private val labourInventoryRepository: LabourInventoryRepository,
-    preferencesRepository: UserPreferencesRepository
+    preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val projectId: String = savedStateHandle.toRoute<FarmBookRoute.ProjectHub>().projectId
@@ -150,6 +154,8 @@ class FishHubViewModel @Inject constructor(
         preferencesRepository.preferences
     ) { core, care, finance, prefs ->
         val ranges = core.safeRanges.ifEmpty { FishFormulas.defaultSafeRanges() }
+        val isBangla = appContext.resources.configuration.locales[0]?.language == "bn"
+        val fmtCfg = prefs.toFormatConfig(isBangla)
         val snaps = core.ponds.map { pond ->
             val cycle = core.cycles.firstOrNull { it.pondId == pond.id && it.status == PondCycleStatus.ACTIVE }
                 ?: core.cycles.firstOrNull { it.pondId == pond.id }
@@ -163,7 +169,9 @@ class FishHubViewModel @Inject constructor(
                 harvests = care.harvests.filter { it.cycleId == cId },
                 events = care.pondEvents.filter { it.cycleId == cId },
                 latestWater = care.waterTests.lastOrNull { it.pondId == pond.id },
-                safeRanges = ranges
+                safeRanges = ranges,
+                formatConfig = fmtCfg,
+                tempUnit = prefs.temperatureUnit
             )
         }
         FishHubUiState(
@@ -208,12 +216,15 @@ class FishHubViewModel @Inject constructor(
                         unitType = UnitType.POND,
                         unitId = cycle.pondId,
                         kind = LedgerKind.EXPENSE,
-                        category = "Fingerlings",
+                        category = appContext.getString(R.string.fish_cat_fingerlings),
                         amountMinor = stocking.costMinor,
                         date = stocking.date,
                         qty = stocking.count.toDouble(),
-                        unitName = "fish",
-                        note = "${cycle.code} · ${stocking.species}"
+                        unitName = appContext.getString(R.string.fish_unit_fish),
+                        note = "${cycle.code} · ${stocking.species}",
+                        enteredCurrency = stocking.enteredCurrency,
+                        enteredAmountMinor = stocking.enteredAmountMinor,
+                        fxRateUsed = stocking.fxRateUsed
                     )
                 )
             }
@@ -226,13 +237,14 @@ class FishHubViewModel @Inject constructor(
             val ranges = uiState.value.safeRanges
             val vitals = FishFormulas.evaluateWaterVitals(water, ranges)
             if (FishFormulas.hasCriticalOrWarningWaterAlert(vitals)) {
-                val pondName = uiState.value.ponds.firstOrNull { it.id == water.pondId }?.name ?: "Pond"
+                val pondName = uiState.value.ponds.firstOrNull { it.id == water.pondId }?.name
+                    ?: appContext.getString(R.string.fish_pond_default_name)
                 farmRepository.saveTask(
                     TaskItem(
                         projectId = projectId,
                         unitType = UnitType.POND,
                         unitId = water.pondId,
-                        title = "Check aeration & water exchange · $pondName",
+                        title = appContext.getString(R.string.fish_water_alert_task_fmt, pondName),
                         dueAt = LocalDate.now(),
                         source = TaskSource.AUTO,
                         ruleKey = "water_alert_${water.pondId}"
@@ -304,12 +316,15 @@ class FishHubViewModel @Inject constructor(
                         unitType = UnitType.POND,
                         unitId = snap?.pond?.id,
                         kind = LedgerKind.EXPENSE,
-                        category = "Fish feed",
+                        category = appContext.getString(R.string.fish_cat_feed),
                         amountMinor = log.costMinor,
                         date = log.date,
                         qty = log.qtyKg,
-                        unitName = "kg",
-                        note = log.feedName
+                        unitName = appContext.getString(R.string.unit_weight_kg),
+                        note = log.feedName,
+                        enteredCurrency = log.enteredCurrency,
+                        enteredAmountMinor = log.enteredAmountMinor,
+                        fxRateUsed = log.fxRateUsed
                     )
                 )
             }
@@ -325,10 +340,13 @@ class FishHubViewModel @Inject constructor(
                     LedgerEntry(
                         projectId = projectId,
                         kind = LedgerKind.EXPENSE,
-                        category = "Pond treatment",
+                        category = appContext.getString(R.string.fish_cat_treatment),
                         amountMinor = cost,
                         date = event.date,
-                        note = event.productOrAction
+                        note = event.productOrAction,
+                        enteredCurrency = event.enteredCurrency,
+                        enteredAmountMinor = event.enteredAmountMinor,
+                        fxRateUsed = event.fxRateUsed
                     )
                 )
             }
@@ -343,12 +361,15 @@ class FishHubViewModel @Inject constructor(
                     LedgerEntry(
                         projectId = projectId,
                         kind = LedgerKind.INCOME,
-                        category = "Fish harvest",
+                        category = appContext.getString(R.string.fish_cat_harvest),
                         amountMinor = harvest.totalAmountMinor,
                         date = harvest.date,
                         qty = harvest.kgHarvested,
-                        unitName = "kg",
-                        partyName = harvest.buyer
+                        unitName = appContext.getString(R.string.unit_weight_kg),
+                        partyName = harvest.buyer,
+                        enteredCurrency = harvest.enteredCurrency,
+                        enteredAmountMinor = harvest.enteredAmountMinor,
+                        fxRateUsed = harvest.fxRateUsed
                     )
                 )
             }

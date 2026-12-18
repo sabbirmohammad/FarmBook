@@ -1,5 +1,8 @@
 package com.farmbook.app.domain.formulas
 
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DisplayCurrency
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.units.AreaUnit
 import com.farmbook.app.core.common.units.UnitConversions
 import com.farmbook.app.domain.model.Animal
@@ -54,10 +57,13 @@ class ReportBuilderTest {
                     date = today
                 )
             ),
-            currencyCode = "USD"
+            formatConfig = FormatConfig(displayCurrency = DisplayCurrency.USD, usdToBdtRate = 100.0)
         )
         assertEquals(2, doc.rows.size)
-        val expectedNet = com.farmbook.app.core.common.money.MoneyFormatter.format(30_000L, "USD")
+        val expectedNet = AppFormatter.formatMoney(
+            30_000L,
+            FormatConfig(displayCurrency = DisplayCurrency.USD, usdToBdtRate = 100.0)
+        )
         assertTrue(doc.summaryLines.any { it.contains(expectedNet) })
     }
 
@@ -145,7 +151,7 @@ class ReportBuilderTest {
         )
         assertEquals(
             "3.00",
-            ReportBuilder.buildCropSeasonReport("Crop", "All", listOf(cropSummary), AreaUnit.DECIMAL, "USD")
+            ReportBuilder.buildCropSeasonReport("Crop", "All", listOf(cropSummary), AreaUnit.DECIMAL)
                 .rows.first()[5]
         )
 
@@ -160,9 +166,38 @@ class ReportBuilderTest {
             ),
             payments = listOf(
                 WagePayment(workerId = "w1", amountMinor = 1_000L, date = today, type = WagePaymentType.SALARY)
-            ),
-            currencyCode = "USD"
+            )
         )
         assertEquals("1.0", labourDoc.rows.first()[3])
+    }
+
+    @Test
+    fun `bangla taka report uses Bengali digits and preserves fx rate note`() {
+        val bnConfig = FormatConfig(
+            isBangla = true,
+            useBengaliDigits = true,
+            displayCurrency = DisplayCurrency.BDT
+        )
+        val labels = com.farmbook.app.domain.model.ReportLabels(
+            fxRateNote = "Rate: ৳120.00 · updated on 18 Dec 2026"
+        )
+        val doc = ReportBuilder.buildProjectPnlReport(
+            projectName = "খামার",
+            periodLabel = "ডিসেম্বর ২০২৬",
+            entries = listOf(
+                LedgerEntry(
+                    projectId = "p1",
+                    kind = LedgerKind.INCOME,
+                    category = "দুধ",
+                    amountMinor = 250_000L,
+                    date = today
+                )
+            ),
+            formatConfig = bnConfig,
+            labels = labels
+        )
+        assertEquals("Rate: ৳120.00 · updated on 18 Dec 2026", doc.fxRateNote)
+        assertTrue(doc.rows.first()[4].contains("২,৫০০"))
+        assertTrue(doc.summaryLines.first().contains("৳"))
     }
 }

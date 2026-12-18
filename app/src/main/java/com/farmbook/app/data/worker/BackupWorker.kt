@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.data.backup.FarmbookArchiveManager
 import com.farmbook.app.domain.backup.BackupProvider
 import com.farmbook.app.domain.formulas.ReminderTarget
@@ -41,10 +43,18 @@ class BackupWorker @AssistedInject constructor(
         }
         val uploadResult = backupProvider.upload(file) {}
         return if (uploadResult.isSuccess) {
+            val isBangla = applicationContext.resources.configuration.locales[0]?.language == "bn"
+            val cfg = prefs.toFormatConfig(isBangla)
+            val countStr = AppFormatter.formatNumber(manifest.recordCount, decimals = 0, config = cfg)
+            val recLabel = applicationContext.resources.getQuantityString(
+                R.plurals.plural_records_count,
+                manifest.recordCount,
+                countStr
+            )
             preferencesRepository.recordBackupOutcome(
                 atMillis = System.currentTimeMillis(),
                 sizeBytes = file.length(),
-                status = "OK (${manifest.recordCount} records)",
+                status = applicationContext.getString(R.string.backup_status_auto_ok_fmt, recLabel),
                 resetFailures = true
             )
             Result.success()
@@ -59,7 +69,7 @@ class BackupWorker @AssistedInject constructor(
         if (count >= 3) {
             farmRepository.saveTask(
                 TaskItem(
-                    title = "Last backup failed 3 times. Back up now.",
+                    title = applicationContext.getString(R.string.backup_failed_task_title),
                     dueAt = LocalDate.now(),
                     source = TaskSource.AUTO,
                     ruleKey = "backup_failed_3x"
@@ -69,8 +79,8 @@ class BackupWorker @AssistedInject constructor(
                 context = applicationContext,
                 channelId = FarmNotificationHelper.CHANNEL_BACKUP,
                 notificationId = 2001,
-                title = "Backup needs attention",
-                body = "Last backup failed 3 times. Open Backup & restore.",
+                title = applicationContext.getString(R.string.backup_failed_notif_title),
+                body = applicationContext.getString(R.string.backup_failed_notif_body),
                 target = ReminderTarget.TODAY
             )
         }

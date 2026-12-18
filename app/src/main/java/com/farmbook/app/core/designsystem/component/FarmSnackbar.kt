@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -87,6 +88,8 @@ class FarmSnackbarState {
 
 @Composable
 fun rememberFarmSnackbarState(): FarmSnackbarState = remember { FarmSnackbarState() }
+
+val LocalFarmSnackbar = staticCompositionLocalOf<FarmSnackbarState?> { null }
 
 @Composable
 fun FarmSnackbarHost(state: FarmSnackbarState, modifier: Modifier = Modifier) {

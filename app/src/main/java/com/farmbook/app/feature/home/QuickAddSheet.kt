@@ -2,7 +2,6 @@ package com.farmbook.app.feature.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -40,8 +38,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
-import com.farmbook.app.core.designsystem.component.FarmBottomSheet
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.filterDecimalInput
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FarmSheet
+import com.farmbook.app.core.designsystem.component.FarmSheetDetent
 import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.icon.ProjectGlyph
@@ -145,13 +146,15 @@ fun QuickAddModalSheet(
         return
     }
 
+    val cfg = FarmTheme.formatConfig
     val subtitle = state.activeProject?.let {
         stringResource(R.string.quick_add_context_subtitle, it.name)
     } ?: stringResource(R.string.quick_add_all_subtitle)
 
-    FarmBottomSheet(
+    FarmSheet(
         title = stringResource(mode.titleRes),
         subtitle = subtitle,
+        detent = FarmSheetDetent.EXPANDED,
         onDismissRequest = onDismiss
     ) {
         QuickAddSheetContent(
@@ -161,7 +164,7 @@ fun QuickAddModalSheet(
             onDismiss = onDismiss,
             onFeedback = onFeedback,
             onSaveLedger = { projectId, kind, category, amount, note, msg ->
-                viewModel.saveLedgerEntry(projectId, kind, category, amount, state.currencyCode, note) {
+                viewModel.saveLedgerEntry(projectId, kind, category, amount, note, cfg) {
                     onDismiss()
                     onFeedback(msg)
                 }
@@ -280,6 +283,7 @@ private fun QuickAddActionGrid(actions: List<QuickAction>, onActionClick: (Quick
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickLedgerForm(
     state: QuickAddUiState,
@@ -287,20 +291,23 @@ private fun QuickLedgerForm(
     onBack: () -> Unit,
     onSave: (String, String, String, String) -> Unit
 ) {
+    val cfg = FarmTheme.formatConfig
+    val defaultCat = stringResource(
+        if (kind == LedgerKind.INCOME) R.string.qa_default_cat_sale else R.string.ledger_default_category_feed
+    )
     var selectedProjectId by remember(state.activeProject, state.projects) {
         mutableStateOf(state.activeProject?.id ?: state.projects.firstOrNull()?.id.orEmpty())
     }
-    var category by remember(kind) { mutableStateOf(if (kind == LedgerKind.INCOME) "Sale" else "Feed") }
+    var category by remember(defaultCat) { mutableStateOf(defaultCat) }
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)) {
         if (state.projects.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
             ) {
                 state.projects.forEach { proj ->
                     FilterChip(
@@ -315,9 +322,9 @@ private fun QuickLedgerForm(
 
         OutlinedTextField(
             value = amount,
-            onValueChange = { raw -> amount = raw.filter { it.isDigit() || it == '.' } },
+            onValueChange = { raw -> amount = filterDecimalInput(raw) },
             label = { Text(stringResource(R.string.qa_amount_label)) },
-            suffix = { Text(state.currencyCode) },
+            suffix = { Text(cfg.displayCurrency.symbol) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -352,7 +359,7 @@ private fun QuickLedgerForm(
             )
             PrimaryButton(
                 text = stringResource(R.string.qa_save),
-                enabled = selectedProjectId.isNotBlank() && (amount.toDoubleOrNull() ?: 0.0) > 0.0,
+                enabled = selectedProjectId.isNotBlank() && (AppFormatter.parseNumber(amount) ?: 0.0) > 0.0,
                 onClick = { onSave(selectedProjectId, category, amount, note) },
                 modifier = Modifier.weight(1.6f)
             )
@@ -434,7 +441,6 @@ private fun handleDirectModuleQuickAdd(
         AddAnimalBottomSheet(
             projectId = cowProjId,
             existingAnimals = state.cowRows.map { it.animal },
-            currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = { animal -> viewModel.saveCowAnimal(animal) { onFeedback(messages[2]) } }
         )
@@ -468,7 +474,6 @@ private fun handleDirectModuleQuickAdd(
     QuickAddMode.POULTRY_EGGS -> {
         LogEggsBottomSheet(
             batches = state.poultryBatches,
-            currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = { rec -> viewModel.savePoultryEggs(rec) { onFeedback(messages[5]) } }
         )
@@ -513,7 +518,6 @@ private fun handleFishAndCropQuickAdd(
         AddFishFeedBottomSheet(
             cycles = state.fishCycles,
             feedInventory = state.poultryFeedInventory,
-            currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = { log, _ -> viewModel.saveFishFeed(log) { onFeedback(messages[8]) } }
         )
@@ -525,7 +529,6 @@ private fun handleFishAndCropQuickAdd(
             cycles = state.cropCycles,
             plots = state.cropPlots,
             preselectedCycleId = null,
-            currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = { act -> viewModel.saveCropActivity(act) { onFeedback(messages[9]) } }
         )

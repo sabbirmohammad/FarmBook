@@ -1,8 +1,13 @@
 package com.farmbook.app.feature.finance
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DisplayCurrency
+import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.common.format.Money
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.domain.formulas.FarmFormulas
 import com.farmbook.app.domain.formulas.FinanceEngineFormulas
@@ -16,6 +21,7 @@ import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -56,7 +62,8 @@ data class PnlStatement(
 )
 
 data class MoneyUiState(
-    val currencyCode: String = "USD",
+    val usdToBdtRate: Double? = null,
+    val usdRateUpdatedAtMillis: Long? = null,
     val projects: List<Project> = emptyList(),
     val selectedProjectId: String? = null,
     val selectedKind: LedgerKind? = null,
@@ -80,7 +87,8 @@ data class MoneyUiState(
 class MoneyViewModel @Inject constructor(
     farmRepository: FarmRepository,
     private val financeRepository: FinanceRepository,
-    preferencesRepository: UserPreferencesRepository
+    private val preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val projectFilterFlow = MutableStateFlow<String?>(null)
@@ -166,7 +174,8 @@ class MoneyViewModel @Inject constructor(
         }
 
         MoneyUiState(
-            currencyCode = prefs.currencyCode,
+            usdToBdtRate = prefs.usdToBdtRate,
+            usdRateUpdatedAtMillis = prefs.usdRateUpdatedAtMillis,
             projects = projects,
             selectedProjectId = filters.projectId,
             selectedKind = filters.kind,
@@ -207,6 +216,16 @@ class MoneyViewModel @Inject constructor(
         searchFlow.value = query
     }
 
+    fun saveUsdRate(rate: Double) {
+        viewModelScope.launch {
+            preferencesRepository.setDisplayCurrencyAndRate(
+                currency = DisplayCurrency.USD,
+                usdToBdtRate = rate,
+                updatedAtMillis = System.currentTimeMillis()
+            )
+        }
+    }
+
     fun saveEntry(entry: LedgerEntry) {
         viewModelScope.launch { financeRepository.saveEntry(entry) }
     }
@@ -226,22 +245,27 @@ class MoneyViewModel @Inject constructor(
         salvageText: String,
         lifeMonthsText: String,
         assetClass: String,
-        currencyCode: String
+        formatConfig: FormatConfig
     ) {
-        val costMinor = MoneyFormatter.fromMajorString(costText, currencyCode) ?: return
-        val salvageMinor = MoneyFormatter.fromMajorString(salvageText, currencyCode) ?: 0L
-        val life = lifeMonthsText.toIntOrNull()?.coerceAtLeast(1) ?: 36
-        if (name.isBlank() || costMinor <= 0L) return
+        val (costMoney, costAudit) = AppFormatter.parseMoneyToPoisha(costText, formatConfig) ?: return
+        val salvageMinor =
+            AppFormatter.parseMoneyToPoisha(salvageText, formatConfig)?.first?.poisha ?: Money.ZERO.poisha
+        val life = AppFormatter.parseLong(lifeMonthsText)?.toInt()?.coerceAtLeast(1) ?: 36
+        if (name.isBlank() || !costMoney.isPositive) return
+        val defaultClass = appContext.getString(R.string.assets_default_class_equipment)
         viewModelScope.launch {
             financeRepository.saveAsset(
                 CapitalAsset(
                     projectId = projectId,
                     name = name.trim(),
-                    costMinor = costMinor,
+                    costMinor = costMoney.poisha,
                     purchaseDate = LocalDate.now(),
-                    salvageValueMinor = salvageMinor.coerceAtMost(costMinor),
+                    salvageValueMinor = salvageMinor.coerceAtMost(costMoney.poisha),
                     lifeMonths = life,
-                    assetClass = assetClass.ifBlank { "Equipment" }
+                    assetClass = assetClass.ifBlank { defaultClass },
+                    enteredCurrency = costAudit.enteredCurrency,
+                    enteredAmountMinor = costAudit.enteredAmountMinor,
+                    fxRateUsed = costAudit.fxRateUsed
                 )
             )
         }

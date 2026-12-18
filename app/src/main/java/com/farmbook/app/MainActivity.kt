@@ -37,15 +37,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,8 +73,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.farmbook.app.core.common.locale.AppLocaleHelper
 import com.farmbook.app.core.designsystem.component.DesignGalleryScreen
-import com.farmbook.app.core.designsystem.component.FarmUndoSnackbarHost
+import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
+import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
+import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.component.PrimaryButton
+import com.farmbook.app.core.designsystem.component.rememberFarmSnackbarState
 import com.farmbook.app.core.designsystem.component.rememberPrefersReducedMotion
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
@@ -100,7 +102,6 @@ import com.farmbook.app.feature.projects.ProjectsRoute
 import com.farmbook.app.feature.reports.ReportsRoute
 import com.farmbook.app.feature.settings.SettingsRoute
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
 
 /**
  * Single-activity host for FarmBook navigation, 5-slot bottom bar, Quick Add sheet, and edge-to-edge UI.
@@ -232,8 +233,7 @@ private fun FarmBookShell(onboardingDone: Boolean, deepLink: Pair<String?, Strin
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDest = backStackEntry?.destination
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    val farmSnackbarState = rememberFarmSnackbarState()
 
     var showQuickAdd by rememberSaveable { mutableStateOf(false) }
     var quickAddProjectId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -241,168 +241,159 @@ private fun FarmBookShell(onboardingDone: Boolean, deepLink: Pair<String?, Strin
     HandleReminderDeepLink(navController, deepLink, onboardingDone, onConsumedDeepLink)
     val showBottomBar = shouldShowBottomBar(currentDest)
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = FarmTheme.colors.bg,
-        snackbarHost = { FarmUndoSnackbarHost(hostState = snackbarHostState) },
-        bottomBar = {
-            if (showBottomBar) {
-                FarmBottomBar(
-                    currentDestination = currentDest,
-                    onSelectTab = { route -> navigateTopLevel(navController, route) },
-                    onQuickAddClick = {
-                        quickAddProjectId = null
-                        showQuickAdd = true
-                    }
-                )
-            }
-        }
-    ) { innerPadding ->
-        val startDestination: FarmBookRoute = if (onboardingDone) FarmBookRoute.Today else FarmBookRoute.Onboarding
-        val animMs = if (rememberPrefersReducedMotion()) 0 else 280
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding()),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            NavHost(
-                navController = navController,
-                startDestination = startDestination,
-                enterTransition = { fadeIn(tween(animMs, easing = FastOutSlowInEasing)) },
-                exitTransition = { fadeOut(tween(animMs, easing = FastOutSlowInEasing)) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 840.dp)
-            ) {
-                composable<FarmBookRoute.Onboarding> {
-                    OnboardingRoute(
-                        onFinished = {
-                            navController.navigate(FarmBookRoute.Today) {
-                                popUpTo(FarmBookRoute.Onboarding) { inclusive = true }
-                            }
-                        },
-                        onRestoreFromDriveClick = {
-                            navController.navigate(FarmBookRoute.Backup)
-                        }
-                    )
-                }
-                composable<FarmBookRoute.Today> {
-                    TodayRoute(
-                        snackbarHostState = snackbarHostState,
-                        onProjectClick = { id -> navController.navigate(FarmBookRoute.ProjectHub(id)) },
-                        onCreateProjectClick = { navigateTopLevel(navController, FarmBookRoute.Projects) },
+    CompositionLocalProvider(LocalFarmSnackbar provides farmSnackbarState) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = FarmTheme.colors.bg,
+            snackbarHost = { FarmSnackbarHost(state = farmSnackbarState) },
+            bottomBar = {
+                if (showBottomBar) {
+                    FarmBottomBar(
+                        currentDestination = currentDest,
+                        onSelectTab = { route -> navigateTopLevel(navController, route) },
                         onQuickAddClick = {
                             quickAddProjectId = null
                             showQuickAdd = true
-                        },
-                        onChecklistWorkersClick = { navigateTopLevel(navController, FarmBookRoute.Money(3)) }
-                    )
-                }
-                composable<FarmBookRoute.Projects> {
-                    ProjectsRoute(
-                        onProjectClick = { id -> navController.navigate(FarmBookRoute.ProjectHub(id)) }
-                    )
-                }
-                composable<FarmBookRoute.ProjectHub> {
-                    ProjectHubRoute(
-                        onBackClick = { navController.popBackStack() },
-                        onQuickAddForProject = { projId ->
-                            quickAddProjectId = projId
-                            showQuickAdd = true
-                        },
-                        onAnimalClick = { projId, animalId ->
-                            navController.navigate(FarmBookRoute.AnimalDetail(projId, animalId))
-                        },
-                        onBatchClick = { projId, batchId ->
-                            navController.navigate(FarmBookRoute.BatchDetail(projId, batchId))
-                        },
-                        onPondClick = { projId, pondId ->
-                            navController.navigate(FarmBookRoute.PondDetail(projId, pondId))
-                        },
-                        onPlotClick = { projId, plotId ->
-                            navController.navigate(FarmBookRoute.PlotDetail(projId, plotId))
                         }
-                    )
-                }
-                composable<FarmBookRoute.AnimalDetail> { entry ->
-                    val route = entry.toRoute<FarmBookRoute.AnimalDetail>()
-                    AnimalDetailRoute(
-                        snackbarHostState = snackbarHostState,
-                        onBackClick = { navController.popBackStack() },
-                        onNavigateToAnimal = { targetAnimalId ->
-                            navController.navigate(FarmBookRoute.AnimalDetail(route.projectId, targetAnimalId))
-                        }
-                    )
-                }
-                composable<FarmBookRoute.BatchDetail> {
-                    BatchDetailRoute(
-                        snackbarHostState = snackbarHostState,
-                        onBackClick = { navController.popBackStack() }
-                    )
-                }
-                composable<FarmBookRoute.PondDetail> {
-                    PondDetailRoute(
-                        snackbarHostState = snackbarHostState,
-                        onBackClick = { navController.popBackStack() }
-                    )
-                }
-                composable<FarmBookRoute.PlotDetail> {
-                    PlotDetailRoute(
-                        snackbarHostState = snackbarHostState,
-                        onBackClick = { navController.popBackStack() }
-                    )
-                }
-                composable<FarmBookRoute.Money> { entry ->
-                    val route = entry.toRoute<FarmBookRoute.Money>()
-                    MoneyRoute(
-                        initialTab = route.initialTab,
-                        snackbarHostState = snackbarHostState
-                    )
-                }
-                composable<FarmBookRoute.More> {
-                    MoreRoute(
-                        snackbarHostState = snackbarHostState,
-                        onOpenReports = { navController.navigate(FarmBookRoute.Reports) },
-                        onOpenWorkers = { navigateTopLevel(navController, FarmBookRoute.Money(3)) },
-                        onOpenInventory = { navigateTopLevel(navController, FarmBookRoute.Money(4)) },
-                        onOpenBackup = { navController.navigate(FarmBookRoute.Backup) },
-                        onOpenSettings = { navController.navigate(FarmBookRoute.Settings) },
-                        onOpenDesignGallery = { navController.navigate(FarmBookRoute.DesignGallery) }
-                    )
-                }
-                composable<FarmBookRoute.Reports> {
-                    ReportsRoute(
-                        snackbarHostState = snackbarHostState,
-                        onBackClick = { navController.popBackStack() }
-                    )
-                }
-                composable<FarmBookRoute.Settings> {
-                    SettingsRoute(
-                        onBackClick = { navController.popBackStack() }
-                    )
-                }
-                composable<FarmBookRoute.Backup> {
-                    BackupRoute(
-                        snackbarHostState = snackbarHostState,
-                        onBackClick = { navController.popBackStack() }
-                    )
-                }
-                composable<FarmBookRoute.DesignGallery> {
-                    DesignGalleryScreen(
-                        onBackClick = { navController.popBackStack() }
                     )
                 }
             }
+        ) { innerPadding ->
+            val startDestination: FarmBookRoute = if (onboardingDone) FarmBookRoute.Today else FarmBookRoute.Onboarding
+            val animMs = if (rememberPrefersReducedMotion()) 0 else 280
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = innerPadding.calculateBottomPadding()),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                NavHost(
+                    navController = navController,
+                    startDestination = startDestination,
+                    enterTransition = { fadeIn(tween(animMs, easing = FastOutSlowInEasing)) },
+                    exitTransition = { fadeOut(tween(animMs, easing = FastOutSlowInEasing)) },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 840.dp)
+                ) {
+                    composable<FarmBookRoute.Onboarding> {
+                        OnboardingRoute(
+                            onFinished = {
+                                navController.navigate(FarmBookRoute.Today) {
+                                    popUpTo(FarmBookRoute.Onboarding) { inclusive = true }
+                                }
+                            },
+                            onRestoreFromDriveClick = {
+                                navController.navigate(FarmBookRoute.Backup)
+                            }
+                        )
+                    }
+                    composable<FarmBookRoute.Today> {
+                        TodayRoute(
+                            onProjectClick = { id -> navController.navigate(FarmBookRoute.ProjectHub(id)) },
+                            onCreateProjectClick = { navigateTopLevel(navController, FarmBookRoute.Projects) },
+                            onQuickAddClick = {
+                                quickAddProjectId = null
+                                showQuickAdd = true
+                            },
+                            onChecklistWorkersClick = { navigateTopLevel(navController, FarmBookRoute.Money(3)) }
+                        )
+                    }
+                    composable<FarmBookRoute.Projects> {
+                        ProjectsRoute(
+                            onProjectClick = { id -> navController.navigate(FarmBookRoute.ProjectHub(id)) }
+                        )
+                    }
+                    composable<FarmBookRoute.ProjectHub> {
+                        ProjectHubRoute(
+                            onBackClick = { navController.popBackStack() },
+                            onQuickAddForProject = { projId ->
+                                quickAddProjectId = projId
+                                showQuickAdd = true
+                            },
+                            onAnimalClick = { projId, animalId ->
+                                navController.navigate(FarmBookRoute.AnimalDetail(projId, animalId))
+                            },
+                            onBatchClick = { projId, batchId ->
+                                navController.navigate(FarmBookRoute.BatchDetail(projId, batchId))
+                            },
+                            onPondClick = { projId, pondId ->
+                                navController.navigate(FarmBookRoute.PondDetail(projId, pondId))
+                            },
+                            onPlotClick = { projId, plotId ->
+                                navController.navigate(FarmBookRoute.PlotDetail(projId, plotId))
+                            }
+                        )
+                    }
+                    composable<FarmBookRoute.AnimalDetail> { entry ->
+                        val route = entry.toRoute<FarmBookRoute.AnimalDetail>()
+                        AnimalDetailRoute(
+                            onBackClick = { navController.popBackStack() },
+                            onNavigateToAnimal = { targetAnimalId ->
+                                navController.navigate(FarmBookRoute.AnimalDetail(route.projectId, targetAnimalId))
+                            }
+                        )
+                    }
+                    composable<FarmBookRoute.BatchDetail> {
+                        BatchDetailRoute(
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                    composable<FarmBookRoute.PondDetail> {
+                        PondDetailRoute(
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                    composable<FarmBookRoute.PlotDetail> {
+                        PlotDetailRoute(
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                    composable<FarmBookRoute.Money> { entry ->
+                        val route = entry.toRoute<FarmBookRoute.Money>()
+                        MoneyRoute(initialTab = route.initialTab)
+                    }
+                    composable<FarmBookRoute.More> {
+                        MoreRoute(
+                            onOpenReports = { navController.navigate(FarmBookRoute.Reports) },
+                            onOpenWorkers = { navigateTopLevel(navController, FarmBookRoute.Money(3)) },
+                            onOpenInventory = { navigateTopLevel(navController, FarmBookRoute.Money(4)) },
+                            onOpenBackup = { navController.navigate(FarmBookRoute.Backup) },
+                            onOpenSettings = { navController.navigate(FarmBookRoute.Settings) },
+                            onOpenDesignGallery = { navController.navigate(FarmBookRoute.DesignGallery) }
+                        )
+                    }
+                    composable<FarmBookRoute.Reports> {
+                        ReportsRoute(
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                    composable<FarmBookRoute.Settings> {
+                        SettingsRoute(
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                    composable<FarmBookRoute.Backup> {
+                        BackupRoute(
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                    composable<FarmBookRoute.DesignGallery> {
+                        DesignGalleryScreen(
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                }
+            }
         }
-    }
 
-    if (showQuickAdd) {
-        QuickAddModalSheet(
-            contextProjectId = quickAddProjectId,
-            onDismiss = { showQuickAdd = false },
-            onFeedback = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
-        )
+        if (showQuickAdd) {
+            QuickAddModalSheet(
+                contextProjectId = quickAddProjectId,
+                onDismiss = { showQuickAdd = false },
+                onFeedback = { msg -> farmSnackbarState.show(msg, FarmSnackbarTone.SUCCESS) }
+            )
+        }
     }
 }
 

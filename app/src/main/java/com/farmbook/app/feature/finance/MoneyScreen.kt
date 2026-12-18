@@ -3,8 +3,8 @@ package com.farmbook.app.feature.finance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -20,20 +21,20 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.DisplayCurrency
 import com.farmbook.app.core.designsystem.component.CollapsingAccentTopBar
+import com.farmbook.app.core.designsystem.component.FxRateSheet
+import com.farmbook.app.core.designsystem.component.UsdRateBanner
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.feature.inventory.InventoryTabRoute
 import com.farmbook.app.feature.labour.LabourTabRoute
 
 @Composable
-fun MoneyRoute(
-    initialTab: Int,
-    snackbarHostState: SnackbarHostState,
-    modifier: Modifier = Modifier,
-    viewModel: MoneyViewModel = hiltViewModel()
-) {
+fun MoneyRoute(initialTab: Int, modifier: Modifier = Modifier, viewModel: MoneyViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val cfg = FarmTheme.formatConfig
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+    var showFxSheet by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(initialTab) {
         selectedTab = initialTab.coerceIn(0, 4)
@@ -82,10 +83,21 @@ fun MoneyRoute(
             }
         }
 
+        if (cfg.displayCurrency == DisplayCurrency.USD) {
+            UsdRateBanner(
+                usdToBdtRate = state.usdToBdtRate,
+                updatedAtMillis = state.usdRateUpdatedAtMillis,
+                onEditClick = { showFxSheet = true },
+                modifier = Modifier.padding(
+                    horizontal = FarmTheme.spacing.screenPadding,
+                    vertical = FarmTheme.spacing.xs
+                )
+            )
+        }
+
         when (selectedTab) {
             0 -> LedgerTabContent(
                 state = state,
-                snackbarHostState = snackbarHostState,
                 onProjectFilter = viewModel::setProjectFilter,
                 onKindFilter = viewModel::setKindFilter,
                 onPeriodFilter = viewModel::setPeriod,
@@ -103,14 +115,25 @@ fun MoneyRoute(
             2 -> AssetsTabContent(
                 state = state,
                 onAddAsset = { projectId, name, cost, salvage, life, cls ->
-                    viewModel.saveAsset(projectId, name, cost, salvage, life, cls, state.currencyCode)
+                    viewModel.saveAsset(projectId, name, cost, salvage, life, cls, cfg)
                 },
                 onDeleteAsset = viewModel::deleteAsset
             )
 
-            3 -> LabourTabRoute(snackbarHostState = snackbarHostState)
+            3 -> LabourTabRoute()
 
             4 -> InventoryTabRoute()
         }
+    }
+
+    if (showFxSheet) {
+        FxRateSheet(
+            currentRate = state.usdToBdtRate,
+            onSaveRate = { newRate ->
+                viewModel.saveUsdRate(newRate)
+                showFxSheet = false
+            },
+            onDismiss = { showFxSheet = false }
+        )
     }
 }

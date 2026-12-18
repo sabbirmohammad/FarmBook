@@ -2,6 +2,8 @@ package com.farmbook.app.feature.poultry
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +18,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
+import com.farmbook.app.core.common.format.formatMonthShort
+import com.farmbook.app.core.common.format.poishaToDisplayMajor
+import com.farmbook.app.core.common.units.TemperatureUnit
+import com.farmbook.app.core.common.units.UnitConversions
+import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.component.ChartCard
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.component.ChartTableRow
@@ -37,8 +45,8 @@ import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.model.BatchHealthEvent
 import com.farmbook.app.domain.model.BatchSnapshot
 import com.farmbook.app.domain.model.BatchStatus
-import com.farmbook.app.feature.cow.CowFormatters
-import java.util.Locale
+import com.farmbook.app.feature.common.labelRes
+import java.time.YearMonth
 
 data class PoultryHubActions(
     val onBatchClick: (String) -> Unit,
@@ -65,6 +73,7 @@ fun LazyListScope.poultryHubTabItems(tabKey: String, state: PoultryHubUiState, a
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.poultryBatchesItems(state: PoultryHubUiState, actions: PoultryHubActions) {
     item(key = "poultry_batch_controls") {
         Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
@@ -73,7 +82,7 @@ private fun LazyListScope.poultryBatchesItems(state: PoultryHubUiState, actions:
                 onClick = actions.onOpenStartBatch,
                 modifier = Modifier.fillMaxWidth()
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
                 FilterChip(
                     selected = state.statusFilter == BatchStatus.ACTIVE,
                     onClick = { actions.onStatusFilterChange(BatchStatus.ACTIVE) },
@@ -112,21 +121,27 @@ private fun LazyListScope.poultryBatchesItems(state: PoultryHubUiState, actions:
 
 @Composable
 private fun BatchSnapshotCard(snap: BatchSnapshot, onClick: () -> Unit) {
-    val typeLabel = stringResource(batchTypeLabelRes(snap.batch.batchType))
-    val ageLabel = stringResource(R.string.poultry_age_days, snap.ageDays)
+    val cfg = FarmTheme.formatConfig
+    val typeLabel = stringResource(snap.batch.batchType.labelRes())
+    val ageLabel = stringResource(R.string.poultry_age_days, AppFormatter.formatNumber(snap.ageDays, 0, cfg))
     val subtitle = "${snap.batch.strain} · $typeLabel · $ageLabel"
-    val metric = stringResource(R.string.poultry_live_birds, snap.liveCount)
-    val livText = snap.livabilityPct?.let { String.format(Locale.US, "%.1f%% alive", it) }
+    val metric = stringResource(R.string.poultry_live_birds, AppFormatter.formatNumber(snap.liveCount, 0, cfg))
+    val livText = snap.livabilityPct?.let {
+        stringResource(R.string.poultry_livability_fmt, AppFormatter.formatNumber(it, 1, cfg))
+    }
+    val fcrLabel = stringResource(R.string.poultry_fcr_label)
+    val avgLabel = stringResource(R.string.poultry_avg_short)
+    val henDayLabel = stringResource(R.string.poultry_hen_day_short)
     val vitals = buildList {
         snap.fcr?.let {
             val st = if (it <= 1.8) VitalStatus.OK else VitalStatus.WARN
-            add(VitalReading("FCR", String.format(Locale.US, "%.2f", it), st))
+            add(VitalReading(fcrLabel, AppFormatter.formatNumber(it, 2, cfg), st))
         }
         snap.latestWeighing?.avgWeightG?.let {
-            add(VitalReading("Avg", String.format(Locale.US, "%.0fg", it), VitalStatus.OK))
+            add(VitalReading(avgLabel, AppFormatter.formatWeight(it / 1000.0, WeightUnit.G, cfg), VitalStatus.OK))
         }
         snap.todayHenDayPct?.let {
-            add(VitalReading("Hen-day", String.format(Locale.US, "%.0f%%", it), VitalStatus.OK))
+            add(VitalReading(henDayLabel, AppFormatter.formatPercent(it, 0, cfg), VitalStatus.OK))
         }
     }
     UnitCard(
@@ -161,24 +176,38 @@ private fun LazyListScope.poultryDailyItems(state: PoultryHubUiState, actions: P
         }
     } else {
         items(state.dailies.take(30), key = { "pd_${it.id}" }) { daily ->
+            val cfg = FarmTheme.formatConfig
             val batch = state.batches.firstOrNull { it.id == daily.batchId }
+            val tempStr = daily.tempC?.let { c ->
+                val v = if (state.temperatureUnit == TemperatureUnit.FAHRENHEIT) {
+                    UnitConversions.celsiusToFahrenheit(c)
+                } else {
+                    c
+                }
+                " · ${AppFormatter.formatNumber(v, 1, cfg)} ${state.temperatureUnit.symbol}"
+            }.orEmpty()
             FarmCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text(
-                            text = "${batch?.batchCode ?: daily.batchId} · ${CowFormatters.formatFullDate(daily.date)}",
+                            text = "${batch?.batchCode ?: daily.batchId} · ${
+                                AppFormatter.formatDate(daily.date, cfg, DateStyle.MEDIUM)
+                            }",
                             style = FarmTheme.typography.sectionTitle,
                             color = FarmTheme.colors.ink
                         )
                         Text(
-                            text = "Dead ${daily.mortalityCount} · Cull ${daily.cullCount}" +
-                                (daily.tempC?.let { " · %.1f°C".format(it) } ?: ""),
+                            text = stringResource(
+                                R.string.poultry_dead_cull_fmt,
+                                AppFormatter.formatNumber(daily.mortalityCount, 0, cfg),
+                                AppFormatter.formatNumber(daily.cullCount, 0, cfg)
+                            ) + tempStr,
                             style = FarmTheme.typography.label,
                             color = FarmTheme.colors.inkMuted
                         )
                     }
                     Text(
-                        text = String.format(Locale.US, "%.1f kg", daily.feedKg),
+                        text = AppFormatter.formatFeed(daily.feedKg, state.feedUnit, cfg),
                         style = FarmTheme.typography.numericBody,
                         color = FarmTheme.colors.ink
                     )
@@ -203,21 +232,26 @@ private fun LazyListScope.poultryWeightsItems(state: PoultryHubUiState, actions:
         val curves = state.standardCurves.filter { it.strain.equals(activeSnap.batch.strain, true) }
             .sortedBy { it.dayOrWeek }
         item(key = "poultry_growth_chart") {
+            val cfg = FarmTheme.formatConfig
             val tableRows = batchWeighs.map { w ->
+                val dayLabel = stringResource(R.string.poultry_age_days, AppFormatter.formatNumber(w.ageDays, 0, cfg))
                 ChartTableRow(
-                    label = "Day ${w.ageDays} (${CowFormatters.formatShortDate(w.date)})",
-                    primaryValue = String.format(Locale.US, "%.0f g", w.avgWeightG),
-                    secondaryValue = w.fcrSoFar?.let { String.format(Locale.US, "FCR %.2f", it) }
+                    label = "$dayLabel (${AppFormatter.formatDate(w.date, cfg, DateStyle.SHORT)})",
+                    primaryValue = AppFormatter.formatWeight(w.avgWeightG / 1000.0, WeightUnit.G, cfg),
+                    secondaryValue = w.fcrSoFar?.let {
+                        stringResource(R.string.poultry_fcr_short, AppFormatter.formatNumber(it, 2, cfg))
+                    }
                 )
             }
             val chartTitle = stringResource(R.string.poultry_growth_chart_title)
             val avgHeader = stringResource(R.string.poultry_avg_weight_g)
+            val fcrHeader = stringResource(R.string.poultry_fcr_label)
             ChartCard(
                 title = "${activeSnap.batch.batchCode} · $chartTitle",
                 selectedPeriod = ChartPeriod.ALL,
                 onPeriodSelected = {},
                 periods = listOf(ChartPeriod.ALL),
-                onViewAsTableClick = { actions.onOpenTable(chartTitle, avgHeader, "FCR", tableRows) },
+                onViewAsTableClick = { actions.onOpenTable(chartTitle, avgHeader, fcrHeader, tableRows) },
                 insight = stringResource(R.string.poultry_growth_chart_insight, activeSnap.batch.strain)
             ) {
                 PoultryWeightVsStandardChart(weighings = batchWeighs, curves = curves)
@@ -225,24 +259,32 @@ private fun LazyListScope.poultryWeightsItems(state: PoultryHubUiState, actions:
         }
     }
     items(state.weighings.sortedByDescending { it.date }, key = { "pw_${it.id}" }) { w ->
+        val cfg = FarmTheme.formatConfig
         val batch = state.batches.firstOrNull { it.id == w.batchId }
+        val dayStr = stringResource(R.string.poultry_age_days, AppFormatter.formatNumber(w.ageDays, 0, cfg))
+        val unifStr = w.uniformityPct?.let {
+            " · ${stringResource(R.string.poultry_unif_short, AppFormatter.formatPercent(it, 0, cfg))}"
+        }.orEmpty()
         FarmCard(onClick = { actions.onBatchClick(w.batchId) }) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text(
-                        text = "${batch?.batchCode ?: w.batchId} · Day ${w.ageDays}",
+                        text = "${batch?.batchCode ?: w.batchId} · $dayStr",
                         style = FarmTheme.typography.sectionTitle,
                         color = FarmTheme.colors.ink
                     )
                     Text(
-                        text = "${w.sampleCount} birds · ${String.format(Locale.US, "%.1f kg", w.totalWeightKg)}" +
-                            (w.uniformityPct?.let { " · Unif ${String.format(Locale.US, "%.0f%%", it)}" } ?: ""),
+                        text = stringResource(
+                            R.string.poultry_sample_birds_fmt,
+                            AppFormatter.formatNumber(w.sampleCount, 0, cfg),
+                            AppFormatter.formatWeight(w.totalWeightKg, WeightUnit.KG, cfg)
+                        ) + unifStr,
                         style = FarmTheme.typography.label,
                         color = FarmTheme.colors.inkMuted
                     )
                 }
                 Text(
-                    text = String.format(Locale.US, "%.0f g", w.avgWeightG),
+                    text = AppFormatter.formatWeight(w.avgWeightG / 1000.0, WeightUnit.G, cfg),
                     style = FarmTheme.typography.numericBody,
                     color = FarmTheme.colors.ink
                 )
@@ -262,26 +304,35 @@ private fun LazyListScope.poultryEggsItems(state: PoultryHubUiState, actions: Po
     }
     if (state.eggRecords.isNotEmpty()) {
         item(key = "poultry_eggs_chart") {
+            val cfg = FarmTheme.formatConfig
             val dailyEggs = state.eggRecords.groupBy { it.date }.entries.sortedBy { it.key }
-            val labels = dailyEggs.map { CowFormatters.formatShortDate(it.key) }
+            val labels = dailyEggs.map { AppFormatter.formatDate(it.key, cfg, DateStyle.SHORT) }
             val totalLive = state.snapshots.sumOf { it.liveCount }.coerceAtLeast(1)
             val henDayVals = dailyEggs.map { (_, list) ->
                 list.sumOf { it.totalCount }.toDouble() * 100.0 / totalLive.toDouble()
             }
             val rows = dailyEggs.reversed().map { (d, list) ->
                 ChartTableRow(
-                    label = CowFormatters.formatFullDate(d),
-                    primaryValue = "${list.sumOf { it.totalCount }} eggs",
-                    secondaryValue = "${list.sumOf { it.traysSold ?: 0 }} trays"
+                    label = AppFormatter.formatDate(d, cfg, DateStyle.MEDIUM),
+                    primaryValue = stringResource(
+                        R.string.poultry_eggs_total_count_fmt,
+                        AppFormatter.formatNumber(list.sumOf { it.totalCount }, 0, cfg)
+                    ),
+                    secondaryValue = stringResource(
+                        R.string.poultry_trays_count_fmt,
+                        AppFormatter.formatNumber(list.sumOf { it.traysSold ?: 0 }, 0, cfg)
+                    )
                 )
             }
             val title = stringResource(R.string.poultry_hen_day_title)
+            val eggsHeader = stringResource(R.string.poultry_eggs_header)
+            val traysHeader = stringResource(R.string.poultry_trays_header)
             ChartCard(
                 title = title,
                 selectedPeriod = ChartPeriod.D30,
                 onPeriodSelected = {},
                 periods = listOf(ChartPeriod.D30),
-                onViewAsTableClick = { actions.onOpenTable(title, "Eggs", "Trays", rows) },
+                onViewAsTableClick = { actions.onOpenTable(title, eggsHeader, traysHeader, rows) },
                 insight = stringResource(R.string.poultry_hen_day_insight)
             ) {
                 VicoLineChart(
@@ -303,23 +354,31 @@ private fun LazyListScope.poultryEggsItems(state: PoultryHubUiState, actions: Po
         }
     } else {
         items(state.eggRecords.sortedByDescending { it.date }, key = { "pe_${it.id}" }) { rec ->
+            val cfg = FarmTheme.formatConfig
             val batch = state.batches.firstOrNull { it.id == rec.batchId }
             FarmCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text(
-                            text = "${batch?.batchCode ?: rec.batchId} · ${CowFormatters.formatFullDate(rec.date)}",
+                            text = "${batch?.batchCode ?: rec.batchId} · ${
+                                AppFormatter.formatDate(rec.date, cfg, DateStyle.MEDIUM)
+                            }",
                             style = FarmTheme.typography.sectionTitle,
                             color = FarmTheme.colors.ink
                         )
                         Text(
-                            text = "Good ${rec.goodCount} · Cracked ${rec.crackedCount} · Broken ${rec.brokenCount}",
+                            text = stringResource(
+                                R.string.poultry_eggs_summary_fmt,
+                                AppFormatter.formatNumber(rec.goodCount, 0, cfg),
+                                AppFormatter.formatNumber(rec.crackedCount, 0, cfg),
+                                AppFormatter.formatNumber(rec.brokenCount, 0, cfg)
+                            ),
                             style = FarmTheme.typography.label,
                             color = FarmTheme.colors.inkMuted
                         )
                     }
                     Text(
-                        text = rec.totalCount.toString(),
+                        text = AppFormatter.formatEggs(rec.totalCount, state.eggUnit, cfg),
                         style = FarmTheme.typography.numericBody,
                         color = FarmTheme.colors.ink
                     )
@@ -355,6 +414,7 @@ private fun LazyListScope.poultryHealthItems(state: PoultryHubUiState, actions: 
         }
     }
     items(state.healthEvents, key = { "ph_${it.id}" }) { ev ->
+        val cfg = FarmTheme.formatConfig
         val batch = state.batches.firstOrNull { it.id == ev.batchId }
         FarmCard {
             Row(
@@ -369,7 +429,9 @@ private fun LazyListScope.poultryHealthItems(state: PoultryHubUiState, actions: 
                         color = FarmTheme.colors.ink
                     )
                     Text(
-                        text = "${ev.type.name} · ${CowFormatters.formatFullDate(ev.date)}",
+                        text = "${stringResource(ev.type.labelRes())} · ${
+                            AppFormatter.formatDate(ev.date, cfg, DateStyle.MEDIUM)
+                        }",
                         style = FarmTheme.typography.label,
                         color = FarmTheme.colors.inkMuted
                     )
@@ -383,6 +445,7 @@ private fun LazyListScope.poultryHealthItems(state: PoultryHubUiState, actions: 
 private fun LazyListScope.poultryMoneyItems(state: PoultryHubUiState, actions: PoultryHubActions) {
     val pnl = state.projectPnl
     item(key = "poultry_money_pnl") {
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Text(
                 stringResource(R.string.pnl_statement_title),
@@ -393,17 +456,17 @@ private fun LazyListScope.poultryMoneyItems(state: PoultryHubUiState, actions: P
             Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
                 KpiTile(
                     label = stringResource(R.string.today_income_label),
-                    value = MoneyFormatter.format(pnl?.incomeMinor, state.currencyCode),
+                    value = AppFormatter.formatMoney(pnl?.incomeMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
                 KpiTile(
                     label = stringResource(R.string.pnl_operating_cost),
-                    value = MoneyFormatter.format(pnl?.expenseMinor, state.currencyCode),
+                    value = AppFormatter.formatMoney(pnl?.expenseMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
                 KpiTile(
                     label = stringResource(R.string.pnl_net_profit),
-                    value = MoneyFormatter.format(pnl?.netProfitMinor, state.currencyCode),
+                    value = AppFormatter.formatMoney(pnl?.netProfitMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -411,23 +474,26 @@ private fun LazyListScope.poultryMoneyItems(state: PoultryHubUiState, actions: P
     }
     if (state.monthlyTrend.isNotEmpty()) {
         item(key = "poultry_money_trend") {
-            val labels = state.monthlyTrend.map { it.yearMonth.takeLast(5) }
-            val inc = state.monthlyTrend.map { MoneyFormatter.toMajorDouble(it.incomeMinor, state.currencyCode) }
-            val cost = state.monthlyTrend.map { MoneyFormatter.toMajorDouble(it.costMinor, state.currencyCode) }
+            val cfg = FarmTheme.formatConfig
+            val labels = state.monthlyTrend.map { formatMonthShort(YearMonth.parse(it.yearMonth), cfg) }
+            val inc = state.monthlyTrend.map { poishaToDisplayMajor(it.incomeMinor, cfg) }
+            val cost = state.monthlyTrend.map { poishaToDisplayMajor(it.costMinor, cfg) }
             val rows = state.monthlyTrend.map {
                 ChartTableRow(
-                    it.yearMonth,
-                    MoneyFormatter.format(it.incomeMinor, state.currencyCode),
-                    MoneyFormatter.format(it.costMinor, state.currencyCode)
+                    formatMonthShort(YearMonth.parse(it.yearMonth), cfg),
+                    AppFormatter.formatMoney(it.incomeMinor, cfg),
+                    AppFormatter.formatMoney(it.costMinor, cfg)
                 )
             }
             val title = stringResource(R.string.pnl_monthly_trend)
+            val incomeHeader = stringResource(R.string.today_income_label)
+            val costHeader = stringResource(R.string.today_cost_label)
             ChartCard(
                 title = title,
                 selectedPeriod = ChartPeriod.Y1,
                 onPeriodSelected = {},
                 periods = listOf(ChartPeriod.Y1),
-                onViewAsTableClick = { actions.onOpenTable(title, "Income", "Cost", rows) },
+                onViewAsTableClick = { actions.onOpenTable(title, incomeHeader, costHeader, rows) },
                 insight = stringResource(R.string.pnl_monthly_insight)
             ) {
                 PairedColumnChart(labels = labels, primarySeries = inc, secondarySeries = cost)
@@ -436,6 +502,7 @@ private fun LazyListScope.poultryMoneyItems(state: PoultryHubUiState, actions: P
     }
     if (state.costBreakdown.isNotEmpty()) {
         item(key = "poultry_money_breakdown") {
+            val cfg = FarmTheme.formatConfig
             FarmCard {
                 Text(
                     stringResource(R.string.pnl_cost_breakdown),
@@ -444,7 +511,7 @@ private fun LazyListScope.poultryMoneyItems(state: PoultryHubUiState, actions: P
                 )
                 HorizontalBreakdownBars(
                     items = state.costBreakdown.map {
-                        Triple(it.category, it.totalMinor, MoneyFormatter.format(it.totalMinor, state.currencyCode))
+                        Triple(it.category, it.totalMinor, AppFormatter.formatMoney(it.totalMinor, cfg))
                     },
                     barColor = FarmTheme.projectAccent(ProjectModuleType.POULTRY).accent
                 )
@@ -455,6 +522,7 @@ private fun LazyListScope.poultryMoneyItems(state: PoultryHubUiState, actions: P
 
 private fun LazyListScope.poultryInsightsItems(state: PoultryHubUiState) {
     item(key = "poultry_insights_curves") {
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Text(
                 text = stringResource(R.string.poultry_standard_curves_title),
@@ -466,19 +534,25 @@ private fun LazyListScope.poultryInsightsItems(state: PoultryHubUiState) {
                     .filter { it.strain.equals(snap.batch.strain, true) }
                     .minByOrNull { kotlin.math.abs(it.dayOrWeek - snap.ageDays) }
                 Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+                val dayLabel =
+                    stringResource(R.string.poultry_age_days, AppFormatter.formatNumber(snap.ageDays, 0, cfg))
                 Text(
-                    text = "${snap.batch.batchCode} (${snap.batch.strain} · Day ${snap.ageDays})",
+                    text = "${snap.batch.batchCode} (${snap.batch.strain} · $dayLabel)",
                     style = FarmTheme.typography.label,
                     color = FarmTheme.colors.ink
                 )
-                val targetStr = target?.let { stringResource(R.string.poultry_standard_target_fmt, it.targetWeightG) }
-                    ?: MoneyFormatter.EM_DASH
-                val actualStr = snap.latestWeighing?.avgWeightG?.let { String.format(Locale.US, "%.0f g", it) }
-                    ?: MoneyFormatter.EM_DASH
+                val targetStr = target?.let {
+                    stringResource(
+                        R.string.poultry_standard_target_fmt,
+                        AppFormatter.formatWeight(it.targetWeightG / 1000.0, WeightUnit.G, cfg)
+                    )
+                } ?: AppFormatter.EM_DASH
+                val actualStr = snap.latestWeighing?.avgWeightG?.let {
+                    AppFormatter.formatWeight(it / 1000.0, WeightUnit.G, cfg)
+                } ?: AppFormatter.EM_DASH
+                val epefStr = AppFormatter.formatNumber(snap.epef, 0, cfg)
                 Text(
-                    text = "$actualStr vs $targetStr · EPEF ${snap.epef?.let {
-                        "%.0f".format(it)
-                    } ?: MoneyFormatter.EM_DASH}",
+                    text = stringResource(R.string.poultry_insights_vs_fmt, actualStr, targetStr, epefStr),
                     style = FarmTheme.typography.numericLabel,
                     color = FarmTheme.colors.inkMuted
                 )

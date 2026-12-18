@@ -223,4 +223,20 @@ object AppFormatter {
         val label = unitLabel ?: AppFormatterSupport.defaultFeedLabel(unit, config.isBangla)
         return "$num $label"
     }
+
+    fun formatPercent(
+        percent: Double?,
+        decimals: Int = 1,
+        config: FormatConfig,
+        trimTrailingZeros: Boolean = false
+    ): String {
+        if (percent == null || !percent.isFinite()) return EM_DASH
+        return "${formatNumber(percent, decimals = decimals, config = config, trimTrailingZeros = trimTrailingZeros)}%"
+    }
+
+    fun formatMoneyMajorForInput(poisha: Long?, config: FormatConfig): String {
+        if (poisha == null) return ""
+        val major = poishaToDisplayMajor(poisha, config)
+        return formatNumber(major, decimals = 2, config = config, southAsianGrouping = false, trimTrailingZeros = true)
+    }
 }

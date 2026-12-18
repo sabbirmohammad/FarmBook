@@ -28,7 +28,7 @@ data class ReminderRule(val key: String, val defaultIntervalDays: Int)
 /**
  * Dashboard widget metadata contributed by a project module.
  */
-data class DashboardWidget(val key: String, val title: String)
+data class DashboardWidget(val key: String, @StringRes val titleRes: Int)
 
 /**
  * Contract each farm project module (Cow, Poultry, Fish, Crop) implements per architecture section 3.

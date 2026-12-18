@@ -1,29 +1,39 @@
 package com.farmbook.app.feature.projects
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.units.AreaUnit
-import com.farmbook.app.core.common.units.UnitConversions
-import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.domain.formulas.FishFormulas
 import com.farmbook.app.domain.formulas.PoultryFormulas
+import com.farmbook.app.domain.model.Animal
+import com.farmbook.app.domain.model.AnimalAdgRank
+import com.farmbook.app.domain.model.BatchSnapshot
+import com.farmbook.app.domain.model.MilkRecord
 import com.farmbook.app.domain.model.Plot
+import com.farmbook.app.domain.model.PondSnapshot
 import com.farmbook.app.domain.model.Project
 import com.farmbook.app.domain.model.ProjectPnL
+import com.farmbook.app.domain.module.KpiDefinition
 import com.farmbook.app.domain.module.ProjectModuleRegistry
 import com.farmbook.app.domain.module.ProjectTab
 import com.farmbook.app.domain.repository.FarmModuleRepositories
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
+import com.farmbook.app.domain.repository.UserPreferences
 import com.farmbook.app.domain.repository.UserPreferencesRepository
+import com.farmbook.app.feature.common.labelRes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,8 +52,7 @@ data class ProjectHubUiState(
     val tabs: List<ProjectTab> = emptyList(),
     val selectedTabIndex: Int = 0,
     val kpis: List<HubKpiItem> = emptyList(),
-    val pnl: ProjectPnL? = null,
-    val currencyCode: String = "USD"
+    val pnl: ProjectPnL? = null
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -54,7 +63,8 @@ class ProjectHubViewModel @Inject constructor(
     private val financeRepository: FinanceRepository,
     private val modules: FarmModuleRepositories,
     private val moduleRegistry: ProjectModuleRegistry,
-    preferencesRepository: UserPreferencesRepository
+    preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<FarmBookRoute.ProjectHub>()
@@ -131,12 +141,10 @@ class ProjectHubViewModel @Inject constructor(
                     preferencesRepository.preferences,
                     selectedTabIndex
                 ) { pnl, metrics, prefs, tabIdx ->
-                    val currency = prefs.currencyCode
                     val kpiValues = buildHubKpis(
                         kpis = module.kpis,
                         pnl = pnl,
-                        currency = currency,
-                        areaUnit = prefs.areaUnit,
+                        prefs = prefs,
                         metrics = metrics
                     )
                     ProjectHubUiState(
@@ -145,8 +153,7 @@ class ProjectHubViewModel @Inject constructor(
                         tabs = module.tabs,
                         selectedTabIndex = tabIdx.coerceIn(0, (module.tabs.size - 1).coerceAtLeast(0)),
                         kpis = kpiValues,
-                        pnl = pnl,
-                        currencyCode = currency
+                        pnl = pnl
                     )
                 }
             }
@@ -158,32 +165,33 @@ class ProjectHubViewModel @Inject constructor(
         )
 
     private data class HubMetricsBundle(
-        val animals: List<com.farmbook.app.domain.model.Animal>,
-        val adgRanks: List<com.farmbook.app.domain.model.AnimalAdgRank>,
-        val milkRecords: List<com.farmbook.app.domain.model.MilkRecord>,
-        val poultrySnaps: List<com.farmbook.app.domain.model.BatchSnapshot>,
-        val fishSnaps: List<com.farmbook.app.domain.model.PondSnapshot>,
+        val animals: List<Animal>,
+        val adgRanks: List<AnimalAdgRank>,
+        val milkRecords: List<MilkRecord>,
+        val poultrySnaps: List<BatchSnapshot>,
+        val fishSnaps: List<PondSnapshot>,
         val cropPlots: List<Plot>
     )
 
     private fun buildHubKpis(
-        kpis: List<com.farmbook.app.domain.module.KpiDefinition>,
+        kpis: List<KpiDefinition>,
         pnl: ProjectPnL,
-        currency: String,
-        areaUnit: AreaUnit,
+        prefs: UserPreferences,
         metrics: HubMetricsBundle
     ): List<HubKpiItem> {
+        val isBangla = appContext.resources.configuration.locales[0]?.language == "bn"
+        val cfg = prefs.toFormatConfig(isBangla)
         val map = buildMap {
-            putAll(buildCowAndPoultryKpis(metrics))
-            putAll(buildFishAndCropKpis(metrics, areaUnit))
-            put("profit", MoneyFormatter.format(pnl.netProfitMinor, currency))
-            put("margin", MoneyFormatter.format(pnl.netProfitMinor, currency))
-            put("cost", MoneyFormatter.format(pnl.expenseMinor + pnl.labourMinor, currency))
+            putAll(buildCowAndPoultryKpis(metrics, cfg))
+            putAll(buildFishAndCropKpis(metrics, prefs.areaUnit, cfg))
+            put("profit", AppFormatter.formatMoney(pnl.netProfitMinor, cfg))
+            put("margin", AppFormatter.formatMoney(pnl.netProfitMinor, cfg))
+            put("cost", AppFormatter.formatMoney(pnl.expenseMinor + pnl.labourMinor, cfg))
         }
-        return kpis.map { def -> HubKpiItem(def.key, def.labelRes, map[def.key] ?: MoneyFormatter.EM_DASH) }
+        return kpis.map { def -> HubKpiItem(def.key, def.labelRes, map[def.key] ?: AppFormatter.EM_DASH) }
     }
 
-    private fun buildCowAndPoultryKpis(metrics: HubMetricsBundle): Map<String, String> {
+    private fun buildCowAndPoultryKpis(metrics: HubMetricsBundle, cfg: FormatConfig): Map<String, String> {
         val todayMilk = metrics.milkRecords.filter { it.date == today }.sumOf { it.totalLitres }
         val validAdg = metrics.adgRanks.mapNotNull { it.adgKgPerDay }
         val avgAdg = validAdg.takeIf { it.isNotEmpty() }?.average()
@@ -191,36 +199,67 @@ class ProjectHubViewModel @Inject constructor(
         val avgLivability = metrics.poultrySnaps.mapNotNull { it.livabilityPct }.takeIf { it.isNotEmpty() }?.average()
         val avgFcr = metrics.poultrySnaps.mapNotNull { it.fcr }.takeIf { it.isNotEmpty() }?.average()
         return mapOf(
-            "animals" to metrics.animals.size.toString(),
+            "animals" to AppFormatter.formatNumber(metrics.animals.size, decimals = 0, config = cfg),
             "milk_today" to if (metrics.milkRecords.isEmpty()) {
-                MoneyFormatter.EM_DASH
+                AppFormatter.EM_DASH
             } else {
-                String.format(Locale.US, "%.1f L", todayMilk)
+                appContext.getString(
+                    R.string.cow_milk_litre_fmt,
+                    AppFormatter.formatNumber(todayMilk, decimals = 1, config = cfg)
+                )
             },
-            "avg_adg" to (avgAdg?.let { String.format(Locale.US, "%.2f kg/d", it) } ?: MoneyFormatter.EM_DASH),
-            "live_birds" to if (metrics.poultrySnaps.isEmpty()) MoneyFormatter.EM_DASH else totalLiveBirds.toString(),
-            "livability" to (avgLivability?.let { String.format(Locale.US, "%.1f%%", it) } ?: MoneyFormatter.EM_DASH),
-            "fcr" to (avgFcr?.let { String.format(Locale.US, "%.2f", it) } ?: MoneyFormatter.EM_DASH)
+            "avg_adg" to (
+                avgAdg?.let {
+                    appContext.getString(
+                        R.string.cow_adg_kg_per_day_fmt,
+                        AppFormatter.formatNumber(it, decimals = 2, config = cfg, southAsianGrouping = false)
+                    )
+                } ?: AppFormatter.EM_DASH
+                ),
+            "live_birds" to if (metrics.poultrySnaps.isEmpty()) {
+                AppFormatter.EM_DASH
+            } else {
+                AppFormatter.formatNumber(totalLiveBirds, decimals = 0, config = cfg)
+            },
+            "livability" to (
+                avgLivability?.let {
+                    AppFormatter.formatPercent(it, decimals = 1, config = cfg)
+                } ?: AppFormatter.EM_DASH
+                ),
+            "fcr" to (
+                avgFcr?.let {
+                    AppFormatter.formatNumber(it, decimals = 2, config = cfg, southAsianGrouping = false)
+                } ?: AppFormatter.EM_DASH
+                )
         )
     }
 
-    private fun buildFishAndCropKpis(metrics: HubMetricsBundle, areaUnit: AreaUnit): Map<String, String> {
+    private fun buildFishAndCropKpis(
+        metrics: HubMetricsBundle,
+        areaUnit: AreaUnit,
+        cfg: FormatConfig
+    ): Map<String, String> {
         val totalBiomass = metrics.fishSnaps.sumOf { it.biomassKg }
         val avgSurvival = metrics.fishSnaps.mapNotNull { it.survivalPct }.takeIf { it.isNotEmpty() }?.average()
-        val totalAreaDisplay = UnitConversions.areaFromSqm(metrics.cropPlots.sumOf { it.areaSqm }, areaUnit)
+        val totalSqm = metrics.cropPlots.sumOf { it.areaSqm }
+        val kgLabel = appContext.getString(R.string.unit_weight_kg)
+        val areaLabel = appContext.getString(areaUnit.labelRes())
         return mapOf(
-            "ponds" to metrics.fishSnaps.size.toString(),
+            "ponds" to AppFormatter.formatNumber(metrics.fishSnaps.size, decimals = 0, config = cfg),
             "biomass" to if (metrics.fishSnaps.isEmpty()) {
-                MoneyFormatter.EM_DASH
+                AppFormatter.EM_DASH
             } else {
-                String.format(Locale.US, "%.1f kg", totalBiomass)
+                AppFormatter.formatWeight(totalBiomass, WeightUnit.KG, cfg, kgLabel)
             },
-            "survival" to (avgSurvival?.let { String.format(Locale.US, "%.0f%%", it) } ?: MoneyFormatter.EM_DASH),
-            "plots" to metrics.cropPlots.size.toString(),
+            "survival" to (
+                avgSurvival?.let { AppFormatter.formatPercent(it, decimals = 0, config = cfg) }
+                    ?: AppFormatter.EM_DASH
+                ),
+            "plots" to AppFormatter.formatNumber(metrics.cropPlots.size, decimals = 0, config = cfg),
             "area" to if (metrics.cropPlots.isEmpty()) {
-                MoneyFormatter.EM_DASH
+                AppFormatter.EM_DASH
             } else {
-                String.format(Locale.US, "%.1f %s", totalAreaDisplay, areaUnit.symbol)
+                AppFormatter.formatArea(totalSqm, areaUnit, cfg, areaLabel)
             }
         )
     }

@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.farmbook.app.R
 import com.farmbook.app.domain.formulas.ReminderEvaluator
+import com.farmbook.app.domain.formulas.ReminderLabels
 import com.farmbook.app.domain.formulas.ReminderSnapshotInput
 import com.farmbook.app.domain.repository.FarmModuleRepositories
 import com.farmbook.app.domain.repository.FarmRepository
@@ -44,8 +46,12 @@ class ReminderWorker @AssistedInject constructor(
         val fishWaters = projects.flatMap { modules.fishCare.observeProjectWaterQualities(it.id).first() }
         val cropActs = projects.flatMap { modules.crop.observeProjectActivities(it.id).first() }
 
+        val isBangla = applicationContext.resources.configuration.locales[0]?.language == "bn"
+        val fmtCfg = prefs.toFormatConfig(isBangla)
+        val labels = localizedReminderLabels()
+
         val notices = ReminderEvaluator.evaluateReminders(
-            ReminderSnapshotInput(
+            input = ReminderSnapshotInput(
                 today = LocalDate.now(),
                 weighIntervalDays = prefs.reminderWeighIntervalDays,
                 projects = projects,
@@ -60,7 +66,9 @@ class ReminderWorker @AssistedInject constructor(
                 fishPonds = fishPonds,
                 fishWaters = fishWaters,
                 cropActivities = cropActs
-            )
+            ),
+            formatConfig = fmtCfg,
+            labels = labels
         )
         notices.take(5).forEachIndexed { idx, notice ->
             FarmNotificationHelper.postNotification(
@@ -74,5 +82,31 @@ class ReminderWorker @AssistedInject constructor(
             )
         }
         return Result.success()
+    }
+
+    private fun localizedReminderLabels(): ReminderLabels {
+        val ctx = applicationContext
+        return ReminderLabels(
+            defaultCowFarmName = ctx.getString(R.string.onboarding_cow_title),
+            weighTitle = { ctx.getString(R.string.notif_weigh_title_fmt, it) },
+            weighBody = { count, days -> ctx.getString(R.string.notif_weigh_body_fmt, count, days) },
+            calvingTitle = { ctx.getString(R.string.notif_calving_title_fmt, it) },
+            calvingBody = ctx.getString(R.string.notif_calving_body),
+            cowVacTitle = { ctx.getString(R.string.notif_cow_vac_title_fmt, it) },
+            scheduledOnBody = { ctx.getString(R.string.notif_scheduled_on_fmt, it) },
+            batchReadyTitle = { code, days -> ctx.getString(R.string.notif_batch_ready_title_fmt, code, days) },
+            batchReadyBody = ctx.getString(R.string.notif_batch_ready_body),
+            poultryVacTitle = { ctx.getString(R.string.notif_poultry_vac_title_fmt, it) },
+            waterAlertTitle = { ctx.getString(R.string.notif_water_alert_title_fmt, it) },
+            waterAlertBody = ctx.getString(R.string.notif_water_alert_body),
+            phiTitle = { ctx.getString(R.string.notif_phi_title_fmt, it) },
+            phiBody = { ctx.getString(R.string.notif_phi_body_fmt, it) },
+            lowStockTitle = { ctx.getString(R.string.notif_low_stock_title_fmt, it) },
+            lowStockBody = { qty, unit -> ctx.getString(R.string.notif_low_stock_body_fmt, qty, unit) },
+            dueTasksTitle = { count, countStr ->
+                ctx.resources.getQuantityString(R.plurals.plural_tasks_due_today, count, countStr)
+            },
+            dueTasksBody = ctx.getString(R.string.notif_due_tasks_body)
+        )
     }
 }

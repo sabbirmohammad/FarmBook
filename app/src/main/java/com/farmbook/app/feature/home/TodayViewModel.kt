@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.farmbook.app.core.designsystem.component.DeltaDirection
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
+import com.farmbook.app.domain.model.ProjectStatus
 import com.farmbook.app.domain.model.TaskItem
 import com.farmbook.app.domain.model.TaskStatus
 import com.farmbook.app.domain.repository.CowCareRepository
@@ -16,7 +18,6 @@ import com.farmbook.app.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,13 +34,22 @@ data class TodayProjectSummary(
     val name: String,
     val type: ProjectModuleType,
     val netProfitMinor: Long,
-    val deltaText: String?,
+    val deltaMinor: Long?,
     val deltaDirection: DeltaDirection,
     val sparklinePoints: List<Float>,
     val isActive: Boolean
 )
 
-data class TodayAlert(val id: String, val kind: TodayAlertKind, val param1: String, val param2: String = "")
+data class TodayAlert(
+    val id: String,
+    val kind: TodayAlertKind,
+    val param1: String,
+    val param2: String = "",
+    val int1: Int = 0,
+    val int2: Int = 0,
+    val double1: Double = 0.0,
+    val date1: LocalDate? = null
+)
 
 enum class TodayAlertKind {
     LOW_STOCK,
@@ -51,8 +60,7 @@ enum class TodayAlertKind {
 data class TodayUiState(
     val isLoading: Boolean = true,
     val farmName: String = "",
-    val dateLabel: String = "",
-    val currencyCode: String = "USD",
+    val date: LocalDate = LocalDate.now(),
     val monthNetProfitMinor: Long = 0L,
     val monthIncomeMinor: Long = 0L,
     val monthCostMinor: Long = 0L,
@@ -77,7 +85,6 @@ class TodayViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val today: LocalDate = LocalDate.now()
-    private val dateFormatter = DateTimeFormatter.ofPattern("EEE, d MMM")
 
     private val cowAlertsFlow: Flow<List<TodayAlert>> = farmRepository.observeAllProjects()
         .combine(preferencesRepository.preferences) { projects, prefs ->
@@ -100,8 +107,9 @@ class TodayViewModel @Inject constructor(
                                     TodayAlert(
                                         id = "overdue-${proj.id}",
                                         kind = TodayAlertKind.OVERDUE_WEIGHING,
-                                        param1 = overdue.size.toString(),
-                                        param2 = intervalDays.toString()
+                                        param1 = proj.name,
+                                        int1 = overdue.size,
+                                        int2 = intervalDays
                                     )
                                 )
                             }
@@ -110,13 +118,13 @@ class TodayViewModel @Inject constructor(
                                 val safeDate = ev.date.plusDays(milkDays.toLong())
                                 if (milkDays > 0 && !safeDate.isBefore(today)) {
                                     val animal = animalNames[ev.animalId]
-                                    val label = animal?.name?.ifBlank { animal.tag } ?: animal?.tag ?: ""
+                                    val label = animal?.name?.ifBlank { animal.tag } ?: animal?.tag.orEmpty()
                                     add(
                                         TodayAlert(
                                             id = "withdrawal-${ev.id}",
                                             kind = TodayAlertKind.MILK_WITHDRAWAL,
                                             param1 = label,
-                                            param2 = safeDate.format(DateTimeFormatter.ofPattern("d MMM"))
+                                            date1 = safeDate
                                         )
                                     )
                                 }
@@ -137,7 +145,8 @@ class TodayViewModel @Inject constructor(
                 id = "stock-${bal.item.id}",
                 kind = TodayAlertKind.LOW_STOCK,
                 param1 = bal.item.name,
-                param2 = "${bal.onHandQty.toInt()} ${bal.item.unit}"
+                param2 = bal.item.unit,
+                double1 = bal.onHandQty
             )
         }
         stockAlerts + cowAlerts
@@ -148,8 +157,8 @@ class TodayViewModel @Inject constructor(
         farmRepository.observeAllProjects(),
         financeRepository.observeAllEntries(),
         farmRepository.observeAllTasks(),
-        combine(preferencesRepository.preferences, allAlertsFlow) { p, a -> p to a }
-    ) { farm, projects, entries, tasks, (prefs, alerts) ->
+        allAlertsFlow
+    ) { farm, projects, entries, tasks, alerts ->
         val thisMonth = YearMonth.from(today)
         val lastMonth = thisMonth.minusMonths(1)
         val thisMonthEntries = entries.filter { YearMonth.from(it.date) == thisMonth }
@@ -192,18 +201,10 @@ class TodayViewModel @Inject constructor(
                 name = proj.name,
                 type = proj.type,
                 netProfitMinor = pNet,
-                deltaText = if (projLastEntries.isEmpty() &&
-                    projMonthEntries.isEmpty()
-                ) {
-                    null
-                } else if (delta >= 0) {
-                    "+${delta / 100}"
-                } else {
-                    "${delta / 100}"
-                },
+                deltaMinor = if (projLastEntries.isEmpty() && projMonthEntries.isEmpty()) null else delta,
                 deltaDirection = dir,
                 sparklinePoints = sparkline,
-                isActive = proj.status.name == "ACTIVE"
+                isActive = proj.status == ProjectStatus.ACTIVE
             )
         }
 
@@ -213,8 +214,7 @@ class TodayViewModel @Inject constructor(
         TodayUiState(
             isLoading = false,
             farmName = farm?.name.orEmpty(),
-            dateLabel = today.format(dateFormatter),
-            currencyCode = farm?.currency ?: prefs.currencyCode,
+            date = today,
             monthNetProfitMinor = monthNet,
             monthIncomeMinor = monthIncome,
             monthCostMinor = monthCost,
@@ -226,7 +226,7 @@ class TodayViewModel @Inject constructor(
             topInsightNetMinor = topProj?.netProfitMinor?.takeIf { thisMonthEntries.isNotEmpty() },
             showStarterChecklist = entries.isEmpty() && tasks.isEmpty()
         )
-    }.map { it }.stateIn(
+    }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = TodayUiState(isLoading = true)
@@ -244,10 +244,7 @@ class TodayViewModel @Inject constructor(
         }
     }
 
-    private fun build14DaySparkline(
-        entries: List<com.farmbook.app.domain.model.LedgerEntry>,
-        today: LocalDate
-    ): List<Float> {
+    private fun build14DaySparkline(entries: List<LedgerEntry>, today: LocalDate): List<Float> {
         var cumulative = 0L
         val byDate = entries.groupBy { it.date }
         return (13 downTo 0).map { daysAgo ->

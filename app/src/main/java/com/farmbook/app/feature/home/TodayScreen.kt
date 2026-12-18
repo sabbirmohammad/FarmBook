@@ -26,14 +26,11 @@ import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,25 +42,26 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
 import com.farmbook.app.core.designsystem.component.AnimatedDeltaPill
 import com.farmbook.app.core.designsystem.component.DeltaDirection
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
+import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.component.OfflineChip
 import com.farmbook.app.core.designsystem.component.ProjectCard
 import com.farmbook.app.core.designsystem.component.SkeletonLoadingList
-import com.farmbook.app.core.designsystem.component.showUndoSnackbar
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.model.TaskItem
+import java.time.LocalDate
 import kotlin.math.max
-import kotlinx.coroutines.launch
 
 @Composable
 fun TodayRoute(
-    snackbarHostState: SnackbarHostState,
     onProjectClick: (String) -> Unit,
     onCreateProjectClick: () -> Unit,
     onQuickAddClick: () -> Unit,
@@ -72,7 +70,7 @@ fun TodayRoute(
     viewModel: TodayViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val snackbar = LocalFarmSnackbar.current
     val completedMsg = stringResource(R.string.today_task_completed)
     val undoLabel = stringResource(R.string.action_undo)
 
@@ -82,13 +80,12 @@ fun TodayRoute(
         onCreateProjectClick = onCreateProjectClick,
         onCompleteTask = { taskId ->
             viewModel.completeTask(taskId)
-            scope.launch {
-                snackbarHostState.showUndoSnackbar(
-                    message = completedMsg,
-                    undoLabel = undoLabel,
-                    onUndo = { viewModel.reopenTask(taskId) }
-                )
-            }
+            snackbar?.show(
+                message = completedMsg,
+                tone = FarmSnackbarTone.DEFAULT,
+                actionLabel = undoLabel,
+                onAction = { viewModel.reopenTask(taskId) }
+            )
         },
         onQuickAddClick = onQuickAddClick,
         onChecklistWorkersClick = onChecklistWorkersClick,
@@ -106,6 +103,7 @@ fun TodayScreen(
     onChecklistWorkersClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val cfg = FarmTheme.formatConfig
     if (state.isLoading) {
         SkeletonLoadingList(modifier = modifier.fillMaxSize().background(FarmTheme.colors.bg))
         return
@@ -121,7 +119,7 @@ fun TodayScreen(
         item(key = "header") {
             TodayHeader(
                 farmName = state.farmName.ifBlank { stringResource(R.string.app_name) },
-                dateLabel = state.dateLabel
+                dateLabel = AppFormatter.formatDate(state.date, cfg, DateStyle.WEEKDAY_SHORT)
             )
         }
 
@@ -157,19 +155,14 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
                     ) {
                         items(state.projects, key = { it.id }) { proj ->
-                            val formattedProfit = MoneyFormatter.format(proj.netProfitMinor, state.currencyCode)
                             ProjectCard(
                                 name = proj.name,
                                 type = proj.type,
                                 kpiLabel = stringResource(R.string.today_net_profit_label),
-                                kpiValue = formattedProfit,
+                                kpiValue = AppFormatter.formatMoney(proj.netProfitMinor, cfg),
                                 sparklinePoints = proj.sparklinePoints,
-                                deltaText = proj.deltaText?.let {
-                                    MoneyFormatter.format(
-                                        amountMinor = (it.toLongOrNull() ?: 0L) * 100L,
-                                        currencyCode = state.currencyCode,
-                                        showSign = true
-                                    )
+                                deltaText = proj.deltaMinor?.let {
+                                    AppFormatter.formatMoney(it, cfg, showSign = true)
                                 },
                                 deltaDirection = proj.deltaDirection,
                                 isActive = proj.isActive,
@@ -211,7 +204,6 @@ fun TodayScreen(
             InsightCard(
                 projectName = state.topInsightProjectName,
                 netMinor = state.topInsightNetMinor,
-                currencyCode = state.currencyCode,
                 modifier = Modifier.padding(horizontal = FarmTheme.spacing.screenPadding)
             )
         }
@@ -257,6 +249,7 @@ private fun TodayHeader(farmName: String, dateLabel: String) {
 
 @Composable
 private fun FarmProfitCard(state: TodayUiState, modifier: Modifier = Modifier) {
+    val cfg = FarmTheme.formatConfig
     val deltaMinor = state.monthNetProfitMinor - state.prevMonthNetProfitMinor
     val dir = when {
         deltaMinor > 0L -> DeltaDirection.GAIN
@@ -265,9 +258,9 @@ private fun FarmProfitCard(state: TodayUiState, modifier: Modifier = Modifier) {
     }
     val hasHistory = state.monthIncomeMinor != 0L || state.monthCostMinor != 0L || state.prevMonthNetProfitMinor != 0L
     val heroValue = if (state.monthIncomeMinor == 0L && state.monthCostMinor == 0L) {
-        MoneyFormatter.EM_DASH
+        AppFormatter.EM_DASH
     } else {
-        MoneyFormatter.format(state.monthNetProfitMinor, state.currencyCode)
+        AppFormatter.formatMoney(state.monthNetProfitMinor, cfg)
     }
 
     FarmCard(modifier = modifier.fillMaxWidth()) {
@@ -291,7 +284,7 @@ private fun FarmProfitCard(state: TodayUiState, modifier: Modifier = Modifier) {
                 if (hasHistory) {
                     Spacer(modifier = Modifier.height(6.dp))
                     AnimatedDeltaPill(
-                        text = MoneyFormatter.format(deltaMinor, state.currencyCode, showSign = true),
+                        text = AppFormatter.formatMoney(deltaMinor, cfg, showSign = true),
                         direction = dir,
                         caption = stringResource(R.string.today_vs_last_month)
                     )
@@ -299,15 +292,15 @@ private fun FarmProfitCard(state: TodayUiState, modifier: Modifier = Modifier) {
             }
             MiniIncomeCostColumns(
                 incomeMinor = state.monthIncomeMinor,
-                costMinor = state.monthCostMinor,
-                currencyCode = state.currencyCode
+                costMinor = state.monthCostMinor
             )
         }
     }
 }
 
 @Composable
-private fun MiniIncomeCostColumns(incomeMinor: Long, costMinor: Long, currencyCode: String) {
+private fun MiniIncomeCostColumns(incomeMinor: Long, costMinor: Long) {
+    val cfg = FarmTheme.formatConfig
     val maxVal = max(incomeMinor, costMinor).coerceAtLeast(1L).toFloat()
     val incomeFraction = (incomeMinor.toFloat() / maxVal).coerceIn(0.08f, 1f)
     val costFraction = (costMinor.toFloat() / maxVal).coerceIn(0.08f, 1f)
@@ -326,7 +319,7 @@ private fun MiniIncomeCostColumns(incomeMinor: Long, costMinor: Long, currencyCo
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = MoneyFormatter.formatCompact(incomeMinor, currencyCode),
+                text = AppFormatter.formatMoneyCompact(incomeMinor, cfg),
                 style = FarmTheme.typography.caption,
                 color = FarmTheme.colors.inkMuted
             )
@@ -346,7 +339,7 @@ private fun MiniIncomeCostColumns(incomeMinor: Long, costMinor: Long, currencyCo
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = MoneyFormatter.formatCompact(costMinor, currencyCode),
+                text = AppFormatter.formatMoneyCompact(costMinor, cfg),
                 style = FarmTheme.typography.caption,
                 color = FarmTheme.colors.inkMuted
             )
@@ -405,6 +398,7 @@ private fun ChecklistActionRow(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun DueTasksSection(tasks: List<TaskItem>, onCompleteTask: (String) -> Unit, modifier: Modifier = Modifier) {
+    val cfg = FarmTheme.formatConfig
     FarmCard(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.today_due_heading),
@@ -443,7 +437,7 @@ private fun DueTasksSection(tasks: List<TaskItem>, onCompleteTask: (String) -> U
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = task.title, style = FarmTheme.typography.body, color = FarmTheme.colors.ink)
                         Text(
-                            text = task.dueAt.toString(),
+                            text = AppFormatter.formatDate(task.dueAt, cfg, DateStyle.MEDIUM),
                             style = FarmTheme.typography.caption,
                             color = FarmTheme.colors.inkMuted
                         )
@@ -456,6 +450,7 @@ private fun DueTasksSection(tasks: List<TaskItem>, onCompleteTask: (String) -> U
 
 @Composable
 private fun AlertsSection(alerts: List<TodayAlert>, modifier: Modifier = Modifier) {
+    val cfg = FarmTheme.formatConfig
     FarmCard(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.today_alerts_heading),
@@ -472,18 +467,24 @@ private fun AlertsSection(alerts: List<TodayAlert>, modifier: Modifier = Modifie
         } else {
             alerts.forEach { alert ->
                 val text = when (alert.kind) {
-                    TodayAlertKind.LOW_STOCK ->
-                        stringResource(R.string.today_alert_low_stock, alert.param1, alert.param2, "")
+                    TodayAlertKind.LOW_STOCK -> stringResource(
+                        R.string.today_alert_low_stock,
+                        alert.param1,
+                        AppFormatter.formatNumber(alert.double1, 1, cfg, trimTrailingZeros = true),
+                        alert.param2
+                    )
 
-                    TodayAlertKind.OVERDUE_WEIGHING ->
-                        stringResource(
-                            R.string.today_alert_overdue_weighing,
-                            alert.param1.toIntOrNull() ?: 0,
-                            alert.param2.toIntOrNull() ?: 14
-                        )
+                    TodayAlertKind.OVERDUE_WEIGHING -> stringResource(
+                        R.string.today_alert_overdue_weighing,
+                        AppFormatter.formatNumber(alert.int1, 0, cfg),
+                        AppFormatter.formatNumber(alert.int2, 0, cfg)
+                    )
 
-                    TodayAlertKind.MILK_WITHDRAWAL ->
-                        stringResource(R.string.today_alert_withdrawal, alert.param1, alert.param2)
+                    TodayAlertKind.MILK_WITHDRAWAL -> stringResource(
+                        R.string.today_alert_withdrawal,
+                        alert.param1,
+                        AppFormatter.formatDate(alert.date1, cfg, DateStyle.SHORT)
+                    )
                 }
                 Row(
                     modifier = Modifier
@@ -506,7 +507,8 @@ private fun AlertsSection(alerts: List<TodayAlert>, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun InsightCard(projectName: String?, netMinor: Long?, currencyCode: String, modifier: Modifier = Modifier) {
+private fun InsightCard(projectName: String?, netMinor: Long?, modifier: Modifier = Modifier) {
+    val cfg = FarmTheme.formatConfig
     FarmCard(
         modifier = modifier.fillMaxWidth(),
         containerColor = FarmTheme.colors.surfaceAlt
@@ -530,7 +532,7 @@ private fun InsightCard(projectName: String?, netMinor: Long?, currencyCode: Str
                     stringResource(
                         R.string.today_insight_top_project,
                         projectName,
-                        MoneyFormatter.format(netMinor, currencyCode)
+                        AppFormatter.formatMoney(netMinor, cfg)
                     )
                 } else {
                     stringResource(R.string.today_insight_empty)
@@ -549,7 +551,7 @@ private fun TodayScreenPreview() {
             state = TodayUiState(
                 isLoading = false,
                 farmName = "Green Meadow Farm",
-                dateLabel = "Thu, 17 Dec",
+                date = LocalDate.of(2026, 12, 17),
                 monthNetProfitMinor = 184_000L,
                 monthIncomeMinor = 320_000L,
                 monthCostMinor = 136_000L,
@@ -560,7 +562,7 @@ private fun TodayScreenPreview() {
                         name = "Dairy Barn",
                         type = ProjectModuleType.COW,
                         netProfitMinor = 120_000L,
-                        deltaText = "12000",
+                        deltaMinor = 12_000L,
                         deltaDirection = DeltaDirection.GAIN,
                         sparklinePoints = listOf(1f, 2f, 4f, 3f, 5f, 7f),
                         isActive = true

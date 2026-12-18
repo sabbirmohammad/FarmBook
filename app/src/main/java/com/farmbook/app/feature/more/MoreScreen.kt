@@ -17,10 +17,8 @@ import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -33,6 +31,8 @@ import com.farmbook.app.BuildConfig
 import com.farmbook.app.R
 import com.farmbook.app.core.designsystem.component.CollapsingAccentTopBar
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
+import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.repository.DemoSeedProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,7 +51,6 @@ class MoreViewModel @Inject constructor(private val demoSeedProvider: DemoSeedPr
 
 @Composable
 fun MoreRoute(
-    snackbarHostState: SnackbarHostState,
     onOpenReports: () -> Unit,
     onOpenWorkers: () -> Unit,
     onOpenInventory: () -> Unit,
@@ -61,7 +60,7 @@ fun MoreRoute(
     modifier: Modifier = Modifier,
     viewModel: MoreViewModel = hiltViewModel()
 ) {
-    val scope = rememberCoroutineScope()
+    val snackbar = LocalFarmSnackbar.current
     val demoMsg = stringResource(R.string.more_demo_loaded)
 
     Column(
@@ -97,7 +96,7 @@ fun MoreRoute(
                 item {
                     MoreMenuRow(Icons.Rounded.BugReport, stringResource(R.string.more_load_demo)) {
                         viewModel.loadDemoData {
-                            scope.launch { snackbarHostState.showSnackbar(demoMsg) }
+                            snackbar?.show(demoMsg, FarmSnackbarTone.SUCCESS)
                         }
                     }
                 }

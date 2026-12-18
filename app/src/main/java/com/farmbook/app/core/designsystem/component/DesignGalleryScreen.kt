@@ -46,13 +46,16 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
 import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
 import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.common.format.formatSignedWeightDelta
+import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.icon.ProjectGlyph
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+import java.time.LocalDate
 import java.util.Locale
-import kotlin.math.abs
 
 /**
  * Hidden gallery screen inspecting every Field Instrument token and component in light/dark/high-sun/200% font.
@@ -204,22 +207,22 @@ private fun DesignGalleryContent(
                     onDragFinished = { demoDeltaVisible = true }
                 )
                 AnimatedVisibility(visible = demoDeltaVisible) {
+                    val cfg = FarmTheme.formatConfig
                     val delta = demoWeightKg - 309.0
                     val dir = when {
                         delta > 0.05 -> DeltaDirection.GAIN
                         delta < -0.05 -> DeltaDirection.LOSS
                         else -> DeltaDirection.NEUTRAL
                     }
-                    val sign = if (delta > 0) {
-                        "+"
-                    } else if (delta < 0) {
-                        "-"
-                    } else {
-                        ""
-                    }
-                    val deltaLabel = "$sign${String.format(Locale.US, "%.1f", abs(delta))} kg"
+                    val weightUnit = if (demoWeightUnit == TapeUnit.Lb) WeightUnit.LB else WeightUnit.KG
+                    val deltaLabel = formatSignedWeightDelta(delta, weightUnit, cfg).orEmpty()
+                    val prevDateLabel = AppFormatter.formatDate(LocalDate.of(2026, 11, 12), cfg, DateStyle.SHORT)
                     Row(modifier = Modifier.padding(top = FarmTheme.spacing.xs)) {
-                        DeltaPill(text = deltaLabel, direction = dir, caption = "vs 12 Nov")
+                        DeltaPill(
+                            text = deltaLabel,
+                            direction = dir,
+                            caption = stringResource(R.string.today_vs_prev_short, prevDateLabel)
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))

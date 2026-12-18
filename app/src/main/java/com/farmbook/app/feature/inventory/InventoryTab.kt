@@ -1,10 +1,8 @@
 package com.farmbook.app.feature.inventory
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -38,26 +35,37 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.common.format.filterDecimalInput
 import com.farmbook.app.core.designsystem.component.EmptyState
-import com.farmbook.app.core.designsystem.component.FarmBottomSheet
 import com.farmbook.app.core.designsystem.component.FarmCard
-import com.farmbook.app.core.designsystem.component.PrimaryButton
+import com.farmbook.app.core.designsystem.component.FarmSheet
+import com.farmbook.app.core.designsystem.component.FarmSheetDetent
+import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
+import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.model.InventoryBalance
 import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.InventoryItem
 import com.farmbook.app.domain.model.StockReason
-import java.util.Locale
+import com.farmbook.app.feature.common.labelRes
 
 @Composable
 fun InventoryTabRoute(viewModel: InventoryViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val cfg = FarmTheme.formatConfig
+    val snackbar = LocalFarmSnackbar.current
+    val savedMsg = stringResource(R.string.inv_saved_msg)
+
     InventoryTabContent(
         state = state,
+        cfg = cfg,
         onAddItem = viewModel::addItem,
         onRecordMovement = { item, projectId, qty, unitCost, reason ->
-            viewModel.recordMovement(item, projectId, qty, unitCost, reason, state.currencyCode)
+            viewModel.recordMovement(item, projectId, qty, unitCost, reason, cfg)
+            snackbar?.show(savedMsg, FarmSnackbarTone.SUCCESS)
         }
     )
 }
@@ -65,6 +73,7 @@ fun InventoryTabRoute(viewModel: InventoryViewModel = hiltViewModel()) {
 @Composable
 fun InventoryTabContent(
     state: InventoryUiState,
+    cfg: FormatConfig = FarmTheme.formatConfig,
     onAddItem: (String, InventoryCategory, String, String) -> Unit,
     onRecordMovement: (InventoryItem, String?, String, String, StockReason) -> Unit
 ) {
@@ -105,6 +114,7 @@ fun InventoryTabContent(
             items(state.balances, key = { it.item.id }) { bal ->
                 InventoryItemCard(
                     balance = bal,
+                    cfg = cfg,
                     onAddStock = { movementTarget = bal.item to StockReason.PURCHASE },
                     onUseStock = { movementTarget = bal.item to StockReason.USAGE }
                 )
@@ -114,6 +124,7 @@ fun InventoryTabContent(
 
     if (showAddItem) {
         AddInventoryItemSheet(
+            cfg = cfg,
             onDismiss = { showAddItem = false },
             onSave = { name, cat, unit, min ->
                 onAddItem(name, cat, unit, min)
@@ -127,6 +138,7 @@ fun InventoryTabContent(
             item = item,
             reason = reason,
             state = state,
+            cfg = cfg,
             onDismiss = { movementTarget = null },
             onSave = { projId, qty, cost ->
                 onRecordMovement(item, projId, qty, cost, reason)
@@ -137,7 +149,12 @@ fun InventoryTabContent(
 }
 
 @Composable
-private fun InventoryItemCard(balance: InventoryBalance, onAddStock: () -> Unit, onUseStock: () -> Unit) {
+private fun InventoryItemCard(
+    balance: InventoryBalance,
+    cfg: FormatConfig,
+    onAddStock: () -> Unit,
+    onUseStock: () -> Unit
+) {
     val item = balance.item
     val targetScale = (item.minStock * 2.0).coerceAtLeast(balance.onHandQty).coerceAtLeast(1.0)
     val fillRatio = (balance.onHandQty / targetScale).toFloat().coerceIn(0.03f, 1f)
@@ -148,12 +165,12 @@ private fun InventoryItemCard(balance: InventoryBalance, onAddStock: () -> Unit,
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
                 Text(item.name, style = FarmTheme.typography.sectionTitle, color = FarmTheme.colors.ink)
                 Text(
                     stringResource(
                         R.string.inv_on_hand,
-                        String.format(Locale.US, "%.1f", balance.onHandQty),
+                        AppFormatter.formatNumber(balance.onHandQty, 1, cfg, trimTrailingZeros = true),
                         item.unit
                     ),
                     style = FarmTheme.typography.numericLabel,
@@ -211,62 +228,73 @@ private fun InventoryItemCard(balance: InventoryBalance, onAddStock: () -> Unit,
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddInventoryItemSheet(onDismiss: () -> Unit, onSave: (String, InventoryCategory, String, String) -> Unit) {
+private fun AddInventoryItemSheet(
+    cfg: FormatConfig,
+    onDismiss: () -> Unit,
+    onSave: (String, InventoryCategory, String, String) -> Unit
+) {
+    val defaultUnit = stringResource(R.string.unit_weight_kg)
+    val defaultMinStock = remember(cfg) { AppFormatter.formatNumber(50, 0, cfg) }
+
     var name by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(InventoryCategory.FEED) }
-    var unit by remember { mutableStateOf("kg") }
-    var minStock by remember { mutableStateOf("50") }
+    var unit by remember(defaultUnit) { mutableStateOf(defaultUnit) }
+    var minStock by remember(defaultMinStock) { mutableStateOf(defaultMinStock) }
 
-    FarmBottomSheet(title = stringResource(R.string.inv_add_item), onDismissRequest = onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)) {
+    FarmSheet(
+        title = stringResource(R.string.inv_add_item),
+        detent = FarmSheetDetent.HALF,
+        isDirty = name.isNotBlank() || unit != defaultUnit || minStock != defaultMinStock,
+        primaryLabel = stringResource(R.string.qa_save),
+        primaryEnabled = name.isNotBlank() && unit.isNotBlank(),
+        onPrimaryClick = { onSave(name, category, unit, minStock) },
+        secondaryLabel = stringResource(R.string.action_cancel),
+        onSecondaryClick = onDismiss,
+        onDismissRequest = onDismiss
+    ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text(stringResource(R.string.inv_item_name)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+            InventoryCategory.entries.forEach { cat ->
+                FilterChip(
+                    selected = category == cat,
+                    onClick = { category = cat },
+                    label = { Text(stringResource(cat.labelRes())) }
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.inv_item_name)) },
+                value = unit,
+                onValueChange = { unit = it },
+                label = { Text(stringResource(R.string.inv_unit_name)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.weight(1f)
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                InventoryCategory.entries.forEach { cat ->
-                    FilterChip(
-                        selected = category == cat,
-                        onClick = { category = cat },
-                        label = { Text(cat.name.lowercase().replaceFirstChar { it.uppercase() }) }
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                OutlinedTextField(
-                    value = unit,
-                    onValueChange = { unit = it },
-                    label = { Text(stringResource(R.string.inv_unit_name)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = minStock,
-                    onValueChange = { raw -> minStock = raw.filter { it.isDigit() || it == '.' } },
-                    label = { Text(stringResource(R.string.inv_min_stock)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            PrimaryButton(
-                text = stringResource(R.string.qa_save),
-                enabled = name.isNotBlank() && unit.isNotBlank(),
-                onClick = { onSave(name, category, unit, minStock) },
-                modifier = Modifier.fillMaxWidth()
+            OutlinedTextField(
+                value = minStock,
+                onValueChange = { raw -> minStock = filterDecimalInput(raw) },
+                label = { Text(stringResource(R.string.inv_min_stock)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StockMovementSheet(
     item: InventoryItem,
     reason: StockReason,
     state: InventoryUiState,
+    cfg: FormatConfig,
     onDismiss: () -> Unit,
     onSave: (String?, String, String) -> Unit
 ) {
@@ -274,47 +302,47 @@ private fun StockMovementSheet(
     var qty by remember { mutableStateOf("") }
     var unitCost by remember { mutableStateOf("") }
     val titleRes = if (reason == StockReason.PURCHASE) R.string.inv_add_stock else R.string.inv_use_stock
+    val parsedQty = AppFormatter.parseNumber(qty)
 
-    FarmBottomSheet(title = "${stringResource(titleRes)} · ${item.name}", onDismissRequest = onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)) {
-            if (state.projects.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-                ) {
-                    state.projects.forEach { proj ->
-                        FilterChip(
-                            selected = projectId == proj.id,
-                            onClick = { projectId = proj.id },
-                            label = { Text(proj.name) }
-                        )
-                    }
+    FarmSheet(
+        title = "${stringResource(titleRes)} · ${item.name}",
+        detent = FarmSheetDetent.HALF,
+        isDirty = qty.isNotBlank() || unitCost.isNotBlank(),
+        primaryLabel = stringResource(R.string.qa_save),
+        primaryEnabled = parsedQty != null && parsedQty > 0.0,
+        onPrimaryClick = { onSave(projectId, qty, unitCost) },
+        secondaryLabel = stringResource(R.string.action_cancel),
+        onSecondaryClick = onDismiss,
+        onDismissRequest = onDismiss
+    ) {
+        if (state.projects.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+                state.projects.forEach { proj ->
+                    FilterChip(
+                        selected = projectId == proj.id,
+                        onClick = { projectId = proj.id },
+                        label = { Text(proj.name) }
+                    )
                 }
             }
+        }
+        OutlinedTextField(
+            value = qty,
+            onValueChange = { raw -> qty = filterDecimalInput(raw) },
+            label = { Text(stringResource(R.string.money_qty_label)) },
+            suffix = { Text(item.unit) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (reason == StockReason.PURCHASE) {
             OutlinedTextField(
-                value = qty,
-                onValueChange = { raw -> qty = raw.filter { it.isDigit() || it == '.' } },
-                label = { Text(stringResource(R.string.money_qty_label)) },
-                suffix = { Text(item.unit) },
+                value = unitCost,
+                onValueChange = { raw -> unitCost = filterDecimalInput(raw) },
+                label = { Text(stringResource(R.string.money_rate_label)) },
+                suffix = { Text(cfg.displayCurrency.symbol) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (reason == StockReason.PURCHASE) {
-                OutlinedTextField(
-                    value = unitCost,
-                    onValueChange = { raw -> unitCost = raw.filter { it.isDigit() || it == '.' } },
-                    label = { Text(stringResource(R.string.money_rate_label)) },
-                    suffix = { Text(state.currencyCode) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            PrimaryButton(
-                text = stringResource(R.string.qa_save),
-                enabled = (qty.toDoubleOrNull() ?: 0.0) > 0.0,
-                onClick = { onSave(projectId, qty, unitCost) },
                 modifier = Modifier.fillMaxWidth()
             )
         }

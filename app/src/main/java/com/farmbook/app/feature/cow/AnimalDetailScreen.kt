@@ -5,10 +5,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -34,7 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -44,7 +44,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,7 +59,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
+import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.common.format.MoneyAudit
+import com.farmbook.app.core.common.format.filterDecimalInput
+import com.farmbook.app.core.common.format.formatSignedLengthDelta
+import com.farmbook.app.core.common.format.formatSignedWeightDelta
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.component.ChartCard
@@ -69,23 +74,28 @@ import com.farmbook.app.core.designsystem.component.ChartTableBottomSheet
 import com.farmbook.app.core.designsystem.component.DeltaDirection
 import com.farmbook.app.core.designsystem.component.DeltaPill
 import com.farmbook.app.core.designsystem.component.EmptyState
-import com.farmbook.app.core.designsystem.component.FarmBottomSheet
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FarmSheet
+import com.farmbook.app.core.designsystem.component.FarmSheetDetent
+import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
+import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
 import com.farmbook.app.core.designsystem.component.KpiTile
 import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.SecondaryButton
-import com.farmbook.app.core.designsystem.component.showUndoSnackbar
+import com.farmbook.app.core.designsystem.component.rememberFarmSnackbarState
 import com.farmbook.app.core.designsystem.icon.ProjectGlyph
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
-import com.farmbook.app.domain.formulas.CowFormulas
 import com.farmbook.app.domain.formulas.WeightComparison
 import com.farmbook.app.domain.model.Animal
+import com.farmbook.app.domain.model.AnimalSex
 import com.farmbook.app.domain.model.AnimalWeight
+import com.farmbook.app.domain.model.BreedingEvent
+import com.farmbook.app.domain.model.HealthEvent
 import com.farmbook.app.domain.model.WeightMethod
-import java.util.Locale
+import com.farmbook.app.feature.common.labelRes
+import com.farmbook.app.feature.common.resolveBreedLabel
 import kotlin.math.abs
-import kotlinx.coroutines.launch
 
 private enum class AnimalDetailSheet {
     NONE,
@@ -100,14 +110,13 @@ private enum class AnimalDetailSheet {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnimalDetailRoute(
-    snackbarHostState: SnackbarHostState,
     onBackClick: () -> Unit,
     onNavigateToAnimal: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AnimalDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val snackbar = rememberFarmSnackbarState()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var period by rememberSaveable { mutableStateOf(ChartPeriod.ALL) }
     var activeSheet by remember { mutableStateOf(AnimalDetailSheet.NONE) }
@@ -150,6 +159,7 @@ fun AnimalDetailRoute(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = FarmTheme.colors.bg,
+        snackbarHost = { FarmSnackbarHost(state = snackbar) },
         topBar = {
             Column(modifier = Modifier.background(cowAccent.accentSoft)) {
                 TopAppBar(
@@ -218,10 +228,8 @@ fun AnimalDetailRoute(
                     onSelectComparison = viewModel::selectComparisonRecords,
                     onDeleteWeight = { weightId ->
                         viewModel.deleteWeight(weightId)
-                        scope.launch {
-                            snackbarHostState.showUndoSnackbar(weightDeletedMsg, undoLabel) {
-                                viewModel.restoreWeight(weightId)
-                            }
+                        snackbar.show(weightDeletedMsg, FarmSnackbarTone.DEFAULT, undoLabel) {
+                            viewModel.restoreWeight(weightId)
                         }
                     }
                 )
@@ -247,11 +255,11 @@ fun AnimalDetailRoute(
         onDismiss = { activeSheet = AnimalDetailSheet.NONE },
         onSaveWeight = { weight, dualKg ->
             viewModel.saveWeight(weight, dualKg)
-            scope.launch { snackbarHostState.showSnackbar(weightSavedMsg) }
+            snackbar.show(weightSavedMsg, FarmSnackbarTone.SUCCESS)
         },
         onSaveMilk = { am, pm ->
             viewModel.saveMilkRecord(am, pm)
-            scope.launch { snackbarHostState.showSnackbar(milkSavedMsg) }
+            snackbar.show(milkSavedMsg, FarmSnackbarTone.SUCCESS)
         },
         onSaveBreeding = { ev, calfTag, calfName, calfSex ->
             viewModel.saveHealthOrBreeding(
@@ -268,6 +276,7 @@ fun AnimalDetailRoute(
 
 @Composable
 private fun AnimalHeroBanner(animal: Animal, dam: Animal?, sire: Animal?, onNavigateToAnimal: (String) -> Unit) {
+    val cfg = FarmTheme.formatConfig
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -299,13 +308,15 @@ private fun AnimalHeroBanner(animal: Animal, dam: Animal?, sire: Animal?, onNavi
                 style = FarmTheme.typography.sectionTitle,
                 color = FarmTheme.colors.ink
             )
-            val age = CowFormulas.animalAgeMonths(animal.dob)?.let { stringResource(R.string.cow_age_months, it) }
+            val age = com.farmbook.app.domain.formulas.CowFormulas.animalAgeMonths(animal.dob)?.let {
+                stringResource(R.string.cow_age_months, AppFormatter.formatNumber(it, 0, cfg))
+            }
             val meta = listOfNotNull(
-                animal.breed,
+                resolveBreedLabel(animal.breed),
                 age,
-                stringResource(CowFormatters.sexLabelRes(animal.sex)),
-                stringResource(CowFormatters.modeLabelRes(animal.mode)),
-                stringResource(CowFormatters.statusLabelRes(animal.status))
+                stringResource(animal.sex.labelRes()),
+                stringResource(animal.mode.labelRes()),
+                stringResource(animal.status.labelRes())
             ).joinToString(" · ")
             Text(text = meta, style = FarmTheme.typography.label, color = FarmTheme.colors.inkMuted)
             if (dam != null || sire != null) {
@@ -330,6 +341,7 @@ private fun AnimalHeroBanner(animal: Animal, dam: Animal?, sire: Animal?, onNavi
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AnimalQuickActionRow(
     onRecordWeight: () -> Unit,
@@ -337,11 +349,10 @@ private fun AnimalQuickActionRow(
     onAddEvent: () -> Unit,
     onAddExpense: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
     ) {
         PrimaryButton(text = stringResource(R.string.qa_record_weight), onClick = onRecordWeight)
         SecondaryButton(text = stringResource(R.string.qa_log_milk), onClick = onLogMilk)
@@ -350,7 +361,7 @@ private fun AnimalQuickActionRow(
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.growthTabItems(
+private fun LazyListScope.growthTabItems(
     state: AnimalDetailUiState,
     animal: Animal,
     period: ChartPeriod,
@@ -403,6 +414,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.growthTabItems(
             )
         }
         item(key = "growth_pnl") {
+            val cfg = FarmTheme.formatConfig
             val profit = state.unitProfit
             FarmCard {
                 Text(
@@ -414,17 +426,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.growthTabItems(
                 Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
                     KpiTile(
                         label = stringResource(R.string.today_income_label),
-                        value = MoneyFormatter.format(profit?.incomeMinor, state.currencyCode),
+                        value = AppFormatter.formatMoney(profit?.incomeMinor, cfg),
                         modifier = Modifier.weight(1f)
                     )
                     KpiTile(
                         label = stringResource(R.string.today_cost_label),
-                        value = MoneyFormatter.format(profit?.costMinor, state.currencyCode),
+                        value = AppFormatter.formatMoney(profit?.costMinor, cfg),
                         modifier = Modifier.weight(1f)
                     )
                     KpiTile(
                         label = stringResource(R.string.pnl_net_profit),
-                        value = MoneyFormatter.format(profit?.netMinor, state.currencyCode),
+                        value = AppFormatter.formatMoney(profit?.netMinor, cfg),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -450,6 +462,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.growthTabItems(
 
 @Composable
 private fun GrowthSummaryCard(state: AnimalDetailUiState) {
+    val cfg = FarmTheme.formatConfig
     val latest = state.latestTwo.latest
     FarmCard {
         Row(
@@ -464,23 +477,26 @@ private fun GrowthSummaryCard(state: AnimalDetailUiState) {
                     color = FarmTheme.colors.inkMuted
                 )
                 Text(
-                    text = CowFormatters.formatWeight(latest?.weightKg, state.weightUnit),
+                    text = AppFormatter.formatWeight(latest?.weightKg, state.weightUnit, cfg),
                     style = FarmTheme.typography.heroNumber,
                     color = FarmTheme.colors.ink
                 )
                 val lastDays = state.daysSinceLastWeighing
                 Text(
                     text = if (lastDays != null) {
-                        stringResource(R.string.animal_days_since, stringResource(R.string.cow_days_ago, lastDays))
+                        stringResource(
+                            R.string.animal_days_since,
+                            stringResource(R.string.cow_days_ago, AppFormatter.formatNumber(lastDays, 0, cfg))
+                        )
                     } else {
-                        MoneyFormatter.EM_DASH
+                        AppFormatter.EM_DASH
                     },
                     style = FarmTheme.typography.caption,
                     color = FarmTheme.colors.inkMuted
                 )
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val delta = CowFormatters.formatSignedWeightDelta(state.latestTwo.deltaKg, state.weightUnit)
+                val delta = formatSignedWeightDelta(state.latestTwo.deltaKg, state.weightUnit, cfg)
                 if (delta != null) {
                     DeltaPill(
                         text = delta,
@@ -491,9 +507,14 @@ private fun GrowthSummaryCard(state: AnimalDetailUiState) {
                         }
                     )
                 }
+                val adgText = state.latestTwo.adgKgPerDay?.let {
+                    stringResource(
+                        R.string.cow_adg_short_label,
+                        stringResource(R.string.cow_adg_format, AppFormatter.formatNumber(it, 2, cfg))
+                    )
+                } ?: stringResource(R.string.cow_adg_short_label, AppFormatter.EM_DASH)
                 Text(
-                    text = state.latestTwo.adgKgPerDay?.let { String.format(Locale.US, "ADG %.2f kg/d", it) }
-                        ?: "ADG ${MoneyFormatter.EM_DASH}",
+                    text = adgText,
                     style = FarmTheme.typography.numericLabel,
                     color = FarmTheme.colors.inkMuted
                 )
@@ -504,25 +525,28 @@ private fun GrowthSummaryCard(state: AnimalDetailUiState) {
 
 @Composable
 private fun buildGrowthInsight(state: AnimalDetailUiState, animal: Animal): String? {
+    val cfg = FarmTheme.formatConfig
     val parts = mutableListOf<String>()
     val projected = state.projectedTargetDate
     val targetKg = animal.targetWeightKg
     if (projected != null && targetKg != null) {
         parts += stringResource(
             R.string.animal_reaches_target,
-            CowFormatters.formatWeight(targetKg, state.weightUnit),
-            CowFormatters.formatFullDate(projected)
+            AppFormatter.formatWeight(targetKg, state.weightUnit, cfg),
+            AppFormatter.formatDate(projected, cfg, DateStyle.MEDIUM)
         )
     }
     val adg = state.latestTwo.adgKgPerDay
     val median = state.herdMedianAdg
     if (adg != null && median != null) {
         val diff = adg - median
-        parts += if (diff >= 0.0) {
-            stringResource(R.string.animal_herd_comparison_faster, diff, median)
-        } else {
-            stringResource(R.string.animal_herd_comparison_slower, abs(diff), median)
-        }
+        val diffStr = stringResource(R.string.cow_adg_format, AppFormatter.formatNumber(abs(diff), 2, cfg))
+        val medStr = stringResource(R.string.cow_adg_format, AppFormatter.formatNumber(median, 2, cfg))
+        parts += stringResource(
+            if (diff >= 0.0) R.string.animal_herd_comparison_faster else R.string.animal_herd_comparison_slower,
+            diffStr,
+            medStr
+        )
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
 }
@@ -572,6 +596,7 @@ private fun CompareTwoRecordsCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecordChipSelector(
     title: String,
@@ -579,16 +604,14 @@ private fun RecordChipSelector(
     selectedId: String,
     onSelect: (String) -> Unit
 ) {
+    val cfg = FarmTheme.formatConfig
     Text(title, style = FarmTheme.typography.caption, color = FarmTheme.colors.inkMuted)
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-    ) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
         weights.forEach { w ->
             FilterChip(
                 selected = w.id == selectedId,
                 onClick = { onSelect(w.id) },
-                label = { Text(CowFormatters.formatShortDate(w.date)) }
+                label = { Text(AppFormatter.formatDate(w.date, cfg, DateStyle.SHORT)) }
             )
         }
     }
@@ -596,38 +619,35 @@ private fun RecordChipSelector(
 
 @Composable
 private fun ComparisonResultRows(comparison: WeightComparison, weightUnit: WeightUnit, lengthUnit: LengthUnit) {
+    val cfg = FarmTheme.formatConfig
     Spacer(modifier = Modifier.height(8.dp))
     HorizontalDivider(color = FarmTheme.colors.line)
     Spacer(modifier = Modifier.height(6.dp))
     CompareRow(
         label = stringResource(R.string.animal_latest_weight),
-        older = CowFormatters.formatWeight(comparison.older.weightKg, weightUnit),
-        newer = CowFormatters.formatWeight(comparison.newer.weightKg, weightUnit),
-        delta = CowFormatters.formatSignedWeightDelta(comparison.deltaKg, weightUnit)
-            ?: MoneyFormatter.EM_DASH
+        older = AppFormatter.formatWeight(comparison.older.weightKg, weightUnit, cfg),
+        newer = AppFormatter.formatWeight(comparison.newer.weightKg, weightUnit, cfg),
+        delta = formatSignedWeightDelta(comparison.deltaKg, weightUnit, cfg) ?: AppFormatter.EM_DASH
     )
     CompareRow(
         label = stringResource(R.string.animal_compare_hg),
-        older = CowFormatters.formatLength(comparison.older.heartGirthCm, lengthUnit),
-        newer = CowFormatters.formatLength(comparison.newer.heartGirthCm, lengthUnit),
-        delta = comparison.heartGirthDeltaCm?.let {
-            String.format(Locale.US, "%+.1f %s", it, lengthUnit.symbol)
-        } ?: MoneyFormatter.EM_DASH
+        older = AppFormatter.formatLength(comparison.older.heartGirthCm, lengthUnit, cfg),
+        newer = AppFormatter.formatLength(comparison.newer.heartGirthCm, lengthUnit, cfg),
+        delta = formatSignedLengthDelta(comparison.heartGirthDeltaCm, lengthUnit, cfg) ?: AppFormatter.EM_DASH
     )
     CompareRow(
         label = stringResource(R.string.animal_compare_bl),
-        older = CowFormatters.formatLength(comparison.older.bodyLengthCm, lengthUnit),
-        newer = CowFormatters.formatLength(comparison.newer.bodyLengthCm, lengthUnit),
-        delta = comparison.bodyLengthDeltaCm?.let {
-            String.format(Locale.US, "%+.1f %s", it, lengthUnit.symbol)
-        } ?: MoneyFormatter.EM_DASH
+        older = AppFormatter.formatLength(comparison.older.bodyLengthCm, lengthUnit, cfg),
+        newer = AppFormatter.formatLength(comparison.newer.bodyLengthCm, lengthUnit, cfg),
+        delta = formatSignedLengthDelta(comparison.bodyLengthDeltaCm, lengthUnit, cfg) ?: AppFormatter.EM_DASH
     )
     CompareRow(
         label = stringResource(R.string.animal_compare_bcs),
-        older = comparison.older.bcs?.let { String.format(Locale.US, "%.1f", it) } ?: MoneyFormatter.EM_DASH,
-        newer = comparison.newer.bcs?.let { String.format(Locale.US, "%.1f", it) } ?: MoneyFormatter.EM_DASH,
-        delta = comparison.adgKgPerDay?.let { String.format(Locale.US, "%.2f kg/d", it) }
-            ?: MoneyFormatter.EM_DASH
+        older = AppFormatter.formatNumber(comparison.older.bcs, 1, cfg),
+        newer = AppFormatter.formatNumber(comparison.newer.bcs, 1, cfg),
+        delta = comparison.adgKgPerDay?.let {
+            stringResource(R.string.cow_adg_format, AppFormatter.formatNumber(it, 2, cfg))
+        } ?: AppFormatter.EM_DASH
     )
 }
 
@@ -673,6 +693,7 @@ private fun WeightHistoryRow(
     lengthUnit: LengthUnit,
     onDelete: () -> Unit
 ) {
+    val cfg = FarmTheme.formatConfig
     FarmCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -681,7 +702,7 @@ private fun WeightHistoryRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = CowFormatters.formatWeight(record.weightKg, weightUnit),
+                    text = AppFormatter.formatWeight(record.weightKg, weightUnit, cfg),
                     style = FarmTheme.typography.kpi,
                     color = FarmTheme.colors.ink
                 )
@@ -689,13 +710,20 @@ private fun WeightHistoryRow(
                     if (record.method == WeightMethod.TAPE) R.string.cow_method_tape else R.string.cow_method_scale
                 )
                 val dims = if (record.heartGirthCm != null && record.bodyLengthCm != null) {
-                    " · HG ${CowFormatters.formatLength(record.heartGirthCm, lengthUnit)} · " +
-                        "BL ${CowFormatters.formatLength(record.bodyLengthCm, lengthUnit)}"
+                    val hg = stringResource(
+                        R.string.cow_hg_short,
+                        AppFormatter.formatLength(record.heartGirthCm, lengthUnit, cfg)
+                    )
+                    val bl = stringResource(
+                        R.string.cow_bl_short,
+                        AppFormatter.formatLength(record.bodyLengthCm, lengthUnit, cfg)
+                    )
+                    " · $hg · $bl"
                 } else {
                     ""
                 }
                 Text(
-                    text = "${CowFormatters.formatFullDate(record.date)} · $method$dims",
+                    text = "${AppFormatter.formatDate(record.date, cfg, DateStyle.MEDIUM)} · $method$dims",
                     style = FarmTheme.typography.label,
                     color = FarmTheme.colors.inkMuted
                 )
@@ -711,15 +739,16 @@ private fun WeightHistoryRow(
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.milkTabItems(
-    state: AnimalDetailUiState,
-    onOpenMilkSheet: () -> Unit
-) {
+private fun LazyListScope.milkTabItems(state: AnimalDetailUiState, onOpenMilkSheet: () -> Unit) {
     state.activeMilkSafeDate?.let { safeDate ->
         item(key = "milk_wd_banner") {
+            val cfg = FarmTheme.formatConfig
             FarmCard(containerColor = FarmTheme.colors.warnSoft, borderColor = FarmTheme.colors.warn) {
                 Text(
-                    text = stringResource(R.string.cow_milk_withdrawal_block, CowFormatters.formatFullDate(safeDate)),
+                    text = stringResource(
+                        R.string.cow_milk_withdrawal_block,
+                        AppFormatter.formatDate(safeDate, cfg, DateStyle.MEDIUM)
+                    ),
                     style = FarmTheme.typography.label,
                     color = FarmTheme.colors.warn
                 )
@@ -734,23 +763,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.milkTabItems(
         )
     }
     items(state.milkRecords, key = { "am_${it.id}" }) { rec ->
+        val cfg = FarmTheme.formatConfig
+        val amText = stringResource(R.string.cow_milk_am_short, AppFormatter.formatNumber(rec.amLitres, 1, cfg))
+        val pmText = stringResource(R.string.cow_milk_pm_short, AppFormatter.formatNumber(rec.pmLitres, 1, cfg))
         FarmCard {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text(
-                        CowFormatters.formatFullDate(rec.date),
+                        AppFormatter.formatDate(rec.date, cfg, DateStyle.MEDIUM),
                         style = FarmTheme.typography.sectionTitle,
                         color = FarmTheme.colors.ink
                     )
                     Text(
-                        text = "AM ${String.format(Locale.US, "%.1f L", rec.amLitres)} · " +
-                            "PM ${String.format(Locale.US, "%.1f L", rec.pmLitres)}",
+                        text = "$amText · $pmText",
                         style = FarmTheme.typography.label,
                         color = FarmTheme.colors.inkMuted
                     )
                 }
                 Text(
-                    String.format(Locale.US, "%.1f L", rec.totalLitres),
+                    stringResource(R.string.cow_milk_litre_fmt, AppFormatter.formatNumber(rec.totalLitres, 1, cfg)),
                     style = FarmTheme.typography.numericBody,
                     color = FarmTheme.colors.ink
                 )
@@ -759,10 +790,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.milkTabItems(
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.breedingTabItems(
-    state: AnimalDetailUiState,
-    onOpenBreeding: () -> Unit
-) {
+private fun LazyListScope.breedingTabItems(state: AnimalDetailUiState, onOpenBreeding: () -> Unit) {
     item(key = "breed_add") {
         PrimaryButton(
             text = stringResource(R.string.cow_breeding_add),
@@ -771,20 +799,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.breedingTabItems(
         )
     }
     items(state.breedingEvents, key = { "ab_${it.id}" }) { ev ->
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Text(
-                ev.type.name.replace("_", " "),
+                stringResource(ev.type.labelRes()),
                 style = FarmTheme.typography.sectionTitle,
                 color = FarmTheme.colors.ink
             )
             Text(
-                text = CowFormatters.formatFullDate(ev.date) + ev.bullOrSemenId?.let { " · $it" }.orEmpty(),
+                text = AppFormatter.formatDate(ev.date, cfg, DateStyle.MEDIUM) +
+                    ev.bullOrSemenId?.let { " · $it" }.orEmpty(),
                 style = FarmTheme.typography.label,
                 color = FarmTheme.colors.inkMuted
             )
             ev.expectedCalvingDate?.let { due ->
                 Text(
-                    text = stringResource(R.string.cow_breeding_expected_calving, CowFormatters.formatFullDate(due)),
+                    text = stringResource(
+                        R.string.cow_breeding_expected_calving,
+                        AppFormatter.formatDate(due, cfg, DateStyle.MEDIUM)
+                    ),
                     style = FarmTheme.typography.label,
                     color = FarmTheme.colors.gain
                 )
@@ -793,11 +826,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.breedingTabItems(
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.healthTabItems(
-    state: AnimalDetailUiState,
-    onOpenHealth: () -> Unit
-) {
+private fun LazyListScope.healthTabItems(state: AnimalDetailUiState, onOpenHealth: () -> Unit) {
     item(key = "health_add") {
+        val cfg = FarmTheme.formatConfig
         Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             PrimaryButton(
                 text = stringResource(R.string.cow_health_add),
@@ -806,14 +837,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.healthTabItems(
             )
             state.activeMilkSafeDate?.let { safe ->
                 Text(
-                    text = stringResource(R.string.cow_health_milk_safe_from, CowFormatters.formatFullDate(safe)),
+                    text = stringResource(
+                        R.string.cow_health_milk_safe_from,
+                        AppFormatter.formatDate(safe, cfg, DateStyle.MEDIUM)
+                    ),
                     style = FarmTheme.typography.label,
                     color = FarmTheme.colors.warn
                 )
             }
             state.activeMeatSafeDate?.let { safe ->
                 Text(
-                    text = stringResource(R.string.cow_health_meat_safe_from, CowFormatters.formatFullDate(safe)),
+                    text = stringResource(
+                        R.string.cow_health_meat_safe_from,
+                        AppFormatter.formatDate(safe, cfg, DateStyle.MEDIUM)
+                    ),
                     style = FarmTheme.typography.label,
                     color = FarmTheme.colors.warn
                 )
@@ -821,12 +858,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.healthTabItems(
         }
     }
     items(state.healthEvents, key = { "ah_${it.id}" }) { ev ->
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Text(ev.name, style = FarmTheme.typography.sectionTitle, color = FarmTheme.colors.ink)
             Text(
-                text = "${stringResource(
-                    CowFormatters.healthTypeLabelRes(ev.type)
-                )} · ${CowFormatters.formatFullDate(ev.date)}",
+                text = "${stringResource(ev.type.labelRes())} · ${
+                    AppFormatter.formatDate(ev.date, cfg, DateStyle.MEDIUM)
+                }",
                 style = FarmTheme.typography.label,
                 color = FarmTheme.colors.inkMuted
             )
@@ -834,10 +872,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.healthTabItems(
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.familyTabItems(
-    state: AnimalDetailUiState,
-    onNavigateToAnimal: (String) -> Unit
-) {
+private fun LazyListScope.familyTabItems(state: AnimalDetailUiState, onNavigateToAnimal: (String) -> Unit) {
     item(key = "family_parents") {
         FarmCard {
             Text(
@@ -848,9 +883,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.familyTabItems(
             val dam = state.dam
             if (dam != null) {
                 SecondaryButton(
-                    text = "${dam.tag}${dam.name?.let {
-                        " · $it"
-                    }.orEmpty()}",
+                    text = "${dam.tag}${dam.name?.let { " · $it" }.orEmpty()}",
                     onClick = { onNavigateToAnimal(dam.id) }
                 )
             } else {
@@ -869,9 +902,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.familyTabItems(
             val sire = state.sire
             if (sire != null) {
                 SecondaryButton(
-                    text = "${sire.tag}${sire.name?.let {
-                        " · $it"
-                    }.orEmpty()}",
+                    text = "${sire.tag}${sire.name?.let { " · $it" }.orEmpty()}",
                     onClick = { onNavigateToAnimal(sire.id) }
                 )
             } else {
@@ -884,8 +915,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.familyTabItems(
         }
     }
     item(key = "family_offspring_header") {
+        val cfg = FarmTheme.formatConfig
         Text(
-            text = stringResource(R.string.animal_family_offspring, state.offspring.size),
+            text = stringResource(
+                R.string.animal_family_offspring,
+                AppFormatter.formatNumber(state.offspring.size, 0, cfg)
+            ),
             style = FarmTheme.typography.sectionTitle,
             color = FarmTheme.colors.ink
         )
@@ -893,23 +928,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.familyTabItems(
     items(state.offspring, key = { "calf_${it.id}" }) { calf ->
         FarmCard(onClick = { onNavigateToAnimal(calf.id) }) {
             Text(
-                "${calf.tag}${calf.name?.let {
-                    " · $it"
-                }.orEmpty()}",
+                "${calf.tag}${calf.name?.let { " · $it" }.orEmpty()}",
                 style = FarmTheme.typography.sectionTitle,
                 color = FarmTheme.colors.ink
             )
-            Text(calf.breed, style = FarmTheme.typography.label, color = FarmTheme.colors.inkMuted)
+            Text(resolveBreedLabel(calf.breed), style = FarmTheme.typography.label, color = FarmTheme.colors.inkMuted)
         }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.notesTabItems(
-    state: AnimalDetailUiState,
-    animal: Animal,
-    onAttachPhoto: (String) -> Unit
-) {
+private fun LazyListScope.notesTabItems(state: AnimalDetailUiState, animal: Animal, onAttachPhoto: (String) -> Unit) {
     item(key = "notes_photo") {
+        val cfg = FarmTheme.formatConfig
         val context = LocalContext.current
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) {
@@ -937,9 +967,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.notesTabItems(
                 )
             }
             val notes = state.weights.mapNotNull { w ->
-                w.note?.let { CowFormatters.formatFullDate(w.date) to it }
+                w.note?.let { AppFormatter.formatDate(w.date, cfg, DateStyle.MEDIUM) to it }
             } + state.healthEvents.mapNotNull { h ->
-                h.note?.let { CowFormatters.formatFullDate(h.date) to "${h.name}: $it" }
+                h.note?.let { AppFormatter.formatDate(h.date, cfg, DateStyle.MEDIUM) to "${h.name}: $it" }
             }
             if (notes.isEmpty() && animal.photoUri.isNullOrBlank()) {
                 Text(
@@ -968,15 +998,11 @@ private fun AnimalDetailSheetsHost(
     onDismiss: () -> Unit,
     onSaveWeight: (AnimalWeight, Double?) -> Unit,
     onSaveMilk: (Double, Double) -> Unit,
-    onSaveBreeding: (
-        com.farmbook.app.domain.model.BreedingEvent,
-        String?,
-        String?,
-        com.farmbook.app.domain.model.AnimalSex
-    ) -> Unit,
-    onSaveHealth: (com.farmbook.app.domain.model.HealthEvent) -> Unit,
-    onSaveExpense: (String, Long, String) -> Unit
+    onSaveBreeding: (BreedingEvent, String?, String?, AnimalSex) -> Unit,
+    onSaveHealth: (HealthEvent) -> Unit,
+    onSaveExpense: (String, Long, String, MoneyAudit?) -> Unit
 ) {
+    val cfg = FarmTheme.formatConfig
     when (activeSheet) {
         AnimalDetailSheet.NONE -> Unit
 
@@ -1018,14 +1044,13 @@ private fun AnimalDetailSheetsHost(
         AnimalDetailSheet.HEALTH -> AddHealthBottomSheet(
             animals = listOf(animal),
             preselectedAnimalId = animal.id,
-            currencyCode = state.currencyCode,
             onDismiss = onDismiss,
             onSave = onSaveHealth
         )
 
         AnimalDetailSheet.EXPENSE -> SingleAnimalExpenseSheet(
             animal = animal,
-            currencyCode = state.currencyCode,
+            cfg = cfg,
             onDismiss = onDismiss,
             onSave = onSaveExpense
         )
@@ -1034,10 +1059,11 @@ private fun AnimalDetailSheetsHost(
             title = stringResource(R.string.animal_growth_chart_title),
             primaryHeader = stringResource(R.string.animal_latest_weight),
             secondaryHeader = stringResource(R.string.animal_compare_hg),
-            rows = buildWeightTableRows(
+            rows = rememberWeightTableRows(
                 filterWeightsForPeriod(state.weights, period),
                 state.weightUnit,
-                state.lengthUnit
+                state.lengthUnit,
+                cfg
             ),
             onDismiss = onDismiss
         )
@@ -1048,38 +1074,40 @@ private fun AnimalDetailSheetsHost(
 private fun SingleAnimalMilkSheet(animal: Animal, onDismiss: () -> Unit, onSave: (Double, Double) -> Unit) {
     var amText by remember { mutableStateOf("") }
     var pmText by remember { mutableStateOf("") }
-    FarmBottomSheet(title = "${stringResource(R.string.qa_log_milk)} · ${animal.tag}", onDismissRequest = onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                OutlinedTextField(
-                    value = amText,
-                    onValueChange = { amText = it },
-                    label = { Text(stringResource(R.string.cow_milk_am)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = pmText,
-                    onValueChange = { pmText = it },
-                    label = { Text(stringResource(R.string.cow_milk_pm)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            val am = amText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-            val pm = pmText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-            PrimaryButton(
-                text = stringResource(R.string.qa_save),
-                enabled = am > 0.0 || pm > 0.0,
-                onClick = {
-                    onSave(am, pm)
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth()
+    val am = AppFormatter.parseNumber(amText)?.coerceAtLeast(0.0) ?: 0.0
+    val pm = AppFormatter.parseNumber(pmText)?.coerceAtLeast(0.0) ?: 0.0
+
+    FarmSheet(
+        title = "${stringResource(R.string.qa_log_milk)} · ${animal.tag}",
+        detent = FarmSheetDetent.COMPACT,
+        isDirty = amText.isNotBlank() || pmText.isNotBlank(),
+        primaryLabel = stringResource(R.string.qa_save),
+        primaryEnabled = am > 0.0 || pm > 0.0,
+        onPrimaryClick = {
+            onSave(am, pm)
+            onDismiss()
+        },
+        secondaryLabel = stringResource(R.string.action_cancel),
+        onSecondaryClick = onDismiss,
+        onDismissRequest = onDismiss
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+            OutlinedTextField(
+                value = amText,
+                onValueChange = { amText = filterDecimalInput(it) },
+                label = { Text(stringResource(R.string.cow_milk_am)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
+            OutlinedTextField(
+                value = pmText,
+                onValueChange = { pmText = filterDecimalInput(it) },
+                label = { Text(stringResource(R.string.cow_milk_pm)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
@@ -1087,51 +1115,53 @@ private fun SingleAnimalMilkSheet(animal: Animal, onDismiss: () -> Unit, onSave:
 @Composable
 private fun SingleAnimalExpenseSheet(
     animal: Animal,
-    currencyCode: String,
+    cfg: FormatConfig,
     onDismiss: () -> Unit,
-    onSave: (String, Long, String) -> Unit
+    onSave: (String, Long, String, MoneyAudit?) -> Unit
 ) {
-    var category by remember { mutableStateOf("Feed") }
+    val defaultFeedCat = stringResource(R.string.cow_feed_category)
+    var category by remember(defaultFeedCat) { mutableStateOf(defaultFeedCat) }
     var amountText by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    FarmBottomSheet(
+    val parsed = AppFormatter.parseMoneyToPoisha(amountText, cfg)
+
+    FarmSheet(
         title = "${stringResource(R.string.animal_action_add_expense)} · ${animal.tag}",
+        detent = FarmSheetDetent.HALF,
+        isDirty = amountText.isNotBlank() || note.isNotBlank() || category != defaultFeedCat,
+        primaryLabel = stringResource(R.string.qa_save),
+        primaryEnabled = parsed != null && parsed.first.isPositive,
+        onPrimaryClick = {
+            val (money, audit) = parsed ?: return@FarmSheet
+            onSave(category, money.poisha, note, audit)
+            onDismiss()
+        },
+        secondaryLabel = stringResource(R.string.action_cancel),
+        onSecondaryClick = onDismiss,
         onDismissRequest = onDismiss
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-            OutlinedTextField(
-                value = category,
-                onValueChange = { category = it },
-                label = { Text(stringResource(R.string.qa_category_label)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = amountText,
-                onValueChange = { amountText = it },
-                label = { Text(stringResource(R.string.qa_amount_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                label = { Text(stringResource(R.string.qa_note_label)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            val minor = MoneyFormatter.fromMajorString(amountText, currencyCode)
-            PrimaryButton(
-                text = stringResource(R.string.qa_save),
-                enabled = minor != null && minor > 0L,
-                onClick = {
-                    minor?.let { onSave(category, it, note) }
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
-        }
+        OutlinedTextField(
+            value = category,
+            onValueChange = { category = it },
+            label = { Text(stringResource(R.string.qa_category_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = amountText,
+            onValueChange = { amountText = filterDecimalInput(it) },
+            label = { Text(stringResource(R.string.qa_amount_label)) },
+            suffix = { Text(cfg.displayCurrency.symbol) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = { Text(stringResource(R.string.qa_note_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

@@ -13,9 +13,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.formatMonthShort
+import com.farmbook.app.core.common.format.formatTemperature
+import com.farmbook.app.core.common.format.poishaToDisplayMajor
 import com.farmbook.app.core.common.units.AreaUnit
-import com.farmbook.app.core.common.units.UnitConversions
+import com.farmbook.app.core.common.units.TemperatureUnit
+import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.component.ChartCard
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.component.ChartTableRow
@@ -33,8 +37,12 @@ import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.formulas.FishFormulas
 import com.farmbook.app.domain.model.PondSnapshot
-import com.farmbook.app.feature.cow.CowFormatters
-import java.util.Locale
+import com.farmbook.app.domain.model.SafeRange
+import com.farmbook.app.feature.common.labelRes
+import com.farmbook.app.feature.common.localizeWaterVitalLabel
+import com.farmbook.app.feature.common.resolveFishSpeciesLabel
+import com.farmbook.app.feature.common.resolveFishSpeciesSummary
+import java.time.YearMonth
 
 data class FishHubActions(
     val onPondClick: (String) -> Unit,
@@ -95,22 +103,39 @@ private fun LazyListScope.fishPondsItems(state: FishHubUiState, actions: FishHub
         }
     } else {
         items(state.snapshots, key = { "pond_${it.pond.id}" }) { snap ->
-            PondSnapshotCard(snap = snap, areaUnit = state.areaUnit, onClick = { actions.onPondClick(snap.pond.id) })
+            PondSnapshotCard(
+                snap = snap,
+                areaUnit = state.areaUnit,
+                tempUnit = state.tempUnit,
+                safeRanges = state.safeRanges,
+                onClick = { actions.onPondClick(snap.pond.id) }
+            )
         }
     }
 }
 
 @Composable
-private fun PondSnapshotCard(snap: PondSnapshot, areaUnit: AreaUnit, onClick: () -> Unit) {
-    val areaVal = UnitConversions.areaFromSqm(snap.pond.areaSqm, areaUnit)
+private fun PondSnapshotCard(
+    snap: PondSnapshot,
+    areaUnit: AreaUnit,
+    tempUnit: TemperatureUnit,
+    safeRanges: List<SafeRange>,
+    onClick: () -> Unit
+) {
+    val cfg = FarmTheme.formatConfig
+    val species = resolveFishSpeciesSummary(snap.speciesSummary)
     val subtitle = buildString {
-        append(String.format(Locale.US, "%.1f %s", areaVal, areaUnit.symbol))
+        append(AppFormatter.formatArea(snap.pond.areaSqm, areaUnit, cfg))
         snap.activeCycle?.let { append(" · ${it.code}") }
-        if (snap.speciesSummary.isNotBlank()) append(" · ${snap.speciesSummary}")
+        if (species.isNotBlank()) append(" · $species")
     }
-    val metric = String.format(Locale.US, "%.1f kg", snap.biomassKg)
-    val fcrText = snap.fcr?.let { String.format(Locale.US, "FCR %.2f", it) }
+    val metric = AppFormatter.formatWeight(snap.biomassKg, WeightUnit.KG, cfg)
+    val fcrText = snap.fcr?.let {
+        stringResource(R.string.fish_fcr_short, AppFormatter.formatNumber(it, decimals = 2, config = cfg))
+    }
     val dueText = if (snap.hasWaterAlert) stringResource(R.string.fish_water_due_chip) else null
+    val vitals = FishFormulas.evaluateWaterVitals(snap.latestWater, safeRanges, cfg, tempUnit)
+        .map { it.copy(label = localizeWaterVitalLabel(it.label)) }
     UnitCard(
         title = snap.pond.name,
         subtitle = subtitle,
@@ -120,13 +145,14 @@ private fun PondSnapshotCard(snap: PondSnapshot, areaUnit: AreaUnit, onClick: ()
         deltaDirection = DeltaDirection.GAIN,
         dueChipText = dueText,
         dueChipIsWarn = dueText != null,
-        vitalReadings = snap.waterVitals,
+        vitalReadings = vitals,
         onClick = onClick
     )
 }
 
 private fun LazyListScope.fishWaterItems(state: FishHubUiState, selectedMetric: WaterMetric, actions: FishHubActions) {
     item(key = "fish_water_cta") {
+        val cfg = FarmTheme.formatConfig
         Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             PrimaryButton(
                 text = stringResource(R.string.fish_water_test_add),
@@ -135,7 +161,8 @@ private fun LazyListScope.fishWaterItems(state: FishHubUiState, selectedMetric: 
                 modifier = Modifier.fillMaxWidth()
             )
             val latest = state.waterTests.lastOrNull()
-            val vitals = FishFormulas.evaluateWaterVitals(latest, state.safeRanges)
+            val vitals = FishFormulas.evaluateWaterVitals(latest, state.safeRanges, cfg, state.tempUnit)
+                .map { it.copy(label = localizeWaterVitalLabel(it.label)) }
             if (vitals.isNotEmpty()) {
                 VitalStrip(readings = vitals)
             }
@@ -157,13 +184,18 @@ private fun LazyListScope.fishWaterItems(state: FishHubUiState, selectedMetric: 
     }
     if (state.waterTests.isNotEmpty()) {
         item(key = "fish_water_chart") {
+            val cfg = FarmTheme.formatConfig
             val title = stringResource(R.string.fish_water_chart_title)
+            val primaryHeader = selectedMetric.localizedLabel(state.tempUnit)
+            val tempHeader = stringResource(R.string.fish_table_temp_header)
             val rows = state.waterTests.reversed().map { t ->
-                val v = extractWaterMetricValue(t, selectedMetric)
+                val v = extractWaterMetricValue(t, selectedMetric, state.tempUnit)
                 ChartTableRow(
                     label = state.ponds.firstOrNull { it.id == t.pondId }?.name ?: t.pondId,
-                    primaryValue = v?.let { String.format(Locale.US, "%.2f", it) } ?: MoneyFormatter.EM_DASH,
-                    secondaryValue = t.tempC?.let { String.format(Locale.US, "%.1f°C", it) }
+                    primaryValue = v?.let {
+                        AppFormatter.formatNumber(it, decimals = 2, config = cfg, southAsianGrouping = false)
+                    } ?: AppFormatter.EM_DASH,
+                    secondaryValue = t.tempC?.let { formatTemperature(it, state.tempUnit, cfg, decimals = 1) }
                 )
             }
             ChartCard(
@@ -171,14 +203,15 @@ private fun LazyListScope.fishWaterItems(state: FishHubUiState, selectedMetric: 
                 selectedPeriod = ChartPeriod.D30,
                 onPeriodSelected = {},
                 periods = listOf(ChartPeriod.D30),
-                onViewAsTableClick = { actions.onOpenTable(title, selectedMetric.label, "Temp", rows) },
+                onViewAsTableClick = { actions.onOpenTable(title, primaryHeader, tempHeader, rows) },
                 insight = stringResource(R.string.fish_water_chart_insight)
             ) {
                 WaterSafeBandChart(
                     tests = state.waterTests,
                     safeRanges = state.safeRanges,
                     selectedMetric = selectedMetric,
-                    onSelectMetric = actions.onSelectWaterMetric
+                    onSelectMetric = actions.onSelectWaterMetric,
+                    tempUnit = state.tempUnit
                 )
             }
         }
@@ -195,23 +228,29 @@ private fun LazyListScope.fishGrowthItems(state: FishHubUiState, actions: FishHu
         )
     }
     items(state.samplings.sortedByDescending { it.date }, key = { "fs_${it.id}" }) { sample ->
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text(CowFormatters.formatFullDate(sample.date), style = FarmTheme.typography.sectionTitle)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(AppFormatter.formatDate(sample.date, cfg), style = FarmTheme.typography.sectionTitle)
+                    val summary = stringResource(
+                        R.string.fish_sample_summary_fmt,
+                        AppFormatter.formatNumber(sample.sampleCount, decimals = 0, config = cfg),
+                        AppFormatter.formatWeight(sample.biomassKg, WeightUnit.KG, cfg)
+                    )
+                    val sgr = sample.sgrPct?.let {
+                        " · ${stringResource(R.string.fish_sgr_short, AppFormatter.formatPercent(it, 2, cfg))}"
+                    }.orEmpty()
                     Text(
-                        text =
-                            "${sample.sampleCount} fish · Biomass ${String.format(
-                                Locale.US,
-                                "%.1f kg",
-                                sample.biomassKg
-                            )}" +
-                                (sample.sgrPct?.let { " · SGR ${String.format(Locale.US, "%.2f%%/d", it)}" } ?: ""),
+                        text = "$summary$sgr",
                         style = FarmTheme.typography.label,
                         color = FarmTheme.colors.inkMuted
                     )
                 }
-                Text(String.format(Locale.US, "%.1f g", sample.avgWeightG), style = FarmTheme.typography.numericBody)
+                Text(
+                    AppFormatter.formatWeight(sample.avgWeightG / 1000.0, WeightUnit.G, cfg),
+                    style = FarmTheme.typography.numericBody
+                )
             }
         }
     }
@@ -227,20 +266,24 @@ private fun LazyListScope.fishFeedingItems(state: FishHubUiState, actions: FishH
         )
     }
     items(state.feedLogs, key = { "ffl_${it.id}" }) { log ->
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(log.feedName, style = FarmTheme.typography.sectionTitle)
                     val rate = log.feedingRatePctBiomass?.let {
-                        " · ${String.format(Locale.US, "%.1f%% biomass", it)}"
+                        " · ${stringResource(R.string.fish_feed_rate_pct, AppFormatter.formatPercent(it, 1, cfg))}"
                     }.orEmpty()
                     Text(
-                        text = "${CowFormatters.formatFullDate(log.date)}$rate",
+                        text = "${AppFormatter.formatDate(log.date, cfg)}$rate",
                         style = FarmTheme.typography.label,
                         color = FarmTheme.colors.inkMuted
                     )
                 }
-                Text(String.format(Locale.US, "%.1f kg", log.qtyKg), style = FarmTheme.typography.numericBody)
+                Text(
+                    AppFormatter.formatWeight(log.qtyKg, WeightUnit.KG, cfg),
+                    style = FarmTheme.typography.numericBody
+                )
             }
         }
     }
@@ -264,18 +307,28 @@ private fun LazyListScope.fishEventsItems(state: FishHubUiState, actions: FishHu
         }
     }
     items(state.harvests, key = { "fh_${it.id}" }) { h ->
+        val cfg = FarmTheme.formatConfig
+        val kindRes = if (h.partialOrFinal.equals("Final", ignoreCase = true)) {
+            R.string.fish_harvest_final_title
+        } else {
+            R.string.fish_harvest_partial
+        }
+        val speciesLabel = resolveFishSpeciesLabel(h.species)
         FarmCard {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("${h.partialOrFinal} Harvest · ${h.species}", style = FarmTheme.typography.sectionTitle)
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        CowFormatters.formatFullDate(h.date),
+                        "${stringResource(kindRes)} · $speciesLabel",
+                        style = FarmTheme.typography.sectionTitle
+                    )
+                    Text(
+                        AppFormatter.formatDate(h.date, cfg),
                         style = FarmTheme.typography.label,
                         color = FarmTheme.colors.inkMuted
                     )
                 }
                 Text(
-                    MoneyFormatter.format(h.totalAmountMinor, state.currencyCode),
+                    AppFormatter.formatMoney(h.totalAmountMinor, cfg),
                     style = FarmTheme.typography.numericBody,
                     color = FarmTheme.colors.gain
                 )
@@ -283,10 +336,14 @@ private fun LazyListScope.fishEventsItems(state: FishHubUiState, actions: FishHu
         }
     }
     items(state.pondEvents, key = { "pe_${it.id}" }) { ev ->
+        val cfg = FarmTheme.formatConfig
         FarmCard {
-            Text("${ev.type.name.replace("_", " ")} · ${ev.productOrAction}", style = FarmTheme.typography.sectionTitle)
             Text(
-                CowFormatters.formatFullDate(ev.date),
+                "${stringResource(ev.type.labelRes())} · ${ev.productOrAction}",
+                style = FarmTheme.typography.sectionTitle
+            )
+            Text(
+                AppFormatter.formatDate(ev.date, cfg),
                 style = FarmTheme.typography.label,
                 color = FarmTheme.colors.inkMuted
             )
@@ -297,23 +354,24 @@ private fun LazyListScope.fishEventsItems(state: FishHubUiState, actions: FishHu
 private fun LazyListScope.fishMoneyItems(state: FishHubUiState, actions: FishHubActions) {
     val pnl = state.projectPnl
     item(key = "fish_money_pnl") {
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Text(stringResource(R.string.pnl_statement_title), style = FarmTheme.typography.sectionTitle)
             Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
             Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
                 KpiTile(
                     stringResource(R.string.today_income_label),
-                    MoneyFormatter.format(pnl?.incomeMinor, state.currencyCode),
+                    AppFormatter.formatMoney(pnl?.incomeMinor, cfg),
                     Modifier.weight(1f)
                 )
                 KpiTile(
                     stringResource(R.string.pnl_operating_cost),
-                    MoneyFormatter.format(pnl?.expenseMinor, state.currencyCode),
+                    AppFormatter.formatMoney(pnl?.expenseMinor, cfg),
                     Modifier.weight(1f)
                 )
                 KpiTile(
                     stringResource(R.string.pnl_net_profit),
-                    MoneyFormatter.format(pnl?.netProfitMinor, state.currencyCode),
+                    AppFormatter.formatMoney(pnl?.netProfitMinor, cfg),
                     Modifier.weight(1f)
                 )
             }
@@ -321,23 +379,26 @@ private fun LazyListScope.fishMoneyItems(state: FishHubUiState, actions: FishHub
     }
     if (state.monthlyTrend.isNotEmpty()) {
         item(key = "fish_money_trend") {
-            val labels = state.monthlyTrend.map { it.yearMonth.takeLast(5) }
-            val inc = state.monthlyTrend.map { MoneyFormatter.toMajorDouble(it.incomeMinor, state.currencyCode) }
-            val cost = state.monthlyTrend.map { MoneyFormatter.toMajorDouble(it.costMinor, state.currencyCode) }
+            val cfg = FarmTheme.formatConfig
+            val labels = state.monthlyTrend.map { formatMonthShort(YearMonth.parse(it.yearMonth), cfg) }
+            val inc = state.monthlyTrend.map { poishaToDisplayMajor(it.incomeMinor, cfg) }
+            val cost = state.monthlyTrend.map { poishaToDisplayMajor(it.costMinor, cfg) }
             val rows = state.monthlyTrend.map {
                 ChartTableRow(
-                    it.yearMonth,
-                    MoneyFormatter.format(it.incomeMinor, state.currencyCode),
-                    MoneyFormatter.format(it.costMinor, state.currencyCode)
+                    formatMonthShort(YearMonth.parse(it.yearMonth), cfg),
+                    AppFormatter.formatMoney(it.incomeMinor, cfg),
+                    AppFormatter.formatMoney(it.costMinor, cfg)
                 )
             }
             val title = stringResource(R.string.pnl_monthly_trend)
+            val incomeHeader = stringResource(R.string.today_income_label)
+            val costHeader = stringResource(R.string.pnl_operating_cost)
             ChartCard(
                 title = title,
                 selectedPeriod = ChartPeriod.Y1,
                 onPeriodSelected = {},
                 periods = listOf(ChartPeriod.Y1),
-                onViewAsTableClick = { actions.onOpenTable(title, "Income", "Cost", rows) },
+                onViewAsTableClick = { actions.onOpenTable(title, incomeHeader, costHeader, rows) },
                 insight = stringResource(R.string.pnl_monthly_insight)
             ) {
                 PairedColumnChart(labels = labels, primarySeries = inc, secondarySeries = cost)
@@ -346,11 +407,12 @@ private fun LazyListScope.fishMoneyItems(state: FishHubUiState, actions: FishHub
     }
     if (state.costBreakdown.isNotEmpty()) {
         item(key = "fish_money_breakdown") {
+            val cfg = FarmTheme.formatConfig
             FarmCard {
                 Text(stringResource(R.string.pnl_cost_breakdown), style = FarmTheme.typography.sectionTitle)
                 HorizontalBreakdownBars(
                     items = state.costBreakdown.map {
-                        Triple(it.category, it.totalMinor, MoneyFormatter.format(it.totalMinor, state.currencyCode))
+                        Triple(it.category, it.totalMinor, AppFormatter.formatMoney(it.totalMinor, cfg))
                     },
                     barColor = FarmTheme.projectAccent(ProjectModuleType.FISH).accent
                 )
@@ -361,17 +423,21 @@ private fun LazyListScope.fishMoneyItems(state: FishHubUiState, actions: FishHub
 
 private fun LazyListScope.fishInsightsItems(state: FishHubUiState) {
     item(key = "fish_insights") {
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Text(stringResource(R.string.project_tab_insights), style = FarmTheme.typography.sectionTitle)
             state.snapshots.forEach { snap ->
                 Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-                Text("${snap.pond.name} (${snap.speciesSummary})", style = FarmTheme.typography.label)
+                val species = resolveFishSpeciesSummary(snap.speciesSummary)
+                Text("${snap.pond.name} ($species)", style = FarmTheme.typography.label)
+                val biomass = AppFormatter.formatWeight(snap.biomassKg, WeightUnit.KG, cfg)
+                val survival = snap.survivalPct?.let {
+                    AppFormatter.formatPercent(it, decimals = 0, config = cfg)
+                } ?: AppFormatter.EM_DASH
+                val fcr = snap.fcr?.let { AppFormatter.formatNumber(it, decimals = 2, config = cfg) }
+                    ?: AppFormatter.EM_DASH
                 Text(
-                    text = "Biomass ${String.format(Locale.US, "%.1f kg", snap.biomassKg)} · " +
-                        "Survival ${snap.survivalPct?.let {
-                            String.format(Locale.US, "%.0f%%", it)
-                        } ?: MoneyFormatter.EM_DASH} · " +
-                        "FCR ${snap.fcr?.let { String.format(Locale.US, "%.2f", it) } ?: MoneyFormatter.EM_DASH}",
+                    text = stringResource(R.string.fish_insights_summary_fmt, biomass, survival, fcr),
                     style = FarmTheme.typography.numericLabel,
                     color = FarmTheme.colors.inkMuted
                 )

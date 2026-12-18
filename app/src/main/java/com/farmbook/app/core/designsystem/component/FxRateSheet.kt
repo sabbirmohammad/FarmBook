@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.farmbook.app.R
 import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.common.format.filterDecimalInput
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 
 /**
@@ -50,9 +51,7 @@ fun FxRateSheet(
     ) {
         OutlinedTextField(
             value = rateText,
-            onValueChange = { raw ->
-                rateText = raw.filter { ch -> ch.isDigit() || ch in '০'..'৯' || ch == '.' }
-            },
+            onValueChange = { raw -> rateText = filterDecimalInput(raw) },
             label = { Text(stringResource(R.string.fx_rate_input_label)) },
             placeholder = { Text(stringResource(R.string.fx_rate_input_hint)) },
             singleLine = true,
@@ -67,5 +66,46 @@ fun FxRateSheet(
                 color = FarmTheme.colors.loss
             )
         }
+    }
+}
+
+/**
+ * Shared banner showing the active USD-to-BDT exchange rate (`Rate: ৳120 · updated on ... · Edit`)
+ * or prompting the user to set a rate when USD is active without a saved conversion factor.
+ */
+@Composable
+fun UsdRateBanner(
+    usdToBdtRate: Double?,
+    updatedAtMillis: Long?,
+    onEditClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    config: FormatConfig = FarmTheme.formatConfig
+) {
+    if (usdToBdtRate != null && usdToBdtRate > 0.0) {
+        val rateStr = AppFormatter.formatNumber(
+            usdToBdtRate,
+            2,
+            config,
+            southAsianGrouping = false,
+            trimTrailingZeros = true
+        )
+        val dateStr = AppFormatter.formatDateMillis(updatedAtMillis, config)
+        AlertBanner(
+            title = stringResource(R.string.fx_rate_banner_fmt, rateStr, dateStr),
+            message = stringResource(R.string.fx_rate_entry_subtitle),
+            tone = AlertBannerTone.INFO,
+            actionLabel = stringResource(R.string.fx_rate_edit_cta),
+            onAction = onEditClick,
+            modifier = modifier
+        )
+    } else {
+        AlertBanner(
+            title = stringResource(R.string.fx_rate_not_set_banner),
+            message = stringResource(R.string.fx_rate_entry_subtitle),
+            tone = AlertBannerTone.WARN,
+            actionLabel = stringResource(R.string.fx_rate_edit_cta),
+            onAction = onEditClick,
+            modifier = modifier
+        )
     }
 }

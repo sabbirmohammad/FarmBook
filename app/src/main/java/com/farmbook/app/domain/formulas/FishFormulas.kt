@@ -1,6 +1,10 @@
 package com.farmbook.app.domain.formulas
 
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.common.format.formatTemperature
 import com.farmbook.app.core.common.units.AreaUnit
+import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.common.units.UnitConversions
 import com.farmbook.app.core.designsystem.component.VitalReading
 import com.farmbook.app.core.designsystem.component.VitalStatus
@@ -36,22 +40,28 @@ object FishFormulas {
 
     fun evaluateWaterVitals(
         water: WaterQuality?,
-        safeRanges: List<SafeRange> = defaultSafeRanges()
+        safeRanges: List<SafeRange> = defaultSafeRanges(),
+        formatConfig: FormatConfig = FormatConfig(),
+        tempUnit: TemperatureUnit = TemperatureUnit.CELSIUS
     ): List<VitalReading> {
         if (water == null) return emptyList()
         val byParam = safeRanges.associateBy { it.parameter.lowercase(Locale.US) }
         return buildList {
             water.doMgL?.let { v ->
-                add(VitalReading("DO", String.format(Locale.US, "%.1f", v), classifyParam(v, byParam["do"])))
+                val text = AppFormatter.formatNumber(v, decimals = 1, config = formatConfig, southAsianGrouping = false)
+                add(VitalReading("DO", text, classifyParam(v, byParam["do"])))
             }
             water.ph?.let { v ->
-                add(VitalReading("pH", String.format(Locale.US, "%.1f", v), classifyParam(v, byParam["ph"])))
+                val text = AppFormatter.formatNumber(v, decimals = 1, config = formatConfig, southAsianGrouping = false)
+                add(VitalReading("pH", text, classifyParam(v, byParam["ph"])))
             }
             water.tempC?.let { v ->
-                add(VitalReading("Temp", String.format(Locale.US, "%.0f°", v), classifyParam(v, byParam["temp"])))
+                val text = formatTemperature(v, tempUnit, formatConfig, decimals = 0, includeUnitSymbol = true)
+                add(VitalReading("Temp", text, classifyParam(v, byParam["temp"])))
             }
             water.ammoniaMgL?.let { v ->
-                add(VitalReading("NH₃", String.format(Locale.US, "%.2f", v), classifyParam(v, byParam["ammonia"])))
+                val text = AppFormatter.formatNumber(v, decimals = 2, config = formatConfig, southAsianGrouping = false)
+                add(VitalReading("NH₃", text, classifyParam(v, byParam["ammonia"])))
             }
         }
     }
@@ -67,6 +77,7 @@ object FishFormulas {
     fun hasCriticalOrWarningWaterAlert(vitals: List<VitalReading>): Boolean =
         vitals.any { it.status == VitalStatus.ALERT || it.status == VitalStatus.WARN }
 
+    @Suppress("LongParameterList")
     fun computePondSnapshot(
         pond: Pond,
         cycle: Cycle?,
@@ -76,12 +87,14 @@ object FishFormulas {
         harvests: List<FishHarvest>,
         events: List<PondEvent>,
         latestWater: WaterQuality?,
-        safeRanges: List<SafeRange> = defaultSafeRanges()
+        safeRanges: List<SafeRange> = defaultSafeRanges(),
+        formatConfig: FormatConfig = FormatConfig(),
+        tempUnit: TemperatureUnit = TemperatureUnit.CELSIUS
     ): PondSnapshot {
         val stockedCount = stockings.sumOf { it.count }
         val initialBiomassKg = stockings.sumOf { it.totalBiomassKg }
         val mortalityEvents = events.filter { it.type == PondEventType.MORTALITY }
-            .sumOf { it.qtyText?.toIntOrNull() ?: 0 }
+            .sumOf { AppFormatter.parseLong(it.qtyText)?.toInt() ?: 0 }
         val latestSample = samplings.maxByOrNull { it.date }
         val survivors = latestSample?.estimatedSurvivors
             ?: (stockedCount - mortalityEvents).coerceAtLeast(0)
@@ -94,7 +107,7 @@ object FishFormulas {
         val totalFeedKg = feedLogs.sumOf { it.qtyKg }
         val biomassGainKg = (biomassKg - initialBiomassKg).coerceAtLeast(0.0)
         val fcr = FarmFormulas.fcr(totalFeedKg, biomassGainKg)
-        val vitals = evaluateWaterVitals(latestWater, safeRanges)
+        val vitals = evaluateWaterVitals(latestWater, safeRanges, formatConfig, tempUnit)
         val speciesSummary = stockings.map { it.species }.distinct().joinToString(", ")
 
         return PondSnapshot(

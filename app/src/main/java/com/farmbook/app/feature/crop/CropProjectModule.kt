@@ -32,7 +32,7 @@ class CropProjectModule @Inject constructor() : ProjectModule {
     )
 
     override val dashboardWidgets: List<DashboardWidget> = listOf(
-        DashboardWidget("crop_stages", "Crop stages & B:C")
+        DashboardWidget("crop_stages", R.string.widget_crop_stages)
     )
 
     override val kpis: List<KpiDefinition> = listOf(

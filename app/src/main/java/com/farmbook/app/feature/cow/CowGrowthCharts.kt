@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +38,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.UnitConversions
 import com.farmbook.app.core.common.units.WeightUnit
@@ -50,6 +55,17 @@ import com.farmbook.app.domain.model.TargetCurve
 import com.farmbook.app.domain.model.WeightMethod
 import java.time.LocalDate
 import kotlin.math.abs
+
+fun defaultCowTargetCurves(curves: List<TargetCurve>, projectId: String): List<TargetCurve> {
+    if (curves.isNotEmpty()) return curves
+    val dairyPoints = listOf(0 to 38.0, 3 to 95.0, 6 to 155.0, 12 to 260.0, 18 to 360.0, 24 to 450.0, 36 to 520.0)
+    val beefPoints = listOf(0 to 40.0, 6 to 165.0, 12 to 290.0, 18 to 410.0, 24 to 490.0)
+    return dairyPoints.map { (m, kg) ->
+        TargetCurve(projectId = projectId, breedOrMode = "DAIRY", ageMonths = m, targetKg = kg)
+    } + beefPoints.map { (m, kg) ->
+        TargetCurve(projectId = projectId, breedOrMode = "BEEF", ageMonths = m, targetKg = kg)
+    }
+}
 
 fun filterWeightsForPeriod(
     weights: List<AnimalWeight>,
@@ -67,18 +83,26 @@ fun filterWeightsForPeriod(
     return if (filtered.size >= 2) filtered else weights.takeLast(6)
 }
 
-fun buildWeightTableRows(
+@Composable
+fun rememberWeightTableRows(
     weights: List<AnimalWeight>,
     weightUnit: WeightUnit,
-    lengthUnit: LengthUnit
-): List<ChartTableRow> = weights.sortedByDescending { it.date }.map { record ->
-    val methodText = if (record.method == WeightMethod.TAPE) "Tape" else "Scale"
-    val girth = record.heartGirthCm?.let { "HG ${CowFormatters.formatLength(it, lengthUnit)}" }
-    ChartTableRow(
-        label = "${CowFormatters.formatFullDate(record.date)} · $methodText",
-        primaryValue = CowFormatters.formatWeight(record.weightKg, weightUnit),
-        secondaryValue = girth
-    )
+    lengthUnit: LengthUnit,
+    cfg: FormatConfig = FarmTheme.formatConfig
+): List<ChartTableRow> {
+    val tapeLabel = stringResource(R.string.cow_method_tape)
+    val scaleLabel = stringResource(R.string.cow_method_scale)
+    return weights.sortedByDescending { it.date }.map { record ->
+        val methodText = if (record.method == WeightMethod.TAPE) tapeLabel else scaleLabel
+        val girth = record.heartGirthCm?.let {
+            stringResource(R.string.cow_hg_short, AppFormatter.formatLength(it, lengthUnit, cfg))
+        }
+        ChartTableRow(
+            label = "${AppFormatter.formatDate(record.date, cfg, DateStyle.MEDIUM)} · $methodText",
+            primaryValue = AppFormatter.formatWeight(record.weightKg, weightUnit, cfg),
+            secondaryValue = girth
+        )
+    }
 }
 
 private data class GrowthChartSpec(
@@ -140,7 +164,8 @@ fun CattleGrowthChart(
     targetCurves: List<TargetCurve>,
     projectedTargetDate: LocalDate?,
     weightUnit: WeightUnit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cfg: FormatConfig = FarmTheme.formatConfig
 ) {
     if (weights.isEmpty()) return
     val spec = remember(animal, weights, targetCurves, projectedTargetDate) {
@@ -151,18 +176,19 @@ fun CattleGrowthChart(
     val cowAccent = FarmTheme.projectAccent(ProjectModuleType.COW).accent
     val tapeColor = FarmTheme.colors.warn
     val projectionColor = FarmTheme.colors.gain
-    val summaryDesc = "${animal.tag} ${CowFormatters.formatWeight(spec.sorted.last().weightKg, weightUnit)}"
+    val summaryDesc = "${animal.tag} ${AppFormatter.formatWeight(spec.sorted.last().weightKg, weightUnit, cfg)}"
 
     Column(modifier = modifier.fillMaxWidth()) {
         SelectedPointCallout(
             record = selectedIdx?.let { spec.sorted.getOrNull(it) },
-            weightUnit = weightUnit
+            weightUnit = weightUnit,
+            cfg = cfg
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            YAxisLabels(spec.minKg, spec.maxKg, weightUnit)
+            YAxisLabels(spec.minKg, spec.maxKg, weightUnit, cfg)
             GrowthCanvas(
                 animal = animal,
                 spec = spec,
@@ -180,13 +206,13 @@ fun CattleGrowthChart(
         Spacer(modifier = Modifier.height(4.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                text = CowFormatters.formatShortDate(spec.sorted.first().date),
+                text = AppFormatter.formatDate(spec.sorted.first().date, cfg, DateStyle.SHORT),
                 style = FarmTheme.typography.caption,
                 color = FarmTheme.colors.inkMuted
             )
             val endLabelDate = spec.projectionDate ?: spec.sorted.last().date
             Text(
-                text = CowFormatters.formatShortDate(endLabelDate),
+                text = AppFormatter.formatDate(endLabelDate, cfg, DateStyle.SHORT),
                 style = FarmTheme.typography.caption,
                 color = FarmTheme.colors.inkMuted
             )
@@ -203,7 +229,7 @@ fun CattleGrowthChart(
 }
 
 @Composable
-private fun SelectedPointCallout(record: AnimalWeight?, weightUnit: WeightUnit) {
+private fun SelectedPointCallout(record: AnimalWeight?, weightUnit: WeightUnit, cfg: FormatConfig) {
     if (record == null) return
     Box(
         modifier = Modifier
@@ -218,8 +244,8 @@ private fun SelectedPointCallout(record: AnimalWeight?, weightUnit: WeightUnit) 
             R.string.cow_method_scale
         }
         val methodLabel = stringResource(methodRes)
-        val dateText = CowFormatters.formatShortDate(record.date)
-        val weightText = CowFormatters.formatWeight(record.weightKg, weightUnit)
+        val dateText = AppFormatter.formatDate(record.date, cfg, DateStyle.SHORT)
+        val weightText = AppFormatter.formatWeight(record.weightKg, weightUnit, cfg)
         Text(
             text = "$dateText · $weightText ($methodLabel)",
             style = FarmTheme.typography.numericLabel,
@@ -229,7 +255,7 @@ private fun SelectedPointCallout(record: AnimalWeight?, weightUnit: WeightUnit) 
 }
 
 @Composable
-private fun YAxisLabels(minKg: Double, maxKg: Double, weightUnit: WeightUnit) {
+private fun YAxisLabels(minKg: Double, maxKg: Double, weightUnit: WeightUnit, cfg: FormatConfig) {
     val midKg = (minKg + maxKg) / 2.0
     Column(
         modifier = Modifier
@@ -238,17 +264,17 @@ private fun YAxisLabels(minKg: Double, maxKg: Double, weightUnit: WeightUnit) {
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = "%.0f".format(UnitConversions.weightFromKg(maxKg, weightUnit)),
+            text = AppFormatter.formatNumber(UnitConversions.weightFromKg(maxKg, weightUnit, cfg.maundKg), 0, cfg),
             style = FarmTheme.typography.caption,
             color = FarmTheme.colors.inkMuted
         )
         Text(
-            text = "%.0f".format(UnitConversions.weightFromKg(midKg, weightUnit)),
+            text = AppFormatter.formatNumber(UnitConversions.weightFromKg(midKg, weightUnit, cfg.maundKg), 0, cfg),
             style = FarmTheme.typography.caption,
             color = FarmTheme.colors.inkMuted
         )
         Text(
-            text = "%.0f ${weightUnit.symbol}".format(UnitConversions.weightFromKg(minKg, weightUnit)),
+            text = AppFormatter.formatWeight(minKg, weightUnit, cfg),
             style = FarmTheme.typography.caption,
             color = FarmTheme.colors.inkMuted
         )
@@ -264,80 +290,63 @@ private fun GrowthCanvas(
     tapeColor: Color,
     projectionColor: Color,
     summaryDesc: String,
-    onSelectIndex: (Int?) -> Unit,
+    onSelectIndex: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val surfaceColor = FarmTheme.colors.surface
-    val gridColor = FarmTheme.colors.line
-    val bandFill = cowAccent.copy(alpha = 0.14f)
-    var pointOffsets by remember { mutableStateOf<List<Offset>>(emptyList()) }
-
+    val span = (spec.endEpoch - spec.startEpoch).coerceAtLeast(1L).toFloat()
+    val rangeKg = (spec.maxKg - spec.minKg).coerceAtLeast(1.0)
     Canvas(
         modifier = modifier
             .semantics { contentDescription = summaryDesc }
-            .pointerInput(spec.sorted, pointOffsets) {
+            .pointerInput(spec.sorted) {
                 detectTapGestures { tap ->
-                    if (pointOffsets.isNotEmpty()) {
-                        val nearest = pointOffsets.indices.minByOrNull { abs(pointOffsets[it].x - tap.x) }
-                        onSelectIndex(nearest)
+                    val pad = 12.dp.toPx()
+                    val usableW = (size.width - pad * 2f).coerceAtLeast(1f)
+                    val nearest = spec.sorted.indices.minByOrNull { i ->
+                        val x = pad + ((spec.sorted[i].date.toEpochDay() - spec.startEpoch) / span) * usableW
+                        abs(x - tap.x)
                     }
+                    if (nearest != null) onSelectIndex(nearest)
                 }
             }
     ) {
-        val pad = 10.dp.toPx()
-        val usableW = (size.width - pad * 2).coerceAtLeast(1f)
-        val usableH = (size.height - pad * 2).coerceAtLeast(1f)
-        val epochSpan = (spec.endEpoch - spec.startEpoch).coerceAtLeast(1L).toFloat()
-        val weightSpan = (spec.maxKg - spec.minKg).coerceAtLeast(1.0)
-        fun xForEpoch(epoch: Long): Float = pad + ((epoch - spec.startEpoch).toFloat() / epochSpan) * usableW
-        fun yForKg(kg: Double): Float = pad + (1f - ((kg - spec.minKg) / weightSpan).toFloat()) * usableH
+        val pad = 12.dp.toPx()
+        val usableW = (size.width - pad * 2f).coerceAtLeast(1f)
+        val usableH = (size.height - pad * 2f).coerceAtLeast(1f)
+        fun xForEpoch(day: Long) = pad + ((day - spec.startEpoch) / span) * usableW
+        fun yForKg(kg: Double) = pad + ((1.0 - (kg - spec.minKg) / rangeKg).toFloat() * usableH)
 
-        drawGridLines(pad, usableH, gridColor)
-        drawTargetBandPath(spec, bandFill, ::xForEpoch, ::yForKg)
-        drawTargetAndProjectionLines(animal, spec, pad, projectionColor, ::xForEpoch, ::yForKg)
-
+        drawTargetBand(spec, ::xForEpoch, ::yForKg, cowAccent.copy(alpha = 0.14f))
+        drawTargetAndProjection(animal, spec, pad, projectionColor, ::xForEpoch, ::yForKg)
         val pts = spec.sorted.map { Offset(xForEpoch(it.date.toEpochDay()), yForKg(it.weightKg)) }
-        pointOffsets = pts
         drawActualSeriesAndMarkers(pts, spec.sorted, selectedIdx, cowAccent, tapeColor, surfaceColor)
     }
 }
 
-private fun DrawScope.drawGridLines(pad: Float, usableH: Float, gridColor: Color) {
-    listOf(0f, 0.5f, 1f).forEach { fraction ->
-        val y = pad + fraction * usableH
-        drawLine(
-            color = gridColor.copy(alpha = 0.45f),
-            start = Offset(pad, y),
-            end = Offset(size.width - pad, y),
-            strokeWidth = 1.dp.toPx()
-        )
-    }
-}
-
-private fun DrawScope.drawTargetBandPath(
+private fun DrawScope.drawTargetBand(
     spec: GrowthChartSpec,
-    bandFill: Color,
     xForEpoch: (Long) -> Float,
-    yForKg: (Double) -> Float
+    yForKg: (Double) -> Float,
+    fillColor: Color
 ) {
-    val validIndices = spec.bands.indices.filter { spec.bands[it] != null }
-    if (validIndices.size < 2) return
-    val bandPath = Path()
-    val firstBand = spec.bands[validIndices.first()]!!
-    bandPath.moveTo(xForEpoch(spec.sorted[validIndices.first()].date.toEpochDay()), yForKg(firstBand.endInclusive))
-    validIndices.drop(1).forEach { idx ->
-        val band = spec.bands[idx]!!
-        bandPath.lineTo(xForEpoch(spec.sorted[idx].date.toEpochDay()), yForKg(band.endInclusive))
+    val bandedPoints = spec.sorted.zip(spec.bands).filter { it.second != null }
+    if (bandedPoints.size < 2) return
+    val bandPath = Path().apply {
+        val first = bandedPoints.first()
+        moveTo(xForEpoch(first.first.date.toEpochDay()), yForKg(first.second!!.endInclusive))
+        bandedPoints.drop(1).forEach { (w, r) ->
+            lineTo(xForEpoch(w.date.toEpochDay()), yForKg(r!!.endInclusive))
+        }
+        bandedPoints.reversed().forEach { (w, r) ->
+            lineTo(xForEpoch(w.date.toEpochDay()), yForKg(r!!.start))
+        }
+        close()
     }
-    validIndices.reversed().forEach { idx ->
-        val band = spec.bands[idx]!!
-        bandPath.lineTo(xForEpoch(spec.sorted[idx].date.toEpochDay()), yForKg(band.start))
-    }
-    bandPath.close()
-    drawPath(bandPath, color = bandFill)
+    drawPath(bandPath, color = fillColor)
 }
 
-private fun DrawScope.drawTargetAndProjectionLines(
+private fun DrawScope.drawTargetAndProjection(
     animal: Animal,
     spec: GrowthChartSpec,
     pad: Float,
@@ -345,8 +354,8 @@ private fun DrawScope.drawTargetAndProjectionLines(
     xForEpoch: (Long) -> Float,
     yForKg: (Double) -> Float
 ) {
-    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
     val targetKg = animal.targetWeightKg ?: return
+    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
     val targetY = yForKg(targetKg)
     drawLine(
         color = projectionColor.copy(alpha = 0.55f),
@@ -400,6 +409,7 @@ private fun DrawScope.drawActualSeriesAndMarkers(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GrowthChartLegend(
     scaleColor: Color,
@@ -408,10 +418,10 @@ private fun GrowthChartLegend(
     projectedColor: Color,
     showProjected: Boolean
 ) {
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         LegendDot(color = scaleColor, hollow = false, label = stringResource(R.string.animal_legend_scale))
         LegendDot(color = tapeColor, hollow = true, label = stringResource(R.string.animal_legend_tape))

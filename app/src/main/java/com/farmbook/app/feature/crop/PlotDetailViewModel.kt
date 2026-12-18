@@ -1,9 +1,11 @@
 package com.farmbook.app.feature.crop
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.farmbook.app.R
 import com.farmbook.app.core.common.units.AreaUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.domain.formulas.CropFormulas
@@ -28,7 +30,9 @@ import com.farmbook.app.domain.repository.CropRepository
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
+import com.farmbook.app.feature.common.labelRes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -69,7 +73,8 @@ class PlotDetailViewModel @Inject constructor(
     private val cropCareRepository: CropCareRepository,
     private val financeRepository: FinanceRepository,
     private val farmRepository: FarmRepository,
-    preferencesRepository: UserPreferencesRepository
+    preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<FarmBookRoute.PlotDetail>()
@@ -93,18 +98,20 @@ class PlotDetailViewModel @Inject constructor(
         cropCareRepository.observeProjectRainfalls(projectId),
         preferencesRepository.preferences
     ) { rec, soils, rains, prefs ->
-        buildState(rec, soils, rains, prefs.areaUnit, prefs.currencyCode)
+        buildState(rec, soils, rains, prefs.areaUnit, prefs.bighaDecimals, prefs.currencyCode)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = PlotDetailUiState(isLoading = true)
     )
 
+    @Suppress("LongParameterList")
     private fun buildState(
         rec: PlotDetailRecordsBundle,
         soils: List<SoilTest>,
         rains: List<Rainfall>,
         areaUnit: AreaUnit,
+        bighaDecimals: Double,
         currencyCode: String
     ): PlotDetailUiState {
         val plot = rec.plot ?: return PlotDetailUiState(isLoading = false)
@@ -123,7 +130,8 @@ class PlotDetailViewModel @Inject constructor(
                 activities = acts.filter { it.cycleId == c.id },
                 harvests = harvests.filter { it.cycleId == c.id },
                 asOf = today,
-                displayAreaUnit = areaUnit
+                displayAreaUnit = areaUnit,
+                bighaDecimals = bighaDecimals
             )
         }
         val prevCycle = rec.cycles.firstOrNull { it.id != active?.id }
@@ -134,7 +142,8 @@ class PlotDetailViewModel @Inject constructor(
                 activities = acts.filter { it.cycleId == p.id },
                 harvests = harvests.filter { it.cycleId == p.id },
                 asOf = today,
-                displayAreaUnit = areaUnit
+                displayAreaUnit = areaUnit,
+                bighaDecimals = bighaDecimals
             )
         }
         return PlotDetailUiState(
@@ -170,12 +179,15 @@ class PlotDetailViewModel @Inject constructor(
                         unitType = UnitType.PLOT,
                         unitId = plotId,
                         kind = LedgerKind.EXPENSE,
-                        category = "Seed",
+                        category = appContext.getString(R.string.crop_cat_seed),
                         amountMinor = seedCost,
                         date = cycle.sowDate ?: today,
                         qty = cycle.seedQtyKg,
-                        unitName = "kg",
-                        note = "${cycle.crop} · ${cycle.season}"
+                        unitName = appContext.getString(R.string.unit_weight_kg),
+                        note = "${cycle.crop} · ${cycle.season}",
+                        enteredCurrency = cycle.enteredCurrency,
+                        enteredAmountMinor = cycle.enteredAmountMinor,
+                        fxRateUsed = cycle.fxRateUsed
                     )
                 )
             }
@@ -186,6 +198,7 @@ class PlotDetailViewModel @Inject constructor(
         viewModelScope.launch {
             cropRepository.saveActivity(activity)
             val cost = activity.costMinor ?: 0L
+            val actTypeLabel = appContext.getString(activity.type.labelRes())
             if (cost > 0L) {
                 financeRepository.saveEntry(
                     LedgerEntry(
@@ -193,23 +206,25 @@ class PlotDetailViewModel @Inject constructor(
                         unitType = UnitType.PLOT,
                         unitId = plotId,
                         kind = LedgerKind.EXPENSE,
-                        category = activity.type.name.replace("_", " ").lowercase()
-                            .replaceFirstChar { it.uppercaseChar() },
+                        category = actTypeLabel,
                         amountMinor = cost,
                         date = activity.date,
                         qty = activity.qty,
                         unitName = activity.unit,
-                        note = activity.product ?: activity.note
+                        note = activity.product ?: activity.note,
+                        enteredCurrency = activity.enteredCurrency,
+                        enteredAmountMinor = activity.enteredAmountMinor,
+                        fxRateUsed = activity.fxRateUsed
                     )
                 )
             }
             val phi = activity.phiDays ?: 0
             if (phi > 0) {
-                val productName = activity.product?.takeIf { it.isNotBlank() } ?: activity.type.name
+                val productName = activity.product?.takeIf { it.isNotBlank() } ?: actTypeLabel
                 farmRepository.saveTask(
                     TaskItem(
                         projectId = projectId,
-                        title = "PHI wait ends ($productName)",
+                        title = appContext.getString(R.string.crop_phi_task_fmt, productName),
                         dueAt = activity.date.plusDays(phi.toLong()),
                         source = TaskSource.AUTO,
                         ruleKey = "crop_phi_${activity.id}"
@@ -224,10 +239,11 @@ class PlotDetailViewModel @Inject constructor(
             cropCareRepository.saveScouting(scouting)
             if (scouting.severity1to5 >= 4) {
                 val plotName = uiState.value.plot?.name.orEmpty()
+                val kindLabel = appContext.getString(scouting.kind.labelRes()).lowercase()
                 farmRepository.saveTask(
                     TaskItem(
                         projectId = projectId,
-                        title = "Re-check ${scouting.kind.name.lowercase()} · $plotName",
+                        title = appContext.getString(R.string.crop_scout_task_fmt, kindLabel, plotName),
                         dueAt = scouting.date.plusDays(3),
                         source = TaskSource.AUTO,
                         ruleKey = "crop_scout_${scouting.id}"
@@ -251,12 +267,15 @@ class PlotDetailViewModel @Inject constructor(
                         unitType = UnitType.PLOT,
                         unitId = plotId,
                         kind = LedgerKind.INCOME,
-                        category = "Crop harvest",
+                        category = appContext.getString(R.string.crop_cat_harvest),
                         amountMinor = harvest.totalRevenueMinor,
                         date = harvest.date,
                         qty = harvest.soldQtyKg ?: harvest.qtyKg,
-                        unitName = "kg",
-                        partyName = harvest.buyer
+                        unitName = appContext.getString(R.string.unit_weight_kg),
+                        partyName = harvest.buyer,
+                        enteredCurrency = harvest.enteredCurrency,
+                        enteredAmountMinor = harvest.enteredAmountMinor,
+                        fxRateUsed = harvest.fxRateUsed
                     )
                 )
             }

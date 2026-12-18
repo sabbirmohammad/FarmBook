@@ -1,9 +1,11 @@
 package com.farmbook.app.feature.cow
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.farmbook.app.R
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
@@ -44,6 +46,7 @@ import com.farmbook.app.domain.repository.FinanceRepository
 import com.farmbook.app.domain.repository.LabourInventoryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -148,7 +151,8 @@ class CowHubViewModel @Inject constructor(
     private val financeRepository: FinanceRepository,
     private val labourInventoryRepository: LabourInventoryRepository,
     private val farmRepository: FarmRepository,
-    preferencesRepository: UserPreferencesRepository
+    preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val projectId: String = savedStateHandle.toRoute<FarmBookRoute.ProjectHub>().projectId
@@ -263,7 +267,7 @@ class CowHubViewModel @Inject constructor(
             costBreakdown = finance.breakdown,
             monthlyTrend = finance.trend,
             adgRanking = core.adgRanking,
-            targetCurves = CowFormatters.defaultCurvesIfEmpty(core.curves, projectId),
+            targetCurves = defaultCowTargetCurves(core.curves, projectId),
             searchQuery = filters.query,
             modeFilter = filters.mode,
             statusFilter = filters.status,
@@ -427,7 +431,7 @@ class CowHubViewModel @Inject constructor(
                     projectId = projectId,
                     tag = calfTag.trim(),
                     name = calfName?.trim()?.ifBlank { null },
-                    breed = dam?.breed ?: "Cross",
+                    breed = dam?.breed ?: "breed.holstein_cross",
                     sex = calfSex,
                     dob = event.date,
                     dobEstimated = false,
@@ -454,16 +458,20 @@ class CowHubViewModel @Inject constructor(
                         unitType = UnitType.ANIMAL,
                         unitId = event.animalId,
                         kind = LedgerKind.EXPENSE,
-                        category = "Veterinary",
+                        category = appContext.getString(R.string.cow_vet_category),
                         amountMinor = cost,
                         date = event.date,
-                        note = event.name
+                        note = event.name,
+                        enteredCurrency = event.enteredCurrency,
+                        enteredAmountMinor = event.enteredAmountMinor,
+                        fxRateUsed = event.fxRateUsed
                     )
                 )
             }
             val due = event.nextDueDate
             if (due != null) {
-                val tag = uiState.value.animals.firstOrNull { it.id == event.animalId }?.tag ?: "Animal"
+                val tag = uiState.value.animals.firstOrNull { it.id == event.animalId }?.tag
+                    ?: appContext.getString(R.string.cow_default_animal_label)
                 farmRepository.saveTask(
                     TaskItem(
                         projectId = projectId,
@@ -500,12 +508,15 @@ class CowHubViewModel @Inject constructor(
                         unitType = log.animalId?.let { UnitType.ANIMAL },
                         unitId = log.animalId,
                         kind = LedgerKind.EXPENSE,
-                        category = "Feed",
+                        category = appContext.getString(R.string.cow_feed_category),
                         amountMinor = log.costMinor,
                         date = log.date,
                         qty = log.qtyKg,
-                        unitName = "kg",
-                        note = log.feedName
+                        unitName = appContext.getString(R.string.unit_weight_kg),
+                        note = log.feedName,
+                        enteredCurrency = log.enteredCurrency,
+                        enteredAmountMinor = log.enteredAmountMinor,
+                        fxRateUsed = log.fxRateUsed
                     )
                 )
             }

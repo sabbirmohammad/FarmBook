@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
@@ -159,6 +160,7 @@ fun HorizontalBreakdownBars(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEach { (label, amount, formattedValue) ->
             val pct = (amount.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+            val pctStr = AppFormatter.formatPercent(pct * 100.0, decimals = 0, config = FarmTheme.formatConfig)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -166,7 +168,7 @@ fun HorizontalBreakdownBars(
                 ) {
                     Text(label, style = FarmTheme.typography.label, color = FarmTheme.colors.ink)
                     Text(
-                        text = "$formattedValue (${String.format(Locale.US, "%.0f", pct * 100f)}%)",
+                        text = "$formattedValue ($pctStr)",
                         style = FarmTheme.typography.numericLabel,
                         color = FarmTheme.colors.inkMuted
                     )
@@ -202,7 +204,11 @@ fun ChartTableBottomSheet(
     rows: List<ChartTableRow>,
     onDismiss: () -> Unit
 ) {
-    FarmBottomSheet(title = title, onDismissRequest = onDismiss) {
+    FarmSheet(
+        title = title,
+        detent = FarmSheetDetent.EXPANDED,
+        onDismissRequest = onDismiss
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

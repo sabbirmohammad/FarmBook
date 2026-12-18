@@ -30,14 +30,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -155,75 +149,6 @@ fun OfflineChip(modifier: Modifier = Modifier, text: String = stringResource(R.s
     }
 }
 
-/**
- * Helper to trigger a standard Undo snackbar after save or delete.
- */
-suspend fun SnackbarHostState.showUndoSnackbar(message: String, undoLabel: String, onUndo: () -> Unit) {
-    val result = showSnackbar(
-        message = message,
-        actionLabel = undoLabel,
-        duration = SnackbarDuration.Short
-    )
-    if (result == SnackbarResult.ActionPerformed) {
-        onUndo()
-    }
-}
-
-/**
- * Styled Field Instrument snackbar host for Undo notifications.
- */
-@Composable
-fun FarmUndoSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
-    SnackbarHost(hostState = hostState, modifier = modifier) { data ->
-        Snackbar(
-            shape = FarmTheme.shapes.chip,
-            containerColor = FarmTheme.colors.ink,
-            contentColor = FarmTheme.colors.surface,
-            action = {
-                data.visuals.actionLabel?.let { label ->
-                    TextButton(onClick = { data.performAction() }) {
-                        Text(
-                            text = label,
-                            style = FarmTheme.typography.label,
-                            color = FarmTheme.colors.brand
-                        )
-                    }
-                }
-            }
-        ) {
-            Text(
-                text = data.visuals.message,
-                style = FarmTheme.typography.label
-            )
-        }
-    }
-}
-
-/**
- * Modal bottom sheet scaffold following the 28dp top corner radius rule.
- */
-@Composable
-fun FarmBottomSheet(
-    title: String,
-    onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    FarmSheet(
-        title = title,
-        subtitle = subtitle,
-        detent = FarmSheetDetent.EXPANDED,
-        scrollable = false,
-        onDismissRequest = onDismissRequest,
-        modifier = modifier,
-        content = content
-    )
-}
-
-/**
- * Top bar with optional collapsing accent header for project hubs and detail screens.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CollapsingAccentTopBar(

@@ -1,5 +1,8 @@
 package com.farmbook.app.domain.formulas
 
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.domain.model.Animal
 import com.farmbook.app.domain.model.AnimalWeight
 import com.farmbook.app.domain.model.Batch
@@ -48,15 +51,47 @@ data class ReminderSnapshotInput(
     val cropActivities: List<CropActivity> = emptyList()
 )
 
+@Suppress("LongParameterList")
+data class ReminderLabels(
+    val defaultCowFarmName: String = "Cow farm",
+    val weighTitle: (String) -> String = { "Weighing due · $it" },
+    val weighBody: (String, String) -> String = { count, days ->
+        "$count animals overdue for weighing (${days}d interval)"
+    },
+    val calvingTitle: (String) -> String = { "Expected calving in ${it}d" },
+    val calvingBody: String = "Prepare calving pen and monitor cow closely",
+    val cowVacTitle: (String) -> String = { "Vaccination / treatment due: $it" },
+    val scheduledOnBody: (String) -> String = { "Scheduled on $it" },
+    val batchReadyTitle: (String, String) -> String = { code, days -> "Batch $code ready (${days}d)" },
+    val batchReadyBody: String = "Review target weight and market harvest timing",
+    val poultryVacTitle: (String) -> String = { "Poultry vaccine due: $it" },
+    val waterAlertTitle: (String) -> String = { "Water alert · $it" },
+    val waterAlertBody: String = "Check DO, pH, temperature or ammonia immediately",
+    val phiTitle: (String) -> String = { "PHI waiting period ending: $it" },
+    val phiBody: (String) -> String = { "Safe crop harvest date: $it" },
+    val lowStockTitle: (String) -> String = { "Low stock: $it" },
+    val lowStockBody: (String, String) -> String = { qty, unit -> "Only $qty $unit left" },
+    val dueTasksTitle: (Int, String) -> String = { _, countStr -> "$countStr farm task(s) due today" },
+    val dueTasksBody: String = "Tap to view today's checklist and alerts"
+)
+
 object ReminderEvaluator {
 
-    fun evaluateReminders(input: ReminderSnapshotInput): List<ReminderNotice> = buildList {
-        addCowReminders(input)
-        addPoultryAndFishReminders(input)
-        addCropStockAndTaskReminders(input)
+    fun evaluateReminders(
+        input: ReminderSnapshotInput,
+        formatConfig: FormatConfig = FormatConfig(),
+        labels: ReminderLabels = ReminderLabels()
+    ): List<ReminderNotice> = buildList {
+        addCowReminders(input, formatConfig, labels)
+        addPoultryAndFishReminders(input, formatConfig, labels)
+        addCropStockAndTaskReminders(input, formatConfig, labels)
     }.distinctBy { it.key }
 
-    private fun MutableList<ReminderNotice>.addCowReminders(input: ReminderSnapshotInput) {
+    private fun MutableList<ReminderNotice>.addCowReminders(
+        input: ReminderSnapshotInput,
+        cfg: FormatConfig,
+        labels: ReminderLabels
+    ) {
         val projMap = input.projects.associateBy { it.id }
         val weightsByAnimal = input.cowWeights.groupBy { it.animalId }
         val overdueByProj = input.cowAnimals.groupBy { it.projectId }.mapNotNull { (pId, list) ->
@@ -67,12 +102,15 @@ object ReminderEvaluator {
             if (overdue > 0) pId to overdue else null
         }
         overdueByProj.forEach { (pId, cnt) ->
-            val pName = projMap[pId]?.name ?: "Cow farm"
+            val pName = projMap[pId]?.name ?: labels.defaultCowFarmName
             add(
                 ReminderNotice(
                     key = "weigh_overdue_$pId",
-                    title = "Weighing due · $pName",
-                    body = "$cnt animals overdue for weighing (${input.weighIntervalDays}d interval)",
+                    title = labels.weighTitle(pName),
+                    body = labels.weighBody(
+                        AppFormatter.formatNumber(cnt, decimals = 0, config = cfg),
+                        AppFormatter.formatNumber(input.weighIntervalDays, decimals = 0, config = cfg)
+                    ),
                     target = ReminderTarget.PROJECT_HUB,
                     projectId = pId
                 )
@@ -86,8 +124,8 @@ object ReminderEvaluator {
                 add(
                     ReminderNotice(
                         key = "calving_${ev.id}",
-                        title = "Expected calving in ${days}d",
-                        body = "Prepare calving pen and monitor cow closely",
+                        title = labels.calvingTitle(AppFormatter.formatNumber(days, decimals = 0, config = cfg)),
+                        body = labels.calvingBody,
                         target = ReminderTarget.PROJECT_HUB,
                         projectId = pId
                     )
@@ -101,8 +139,8 @@ object ReminderEvaluator {
                 add(
                     ReminderNotice(
                         key = "cow_vac_${h.id}",
-                        title = "Vaccination / treatment due: ${h.name}",
-                        body = "Scheduled on $due",
+                        title = labels.cowVacTitle(h.name),
+                        body = labels.scheduledOnBody(AppFormatter.formatDate(due, cfg, DateStyle.MEDIUM)),
                         target = ReminderTarget.PROJECT_HUB,
                         projectId = pId
                     )
@@ -111,15 +149,22 @@ object ReminderEvaluator {
         }
     }
 
-    private fun MutableList<ReminderNotice>.addPoultryAndFishReminders(input: ReminderSnapshotInput) {
+    private fun MutableList<ReminderNotice>.addPoultryAndFishReminders(
+        input: ReminderSnapshotInput,
+        cfg: FormatConfig,
+        labels: ReminderLabels
+    ) {
         input.poultryBatches.filter { it.status == BatchStatus.ACTIVE }.forEach { batch ->
             val ageDays = ChronoUnit.DAYS.between(batch.placementDate, input.today).toInt()
             if (ageDays >= 35) {
                 add(
                     ReminderNotice(
                         key = "batch_ready_${batch.id}",
-                        title = "Batch ${batch.batchCode} ready (${ageDays}d)",
-                        body = "Review target weight and market harvest timing",
+                        title = labels.batchReadyTitle(
+                            batch.batchCode,
+                            AppFormatter.formatNumber(ageDays, decimals = 0, config = cfg)
+                        ),
+                        body = labels.batchReadyBody,
                         target = ReminderTarget.PROJECT_HUB,
                         projectId = batch.projectId
                     )
@@ -132,8 +177,8 @@ object ReminderEvaluator {
                 add(
                     ReminderNotice(
                         key = "poultry_health_${h.id}",
-                        title = "Poultry vaccine due: ${h.name}",
-                        body = "Scheduled on $due",
+                        title = labels.poultryVacTitle(h.name),
+                        body = labels.scheduledOnBody(AppFormatter.formatDate(due, cfg, DateStyle.MEDIUM)),
                         target = ReminderTarget.TODAY
                     )
                 )
@@ -148,8 +193,8 @@ object ReminderEvaluator {
                     add(
                         ReminderNotice(
                             key = "water_alert_${pond.id}",
-                            title = "Water alert · ${pond.name}",
-                            body = "Check DO, pH, temperature or ammonia immediately",
+                            title = labels.waterAlertTitle(pond.name),
+                            body = labels.waterAlertBody,
                             target = ReminderTarget.PROJECT_HUB,
                             projectId = pond.projectId
                         )
@@ -159,36 +204,47 @@ object ReminderEvaluator {
         }
     }
 
-    private fun MutableList<ReminderNotice>.addCropStockAndTaskReminders(input: ReminderSnapshotInput) {
+    private fun MutableList<ReminderNotice>.addCropStockAndTaskReminders(
+        input: ReminderSnapshotInput,
+        cfg: FormatConfig,
+        labels: ReminderLabels
+    ) {
         CropFormulas.activePhiWarnings(input.cropActivities, input.today).forEach { w ->
             if (w.daysRemaining <= 1) {
                 add(
                     ReminderNotice(
                         key = "phi_ends_${w.product}_${w.safeHarvestDate}",
-                        title = "PHI waiting period ending: ${w.product}",
-                        body = "Safe crop harvest date: ${w.safeHarvestDate}",
+                        title = labels.phiTitle(w.product),
+                        body = labels.phiBody(AppFormatter.formatDate(w.safeHarvestDate, cfg, DateStyle.MEDIUM)),
                         target = ReminderTarget.TODAY
                     )
                 )
             }
         }
         input.lowStockItems.forEach { bal ->
+            val qtyStr = AppFormatter.formatNumber(
+                bal.onHandQty,
+                decimals = 1,
+                config = cfg,
+                trimTrailingZeros = true
+            )
             add(
                 ReminderNotice(
                     key = "low_stock_${bal.item.id}",
-                    title = "Low stock: ${bal.item.name}",
-                    body = "Only ${bal.onHandQty} ${bal.item.unit} left",
+                    title = labels.lowStockTitle(bal.item.name),
+                    body = labels.lowStockBody(qtyStr, bal.item.unit),
                     target = ReminderTarget.INVENTORY
                 )
             )
         }
         val openDue = input.tasks.count { it.status == TaskStatus.PENDING && !it.dueAt.isAfter(input.today) }
         if (openDue > 0) {
+            val countStr = AppFormatter.formatNumber(openDue, decimals = 0, config = cfg)
             add(
                 ReminderNotice(
                     key = "due_tasks",
-                    title = "$openDue farm task(s) due today",
-                    body = "Tap to view today's checklist and alerts",
+                    title = labels.dueTasksTitle(openDue, countStr),
+                    body = labels.dueTasksBody,
                     target = ReminderTarget.TODAY
                 )
             )

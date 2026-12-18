@@ -45,11 +45,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.filterDecimalInput
 import com.farmbook.app.core.designsystem.component.CollapsingAccentTopBar
 import com.farmbook.app.core.designsystem.component.EmptyState
-import com.farmbook.app.core.designsystem.component.FarmBottomSheet
-import com.farmbook.app.core.designsystem.component.PrimaryButton
+import com.farmbook.app.core.designsystem.component.FarmSheet
+import com.farmbook.app.core.designsystem.component.FarmSheetDetent
 import com.farmbook.app.core.designsystem.component.ProjectCard
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.component.SkeletonLoadingList
@@ -62,6 +63,7 @@ fun ProjectsRoute(
     modifier: Modifier = Modifier,
     viewModel: ProjectsViewModel = hiltViewModel()
 ) {
+    val cfg = FarmTheme.formatConfig
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ProjectsScreen(
         state = state,
@@ -69,7 +71,7 @@ fun ProjectsRoute(
         onToggleLayout = viewModel::toggleLayout,
         onProjectClick = onProjectClick,
         onCreateProject = { name, type, budget ->
-            viewModel.createProject(name, type, budget, state.currencyCode)
+            viewModel.createProject(name, type, budget, cfg)
         },
         modifier = modifier
     )
@@ -165,7 +167,6 @@ fun ProjectsScreen(
                         items(state.items, key = { it.project.id }) { item ->
                             ProjectItemCard(
                                 item = item,
-                                currencyCode = state.currencyCode,
                                 onClick = { onProjectClick(item.project.id) }
                             )
                         }
@@ -183,7 +184,6 @@ fun ProjectsScreen(
                         items(state.items, key = { it.project.id }) { item ->
                             ProjectItemCard(
                                 item = item,
-                                currencyCode = state.currencyCode,
                                 onClick = { onProjectClick(item.project.id) }
                             )
                         }
@@ -195,7 +195,6 @@ fun ProjectsScreen(
 
     if (showCreateSheet) {
         NewProjectBottomSheet(
-            currencyCode = state.currencyCode,
             onDismiss = { showCreateSheet = false },
             onCreate = { name, type, budget ->
                 onCreateProject(name, type, budget)
@@ -206,12 +205,13 @@ fun ProjectsScreen(
 }
 
 @Composable
-private fun ProjectItemCard(item: ProjectCardItem, currencyCode: String, onClick: () -> Unit) {
+private fun ProjectItemCard(item: ProjectCardItem, onClick: () -> Unit) {
+    val cfg = FarmTheme.formatConfig
     ProjectCard(
         name = item.project.name,
         type = item.project.type,
         kpiLabel = stringResource(R.string.today_net_profit_label),
-        kpiValue = MoneyFormatter.format(item.monthNetMinor, currencyCode),
+        kpiValue = AppFormatter.formatMoney(item.monthNetMinor, cfg),
         sparklinePoints = item.sparklinePoints,
         deltaText = null,
         deltaDirection = item.deltaDirection,
@@ -223,18 +223,27 @@ private fun ProjectItemCard(item: ProjectCardItem, currencyCode: String, onClick
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NewProjectBottomSheet(
-    currencyCode: String,
-    onDismiss: () -> Unit,
-    onCreate: (String, ProjectModuleType, String) -> Unit
-) {
+private fun NewProjectBottomSheet(onDismiss: () -> Unit, onCreate: (String, ProjectModuleType, String) -> Unit) {
+    val cfg = FarmTheme.formatConfig
     var name by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf(ProjectModuleType.COW) }
     var budgetText by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
 
-    FarmBottomSheet(
+    FarmSheet(
         title = stringResource(R.string.projects_new),
+        detent = FarmSheetDetent.EXPANDED,
+        isDirty = name.isNotBlank() || budgetText.isNotBlank(),
+        primaryLabel = stringResource(R.string.project_create_cta),
+        onPrimaryClick = {
+            if (name.isBlank()) {
+                showError = true
+            } else {
+                onCreate(name, selectedType, budgetText)
+            }
+        },
+        secondaryLabel = stringResource(R.string.action_cancel),
+        onSecondaryClick = onDismiss,
         onDismissRequest = onDismiss
     ) {
         OutlinedTextField(
@@ -287,23 +296,11 @@ private fun NewProjectBottomSheet(
         Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
         OutlinedTextField(
             value = budgetText,
-            onValueChange = { raw -> budgetText = raw.filter { it.isDigit() || it == '.' } },
+            onValueChange = { raw -> budgetText = filterDecimalInput(raw) },
             label = { Text(stringResource(R.string.project_budget_label)) },
-            suffix = { Text(currencyCode) },
+            suffix = { Text(cfg.displayCurrency.symbol) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(FarmTheme.spacing.md))
-        PrimaryButton(
-            text = stringResource(R.string.project_create_cta),
-            onClick = {
-                if (name.isBlank()) {
-                    showError = true
-                } else {
-                    onCreate(name, selectedType, budgetText)
-                }
-            },
             modifier = Modifier.fillMaxWidth()
         )
     }

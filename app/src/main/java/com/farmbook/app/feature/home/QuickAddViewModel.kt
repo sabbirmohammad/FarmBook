@@ -1,9 +1,11 @@
 package com.farmbook.app.feature.home
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
@@ -43,8 +45,10 @@ import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
 import com.farmbook.app.domain.repository.LabourInventoryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
+import com.farmbook.app.feature.common.labelRes
 import com.farmbook.app.feature.cow.AnimalSummaryRow
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -114,7 +118,8 @@ class QuickAddViewModel @Inject constructor(
     private val modules: FarmModuleRepositories,
     private val labourInventoryRepository: LabourInventoryRepository,
     private val moduleRegistry: ProjectModuleRegistry,
-    preferencesRepository: UserPreferencesRepository
+    preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val activeProjectIdFlow = MutableStateFlow<String?>(null)
@@ -258,21 +263,28 @@ class QuickAddViewModel @Inject constructor(
         kind: LedgerKind,
         category: String,
         amountText: String,
-        currencyCode: String,
         note: String,
+        config: FormatConfig,
         onSaved: () -> Unit
     ) {
-        val minor = MoneyFormatter.fromMajorString(amountText, currencyCode) ?: return
+        val parsed = AppFormatter.parseMoneyToPoisha(amountText, config) ?: return
+        val minor = parsed.first.poisha
         if (minor <= 0L) return
+        val defaultCat = appContext.getString(
+            if (kind == LedgerKind.INCOME) R.string.qa_default_cat_sale else R.string.ledger_default_category_feed
+        )
         viewModelScope.launch {
             financeRepository.saveEntry(
                 LedgerEntry(
                     projectId = projectId,
                     kind = kind,
-                    category = category.ifBlank { if (kind == LedgerKind.INCOME) "Sale" else "Feed" },
+                    category = category.ifBlank { defaultCat },
                     amountMinor = minor,
                     date = LocalDate.now(),
-                    note = note.ifBlank { null }
+                    note = note.ifBlank { null },
+                    enteredCurrency = parsed.second.enteredCurrency,
+                    enteredAmountMinor = parsed.second.enteredAmountMinor,
+                    fxRateUsed = parsed.second.fxRateUsed
                 )
             )
             onSaved()
@@ -370,9 +382,12 @@ class QuickAddViewModel @Inject constructor(
                         unitType = UnitType.BATCH,
                         unitId = record.batchId,
                         kind = LedgerKind.INCOME,
-                        category = "Egg sales",
+                        category = appContext.getString(R.string.poultry_cat_egg_sales),
                         amountMinor = sale,
-                        date = record.date
+                        date = record.date,
+                        enteredCurrency = record.enteredCurrency,
+                        enteredAmountMinor = record.enteredAmountMinor,
+                        fxRateUsed = record.fxRateUsed
                     )
                 )
             }
@@ -386,13 +401,14 @@ class QuickAddViewModel @Inject constructor(
             val vitals = FishFormulas.evaluateWaterVitals(water)
             if (FishFormulas.hasCriticalOrWarningWaterAlert(vitals)) {
                 val projId = uiState.value.fishProjectId
-                val pondName = uiState.value.fishPonds.firstOrNull { it.id == water.pondId }?.name ?: "Pond"
+                val pondName = uiState.value.fishPonds.firstOrNull { it.id == water.pondId }?.name
+                    ?: appContext.getString(R.string.fish_pond_default_name)
                 farmRepository.saveTask(
                     TaskItem(
                         projectId = projId,
                         unitType = UnitType.POND,
                         unitId = water.pondId,
-                        title = "Check aeration & water exchange · $pondName",
+                        title = appContext.getString(R.string.fish_water_alert_task_fmt, pondName),
                         dueAt = LocalDate.now(),
                         source = TaskSource.AUTO,
                         ruleKey = "water_alert_${water.pondId}"
@@ -437,9 +453,12 @@ class QuickAddViewModel @Inject constructor(
                     LedgerEntry(
                         projectId = projId,
                         kind = LedgerKind.EXPENSE,
-                        category = "Fish feed",
+                        category = appContext.getString(R.string.fish_cat_feed),
                         amountMinor = log.costMinor,
-                        date = log.date
+                        date = log.date,
+                        enteredCurrency = log.enteredCurrency,
+                        enteredAmountMinor = log.enteredAmountMinor,
+                        fxRateUsed = log.fxRateUsed
                     )
                 )
             }
@@ -457,11 +476,13 @@ class QuickAddViewModel @Inject constructor(
                     LedgerEntry(
                         projectId = projId,
                         kind = LedgerKind.EXPENSE,
-                        category = activity.type.name.replace("_", " ").lowercase()
-                            .replaceFirstChar { it.uppercaseChar() },
+                        category = appContext.getString(activity.type.labelRes()),
                         amountMinor = cost,
                         date = activity.date,
-                        note = activity.product
+                        note = activity.product,
+                        enteredCurrency = activity.enteredCurrency,
+                        enteredAmountMinor = activity.enteredAmountMinor,
+                        fxRateUsed = activity.fxRateUsed
                     )
                 )
             }

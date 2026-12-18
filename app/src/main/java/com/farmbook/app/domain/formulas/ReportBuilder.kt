@@ -1,7 +1,10 @@
 package com.farmbook.app.domain.formulas
 
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.units.AreaUnit
+import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.domain.model.Animal
 import com.farmbook.app.domain.model.AnimalWeight
 import com.farmbook.app.domain.model.Attendance
@@ -12,23 +15,25 @@ import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.PondSnapshot
 import com.farmbook.app.domain.model.ReportDocument
+import com.farmbook.app.domain.model.ReportLabels
 import com.farmbook.app.domain.model.ReportTemplate
 import com.farmbook.app.domain.model.WagePayment
 import com.farmbook.app.domain.model.Worker
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 /**
  * Pure report builder generating tabular data for PDF & CSV/Excel export across all 6 templates.
  */
+@Suppress("LongParameterList")
 object ReportBuilder {
 
     fun buildProjectPnlReport(
         projectName: String,
         periodLabel: String,
         entries: List<LedgerEntry>,
-        currencyCode: String
+        formatConfig: FormatConfig = FormatConfig(),
+        labels: ReportLabels = ReportLabels()
     ): ReportDocument {
         val income = entries.filter { it.kind == LedgerKind.INCOME }.sumOf { it.amountMinor }
         val expense = entries.filter { it.kind == LedgerKind.EXPENSE }.sumOf { it.amountMinor }
@@ -37,25 +42,26 @@ object ReportBuilder {
 
         val rows = entries.sortedByDescending { it.date }.map { e ->
             listOf(
-                e.date.toString(),
-                e.kind.name,
+                AppFormatter.formatDate(e.date, formatConfig, DateStyle.MEDIUM),
+                labels.resolveLedgerKind(e.kind),
                 e.category,
-                e.note ?: MoneyFormatter.EM_DASH,
-                MoneyFormatter.format(e.amountMinor, currencyCode)
+                e.note ?: AppFormatter.EM_DASH,
+                AppFormatter.formatMoney(e.amountMinor, formatConfig)
             )
         }
         return ReportDocument(
             template = ReportTemplate.PROJECT_PNL,
-            title = "Project P&L · $projectName",
+            title = labels.titlePnlTemplate(projectName),
             subtitle = periodLabel,
-            headers = listOf("Date", "Kind", "Category", "Note", "Amount"),
+            headers = labels.pnlHeaders,
             rows = rows,
             summaryLines = listOf(
-                "Income: ${MoneyFormatter.format(income, currencyCode)}",
-                "Operating expense: ${MoneyFormatter.format(expense, currencyCode)}",
-                "Labour: ${MoneyFormatter.format(labour, currencyCode)}",
-                "Net profit: ${MoneyFormatter.format(net, currencyCode)}"
-            )
+                labels.sumIncome(AppFormatter.formatMoney(income, formatConfig)),
+                labels.sumExpense(AppFormatter.formatMoney(expense, formatConfig)),
+                labels.sumLabour(AppFormatter.formatMoney(labour, formatConfig)),
+                labels.sumNetProfit(AppFormatter.formatMoney(net, formatConfig))
+            ),
+            fxRateNote = labels.fxRateNote
         )
     }
 
@@ -63,7 +69,10 @@ object ReportBuilder {
         projectName: String,
         periodLabel: String,
         animals: List<Animal>,
-        weights: List<AnimalWeight>
+        weights: List<AnimalWeight>,
+        weightUnit: WeightUnit = WeightUnit.KG,
+        formatConfig: FormatConfig = FormatConfig(),
+        labels: ReportLabels = ReportLabels()
     ): ReportDocument {
         val byAnimal = weights.groupBy { it.animalId }
         val rows = animals.map { animal ->
@@ -76,70 +85,109 @@ object ReportBuilder {
             } else {
                 null
             }
+            val displayName = animal.name?.ifBlank { null }
+                ?: animal.breed.ifBlank { null }?.let(labels.resolveBreed)
+                ?: AppFormatter.EM_DASH
+            val adgText = adg?.let {
+                val num = AppFormatter.formatNumber(it, decimals = 2, config = formatConfig, southAsianGrouping = false)
+                "$num ${labels.kgPerDaySuffix}"
+            } ?: AppFormatter.EM_DASH
             listOf(
                 animal.tag,
-                animal.name?.ifBlank { null } ?: animal.breed.ifBlank { MoneyFormatter.EM_DASH },
-                animal.mode.name,
-                latest?.weightKg?.let { String.format(Locale.US, "%.1f kg", it) } ?: MoneyFormatter.EM_DASH,
-                latest?.method?.name ?: MoneyFormatter.EM_DASH,
-                adg?.let { String.format(Locale.US, "%.2f kg/d", it) } ?: MoneyFormatter.EM_DASH
+                displayName,
+                labels.resolveAnimalMode(animal.mode),
+                latest?.let {
+                    AppFormatter.formatWeight(it.weightKg, weightUnit, formatConfig)
+                } ?: AppFormatter.EM_DASH,
+                latest?.let { labels.resolveWeightMethod(it.method) } ?: AppFormatter.EM_DASH,
+                adgText
             )
         }
         return ReportDocument(
             template = ReportTemplate.ANIMAL_GROWTH,
-            title = "Animal Growth Sheet · $projectName",
+            title = labels.titleAnimalTemplate(projectName),
             subtitle = periodLabel,
-            headers = listOf("Tag", "Name / Breed", "Mode", "Latest weight", "Method", "ADG"),
+            headers = labels.animalHeaders,
             rows = rows,
-            summaryLines = listOf("Animals tracked: ${animals.size}")
+            summaryLines = listOf(
+                labels.sumAnimals(AppFormatter.formatNumber(animals.size, decimals = 0, config = formatConfig))
+            ),
+            fxRateNote = labels.fxRateNote
         )
     }
 
     fun buildBatchClosingReport(
         projectName: String,
         periodLabel: String,
-        snapshots: List<BatchSnapshot>
+        snapshots: List<BatchSnapshot>,
+        formatConfig: FormatConfig = FormatConfig(),
+        labels: ReportLabels = ReportLabels()
     ): ReportDocument {
         val rows = snapshots.map { s ->
+            val ageText = AppFormatter.formatNumber(s.ageDays, decimals = 0, config = formatConfig) + labels.daysSuffix
+            val aliveStr = AppFormatter.formatNumber(s.liveCount, decimals = 0, config = formatConfig)
+            val initStr = AppFormatter.formatNumber(s.batch.initialCount, decimals = 0, config = formatConfig)
             listOf(
                 s.batch.batchCode,
                 s.batch.strain,
-                "${s.ageDays}d",
-                "${s.liveCount}/${s.batch.initialCount}",
-                s.livabilityPct?.let { String.format(Locale.US, "%.1f%%", it) } ?: MoneyFormatter.EM_DASH,
-                s.fcr?.let { String.format(Locale.US, "%.2f", it) } ?: MoneyFormatter.EM_DASH,
-                s.epef?.let { String.format(Locale.US, "%.0f", it) } ?: MoneyFormatter.EM_DASH
+                ageText,
+                "$aliveStr/$initStr",
+                s.livabilityPct?.let { AppFormatter.formatPercent(it, decimals = 1, config = formatConfig) }
+                    ?: AppFormatter.EM_DASH,
+                s.fcr?.let {
+                    AppFormatter.formatNumber(it, decimals = 2, config = formatConfig, southAsianGrouping = false)
+                } ?: AppFormatter.EM_DASH,
+                s.epef?.let { AppFormatter.formatNumber(it, decimals = 0, config = formatConfig) }
+                    ?: AppFormatter.EM_DASH
             )
         }
         return ReportDocument(
             template = ReportTemplate.BATCH_CLOSING,
-            title = "Batch Closing Report · $projectName",
+            title = labels.titleBatchTemplate(projectName),
             subtitle = periodLabel,
-            headers = listOf("Batch", "Strain", "Age", "Alive / Placed", "Livability", "FCR", "EPEF"),
+            headers = labels.batchHeaders,
             rows = rows,
-            summaryLines = listOf("Batches: ${snapshots.size}")
+            summaryLines = listOf(
+                labels.sumBatches(AppFormatter.formatNumber(snapshots.size, decimals = 0, config = formatConfig))
+            ),
+            fxRateNote = labels.fxRateNote
         )
     }
 
-    fun buildPondCycleReport(projectName: String, periodLabel: String, snapshots: List<PondSnapshot>): ReportDocument {
+    fun buildPondCycleReport(
+        projectName: String,
+        periodLabel: String,
+        snapshots: List<PondSnapshot>,
+        formatConfig: FormatConfig = FormatConfig(),
+        labels: ReportLabels = ReportLabels()
+    ): ReportDocument {
         val rows = snapshots.map { s ->
+            val speciesText = s.speciesSummary.takeIf { it.isNotBlank() }?.let { raw ->
+                raw.split(",").joinToString(", ") { part -> labels.resolveSpecies(part.trim()) }
+            } ?: AppFormatter.EM_DASH
             listOf(
                 s.pond.name,
-                s.activeCycle?.code ?: MoneyFormatter.EM_DASH,
-                s.speciesSummary.ifBlank { MoneyFormatter.EM_DASH },
-                String.format(Locale.US, "%.1f kg", s.biomassKg),
-                s.survivalPct?.let { String.format(Locale.US, "%.0f%%", it) } ?: MoneyFormatter.EM_DASH,
-                s.fcr?.let { String.format(Locale.US, "%.2f", it) } ?: MoneyFormatter.EM_DASH,
-                String.format(Locale.US, "%.1f kg", s.totalHarvestKg)
+                s.activeCycle?.code ?: AppFormatter.EM_DASH,
+                speciesText,
+                AppFormatter.formatWeight(s.biomassKg, WeightUnit.KG, formatConfig),
+                s.survivalPct?.let { AppFormatter.formatPercent(it, decimals = 0, config = formatConfig) }
+                    ?: AppFormatter.EM_DASH,
+                s.fcr?.let {
+                    AppFormatter.formatNumber(it, decimals = 2, config = formatConfig, southAsianGrouping = false)
+                } ?: AppFormatter.EM_DASH,
+                AppFormatter.formatWeight(s.totalHarvestKg, WeightUnit.KG, formatConfig)
             )
         }
         return ReportDocument(
             template = ReportTemplate.POND_CYCLE,
-            title = "Pond Cycle Report · $projectName",
+            title = labels.titlePondTemplate(projectName),
             subtitle = periodLabel,
-            headers = listOf("Pond", "Cycle", "Species", "Biomass", "Survival", "FCR", "Harvested"),
+            headers = labels.pondHeaders,
             rows = rows,
-            summaryLines = listOf("Ponds: ${snapshots.size}")
+            summaryLines = listOf(
+                labels.sumPonds(AppFormatter.formatNumber(snapshots.size, decimals = 0, config = formatConfig))
+            ),
+            fxRateNote = labels.fxRateNote
         )
     }
 
@@ -148,27 +196,36 @@ object ReportBuilder {
         periodLabel: String,
         summaries: List<CycleSummary>,
         areaUnit: AreaUnit,
-        currencyCode: String
+        formatConfig: FormatConfig = FormatConfig(),
+        labels: ReportLabels = ReportLabels()
     ): ReportDocument {
+        val areaLabel = labels.areaUnitLabel ?: areaUnit.symbol
         val rows = summaries.map { sum ->
+            val yieldText = sum.yieldPerDisplayArea?.let {
+                "${AppFormatter.formatWeight(it, WeightUnit.KG, formatConfig)}/$areaLabel"
+            } ?: AppFormatter.EM_DASH
             listOf(
                 sum.plot.name,
-                "${sum.cycle.crop} (${sum.cycle.season})",
-                sum.yieldPerDisplayArea?.let { String.format(Locale.US, "%.1f kg/${areaUnit.symbol}", it) }
-                    ?: MoneyFormatter.EM_DASH,
-                MoneyFormatter.format(sum.costMinor, currencyCode),
-                MoneyFormatter.format(sum.revenueMinor, currencyCode),
-                sum.benefitCostRatio?.let { String.format(Locale.US, "%.2f", it) } ?: MoneyFormatter.EM_DASH,
-                MoneyFormatter.format(sum.breakEvenPricePerKgMinor, currencyCode)
+                "${sum.cycle.crop} (${labels.resolveSeason(sum.cycle.season)})",
+                yieldText,
+                AppFormatter.formatMoney(sum.costMinor, formatConfig),
+                AppFormatter.formatMoney(sum.revenueMinor, formatConfig),
+                sum.benefitCostRatio?.let {
+                    AppFormatter.formatNumber(it, decimals = 2, config = formatConfig, southAsianGrouping = false)
+                } ?: AppFormatter.EM_DASH,
+                AppFormatter.formatMoney(sum.breakEvenPricePerKgMinor, formatConfig)
             )
         }
         return ReportDocument(
             template = ReportTemplate.CROP_SEASON,
-            title = "Crop Season Report · $projectName",
+            title = labels.titleCropTemplate(projectName),
             subtitle = periodLabel,
-            headers = listOf("Plot", "Crop / Season", "Yield / area", "Cost", "Revenue", "B:C", "Break-even/kg"),
+            headers = labels.cropHeaders,
             rows = rows,
-            summaryLines = listOf("Crop cycles: ${summaries.size}")
+            summaryLines = listOf(
+                labels.sumCrops(AppFormatter.formatNumber(summaries.size, decimals = 0, config = formatConfig))
+            ),
+            fxRateNote = labels.fxRateNote
         )
     }
 
@@ -179,7 +236,8 @@ object ReportBuilder {
         workers: List<Worker>,
         attendances: List<Attendance>,
         payments: List<WagePayment>,
-        currencyCode: String
+        formatConfig: FormatConfig = FormatConfig(),
+        labels: ReportLabels = ReportLabels()
     ): ReportDocument {
         val rows = workers.map { w ->
             val wAtt = attendances.filter { it.workerId == w.id && !it.date.isBefore(from) && !it.date.isAfter(to) }
@@ -196,11 +254,11 @@ object ReportBuilder {
                 .sumOf { it.amountMinor }
             listOf(
                 w.name,
-                w.payType.name,
-                MoneyFormatter.format(w.rateMinor, currencyCode),
-                String.format(Locale.US, "%.1f", presentUnits),
-                MoneyFormatter.format(earnedMinor, currencyCode),
-                MoneyFormatter.format(paidMinor, currencyCode)
+                labels.resolvePayType(w.payType),
+                AppFormatter.formatMoney(w.rateMinor, formatConfig),
+                AppFormatter.formatNumber(presentUnits, decimals = 1, config = formatConfig),
+                AppFormatter.formatMoney(earnedMinor, formatConfig),
+                AppFormatter.formatMoney(paidMinor, formatConfig)
             )
         }
         val totalPaid = payments
@@ -208,11 +266,12 @@ object ReportBuilder {
             .sumOf { it.amountMinor }
         return ReportDocument(
             template = ReportTemplate.LABOUR_SHEET,
-            title = "Labour Attendance & Wage Sheet",
+            title = labels.titleLabour,
             subtitle = periodLabel,
-            headers = listOf("Worker", "Pay type", "Rate", "Days", "Est. earned", "Paid"),
+            headers = labels.labourHeaders,
             rows = rows,
-            summaryLines = listOf("Total wages paid: ${MoneyFormatter.format(totalPaid, currencyCode)}")
+            summaryLines = listOf(labels.sumWages(AppFormatter.formatMoney(totalPaid, formatConfig))),
+            fxRateNote = labels.fxRateNote
         )
     }
 }

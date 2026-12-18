@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.farmbook.app.core.common.units.FeedUnit
+import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.domain.formulas.BatchClosingReport
 import com.farmbook.app.domain.formulas.PoultryFormulas
@@ -43,7 +45,8 @@ data class BatchDetailUiState(
     val strainCurves: List<StandardCurve> = emptyList(),
     val closingReport: BatchClosingReport? = null,
     val unitProfit: UnitProfit? = null,
-    val currencyCode: String = "USD"
+    val feedUnit: FeedUnit = FeedUnit.KG,
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS
 )
 
 private data class BatchRecordsBundle(
@@ -112,7 +115,8 @@ class BatchDetailViewModel @Inject constructor(
                 strainCurves = matchingCurves.ifEmpty { allCurves }.sortedBy { it.dayOrWeek },
                 closingReport = PoultryFormulas.computeClosingReport(snap, totalCost),
                 unitProfit = profit,
-                currencyCode = prefs.currencyCode
+                feedUnit = prefs.feedUnit,
+                temperatureUnit = prefs.temperatureUnit
             )
         }
     }.stateIn(

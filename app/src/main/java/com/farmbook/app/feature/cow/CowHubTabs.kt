@@ -1,15 +1,15 @@
 package com.farmbook.app.feature.cow
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilterChip
@@ -22,7 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
+import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.common.format.formatMonthShort
+import com.farmbook.app.core.common.format.formatSignedWeightDelta
+import com.farmbook.app.core.common.format.poishaToDisplayMajor
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.component.ChartCard
 import com.farmbook.app.core.designsystem.component.ChartPeriod
@@ -43,11 +48,12 @@ import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.formulas.BreedingStage
 import com.farmbook.app.domain.formulas.CowFormulas
-import com.farmbook.app.domain.formulas.FarmFormulas
 import com.farmbook.app.domain.model.AnimalMode
 import com.farmbook.app.domain.model.LedgerKind
+import com.farmbook.app.feature.common.labelRes
+import com.farmbook.app.feature.common.resolveBreedLabel
 import java.time.LocalDate
-import java.util.Locale
+import java.time.YearMonth
 
 data class CowHubActions(
     val onAnimalClick: (String) -> Unit,
@@ -106,6 +112,7 @@ private fun LazyListScope.cowHerdItems(state: CowHubUiState, actions: CowHubActi
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HerdControlsCard(state: CowHubUiState, actions: CowHubActions) {
     Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
@@ -130,9 +137,9 @@ private fun HerdControlsCard(state: CowHubUiState, actions: CowHubActions) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)
         ) {
             FilterChip(
                 selected = state.modeFilter == null,
@@ -143,13 +150,13 @@ private fun HerdControlsCard(state: CowHubUiState, actions: CowHubActions) {
                 FilterChip(
                     selected = state.modeFilter == mode,
                     onClick = { actions.onUpdateFilters(state.searchQuery, mode, state.sortOption) },
-                    label = { Text(stringResource(CowFormatters.modeLabelRes(mode))) }
+                    label = { Text(stringResource(mode.labelRes())) }
                 )
             }
         }
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)
         ) {
             HerdSortChip(
                 selected = state.sortOption == HerdSortOption.TAG,
@@ -179,22 +186,24 @@ private fun HerdSortChip(selected: Boolean, label: String, onClick: () -> Unit) 
 
 @Composable
 private fun AnimalHerdCard(row: AnimalSummaryRow, weightUnit: WeightUnit, onClick: () -> Unit) {
+    val cfg = FarmTheme.formatConfig
     val animal = row.animal
     val title = if (!animal.name.isNullOrBlank()) "${animal.tag} · ${animal.name}" else animal.tag
     val ageMonths = CowFormulas.animalAgeMonths(animal.dob)
-    val modeLabel = stringResource(CowFormatters.modeLabelRes(animal.mode))
+    val modeLabel = stringResource(animal.mode.labelRes())
+    val breedText = resolveBreedLabel(animal.breed)
     val subtitle = buildString {
-        append(animal.breed)
+        append(breedText)
         if (ageMonths != null) {
             append(" · ")
-            append(stringResource(R.string.cow_age_months, ageMonths))
+            append(stringResource(R.string.cow_age_months, AppFormatter.formatNumber(ageMonths, 0, cfg)))
         }
         append(" · ")
         append(modeLabel)
     }
-    val metric = row.latestWeight?.let { CowFormatters.formatWeight(it.weightKg, weightUnit) }
-        ?: MoneyFormatter.EM_DASH
-    val deltaText = CowFormatters.formatSignedWeightDelta(row.deltaKg, weightUnit)
+    val metric = row.latestWeight?.let { AppFormatter.formatWeight(it.weightKg, weightUnit, cfg) }
+        ?: AppFormatter.EM_DASH
+    val deltaText = formatSignedWeightDelta(row.deltaKg, weightUnit, cfg)
     val deltaDir = when {
         row.deltaKg == null -> DeltaDirection.NEUTRAL
         row.deltaKg >= 0.0 -> DeltaDirection.GAIN
@@ -202,7 +211,12 @@ private fun AnimalHerdCard(row: AnimalSummaryRow, weightUnit: WeightUnit, onClic
     }
     val dueChip = when {
         row.daysSinceLastWeighing == null -> stringResource(R.string.cow_never_weighed_chip)
-        row.isOverdueWeighing -> stringResource(R.string.cow_overdue_chip, row.daysSinceLastWeighing)
+
+        row.isOverdueWeighing -> stringResource(
+            R.string.cow_overdue_chip,
+            AppFormatter.formatNumber(row.daysSinceLastWeighing, 0, cfg)
+        )
+
         else -> null
     }
     UnitCard(
@@ -215,19 +229,32 @@ private fun AnimalHerdCard(row: AnimalSummaryRow, weightUnit: WeightUnit, onClic
         deltaDirection = deltaDir,
         dueChipText = dueChip,
         dueChipIsWarn = dueChip != null,
-        vitalReadings = buildAnimalVitals(row),
+        vitalReadings = buildAnimalVitals(row, cfg),
         onClick = onClick
     )
 }
 
-private fun buildAnimalVitals(row: AnimalSummaryRow): List<VitalReading> = buildList {
+@Composable
+private fun buildAnimalVitals(row: AnimalSummaryRow, cfg: FormatConfig): List<VitalReading> = buildList {
     row.adgKgPerDay?.let { adg ->
         val st = if (adg >= 0.4) VitalStatus.OK else VitalStatus.WARN
-        add(VitalReading("ADG", String.format(Locale.US, "%.2f kg/d", adg), st))
+        add(
+            VitalReading(
+                label = stringResource(R.string.cow_adg_title),
+                value = stringResource(R.string.cow_adg_format, AppFormatter.formatNumber(adg, 2, cfg)),
+                status = st
+            )
+        )
     }
     row.latestWeight?.bcs?.let { bcs ->
         val st = if (bcs in 2.5..4.0) VitalStatus.OK else VitalStatus.WARN
-        add(VitalReading("BCS", String.format(Locale.US, "%.1f", bcs), st))
+        add(
+            VitalReading(
+                label = stringResource(R.string.animal_compare_bcs),
+                value = AppFormatter.formatNumber(bcs, 1, cfg),
+                status = st
+            )
+        )
     }
 }
 
@@ -239,17 +266,20 @@ private fun LazyListScope.cowMilkItems(state: CowHubUiState, milkPeriod: ChartPe
 
 private fun LazyListScope.cowMilkSummarySection(state: CowHubUiState, actions: CowHubActions) {
     item(key = "milk_kpis") {
+        val cfg = FarmTheme.formatConfig
         Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
                 KpiTile(
                     label = stringResource(R.string.cow_milk_today_total),
-                    value = String.format(Locale.US, "%.1f L", state.todayMilkLitres),
+                    value = stringResource(
+                        R.string.cow_milk_litre_fmt,
+                        AppFormatter.formatNumber(state.todayMilkLitres, 1, cfg)
+                    ),
                     modifier = Modifier.weight(1f)
                 )
                 KpiTile(
                     label = stringResource(R.string.cow_milk_feed_cost_litre),
-                    value = state.feedCostPerLitreMinor?.let { MoneyFormatter.format(it, state.currencyCode) }
-                        ?: MoneyFormatter.EM_DASH,
+                    value = AppFormatter.formatMoney(state.feedCostPerLitreMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -262,7 +292,7 @@ private fun LazyListScope.cowMilkSummarySection(state: CowHubUiState, actions: C
                     Text(
                         text = "$tag · " + stringResource(
                             R.string.cow_milk_withdrawal_block,
-                            CowFormatters.formatFullDate(safeDate)
+                            AppFormatter.formatDate(safeDate, cfg, DateStyle.MEDIUM)
                         ),
                         style = FarmTheme.typography.label,
                         color = FarmTheme.colors.warn
@@ -281,6 +311,7 @@ private fun LazyListScope.cowMilkSummarySection(state: CowHubUiState, actions: C
 private fun LazyListScope.cowMilkChartSection(state: CowHubUiState, milkPeriod: ChartPeriod, actions: CowHubActions) {
     if (state.dailyMilkTotals.isEmpty()) return
     item(key = "milk_chart") {
+        val cfg = FarmTheme.formatConfig
         val days = when (milkPeriod) {
             ChartPeriod.D7 -> 7
             ChartPeriod.D30 -> 30
@@ -291,12 +322,15 @@ private fun LazyListScope.cowMilkChartSection(state: CowHubUiState, milkPeriod: 
         val cutoff = LocalDate.now().minusDays(days.toLong())
         val series = state.dailyMilkTotals.filter { !it.date.isBefore(cutoff) }
             .ifEmpty { state.dailyMilkTotals.takeLast(7) }
-        val labels = series.map { CowFormatters.formatShortDate(it.date) }
+        val labels = series.map { AppFormatter.formatDate(it.date, cfg, DateStyle.SHORT) }
         val values = series.map { it.totalLitres }
         val tableRows = series.reversed().map {
             ChartTableRow(
-                label = CowFormatters.formatFullDate(it.date),
-                primaryValue = String.format(Locale.US, "%.1f L", it.totalLitres)
+                label = AppFormatter.formatDate(it.date, cfg, DateStyle.MEDIUM),
+                primaryValue = stringResource(
+                    R.string.cow_milk_litre_fmt,
+                    AppFormatter.formatNumber(it.totalLitres, 1, cfg)
+                )
             )
         }
         ChartCard(
@@ -328,6 +362,7 @@ private fun LazyListScope.cowMilkHistorySection(state: CowHubUiState, actions: C
         }
     } else {
         items(recentMilk, key = { "milk_${it.id}" }) { record ->
+            val cfg = FarmTheme.formatConfig
             val cow = state.animals.firstOrNull { it.id == record.animalId }
             FarmCard(onClick = { actions.onAnimalClick(record.animalId) }) {
                 Row(
@@ -343,15 +378,24 @@ private fun LazyListScope.cowMilkHistorySection(state: CowHubUiState, actions: C
                             color = FarmTheme.colors.ink
                         )
                         Text(
-                            text = "${CowFormatters.formatFullDate(record.date)} · " +
-                                "AM ${String.format(Locale.US, "%.1f", record.amLitres)} · " +
-                                "PM ${String.format(Locale.US, "%.1f", record.pmLitres)}",
+                            text = "${AppFormatter.formatDate(record.date, cfg, DateStyle.MEDIUM)} · " +
+                                "${stringResource(
+                                    R.string.cow_milk_am_short,
+                                    AppFormatter.formatNumber(record.amLitres, 1, cfg)
+                                )} · " +
+                                stringResource(
+                                    R.string.cow_milk_pm_short,
+                                    AppFormatter.formatNumber(record.pmLitres, 1, cfg)
+                                ),
                             style = FarmTheme.typography.label,
                             color = FarmTheme.colors.inkMuted
                         )
                     }
                     Text(
-                        text = String.format(Locale.US, "%.1f L", record.totalLitres),
+                        text = stringResource(
+                            R.string.cow_milk_litre_fmt,
+                            AppFormatter.formatNumber(record.totalLitres, 1, cfg)
+                        ),
                         style = FarmTheme.typography.numericBody,
                         color = FarmTheme.colors.ink
                     )
@@ -361,12 +405,14 @@ private fun LazyListScope.cowMilkHistorySection(state: CowHubUiState, actions: C
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.cowBreedingItems(state: CowHubUiState, actions: CowHubActions) {
     item(key = "breeding_board") {
+        val cfg = FarmTheme.formatConfig
         Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
             ) {
                 listOf(
                     BreedingStage.HEAT,
@@ -378,12 +424,12 @@ private fun LazyListScope.cowBreedingItems(state: CowHubUiState, actions: CowHub
                     val count = state.breedingStageCounts[stage] ?: 0
                     FarmCard {
                         Text(
-                            text = stringResource(CowFormatters.breedingStageLabelRes(stage)),
+                            text = stringResource(stage.labelRes()),
                             style = FarmTheme.typography.caption,
                             color = FarmTheme.colors.inkMuted
                         )
                         Text(
-                            text = count.toString(),
+                            text = AppFormatter.formatNumber(count, 0, cfg),
                             style = FarmTheme.typography.kpi,
                             color = FarmTheme.colors.ink
                         )
@@ -408,15 +454,16 @@ private fun LazyListScope.cowBreedingItems(state: CowHubUiState, actions: CowHub
         }
     } else {
         items(state.breedingEvents.sortedByDescending { it.date }, key = { "breed_${it.id}" }) { ev ->
+            val cfg = FarmTheme.formatConfig
             val cow = state.animals.firstOrNull { it.id == ev.animalId }
             FarmCard(onClick = { actions.onAnimalClick(ev.animalId) }) {
                 Text(
-                    text = "${cow?.tag ?: ev.animalId} · ${ev.type.name.replace("_", " ")}",
+                    text = "${cow?.tag ?: ev.animalId} · ${stringResource(ev.type.labelRes())}",
                     style = FarmTheme.typography.sectionTitle,
                     color = FarmTheme.colors.ink
                 )
                 Text(
-                    text = CowFormatters.formatFullDate(ev.date) +
+                    text = AppFormatter.formatDate(ev.date, cfg, DateStyle.MEDIUM) +
                         ev.bullOrSemenId?.let { " · $it" }.orEmpty() +
                         ev.result?.let { " · $it" }.orEmpty(),
                     style = FarmTheme.typography.label,
@@ -427,7 +474,7 @@ private fun LazyListScope.cowBreedingItems(state: CowHubUiState, actions: CowHub
                     Text(
                         text = stringResource(
                             R.string.cow_breeding_expected_calving,
-                            CowFormatters.formatFullDate(due)
+                            AppFormatter.formatDate(due, cfg, DateStyle.MEDIUM)
                         ),
                         style = FarmTheme.typography.label,
                         color = FarmTheme.colors.gain
@@ -464,6 +511,7 @@ private fun LazyListScope.cowHealthItems(state: CowHubUiState, actions: CowHubAc
         }
     } else {
         items(state.healthEvents.sortedByDescending { it.date }, key = { "health_${it.id}" }) { ev ->
+            val cfg = FarmTheme.formatConfig
             val cow = state.animals.firstOrNull { it.id == ev.animalId }
             val milkSafe = state.activeMilkWithdrawals[ev.animalId]
             val meatSafe = state.activeMeatWithdrawals[ev.animalId]
@@ -476,15 +524,15 @@ private fun LazyListScope.cowHealthItems(state: CowHubUiState, actions: CowHubAc
                     )
                     ev.costMinor?.let { cost ->
                         Text(
-                            text = MoneyFormatter.format(cost, state.currencyCode),
+                            text = AppFormatter.formatMoney(cost, cfg),
                             style = FarmTheme.typography.numericBody,
                             color = FarmTheme.colors.loss
                         )
                     }
                 }
                 Text(
-                    text = "${stringResource(CowFormatters.healthTypeLabelRes(ev.type))} · " +
-                        CowFormatters.formatFullDate(ev.date) +
+                    text = "${stringResource(ev.type.labelRes())} · " +
+                        AppFormatter.formatDate(ev.date, cfg, DateStyle.MEDIUM) +
                         ev.dose?.let { " · $it" }.orEmpty(),
                     style = FarmTheme.typography.label,
                     color = FarmTheme.colors.inkMuted
@@ -493,7 +541,7 @@ private fun LazyListScope.cowHealthItems(state: CowHubUiState, actions: CowHubAc
                     Text(
                         text = stringResource(
                             R.string.cow_health_milk_safe_from,
-                            CowFormatters.formatFullDate(milkSafe)
+                            AppFormatter.formatDate(milkSafe, cfg, DateStyle.MEDIUM)
                         ),
                         style = FarmTheme.typography.caption,
                         color = FarmTheme.colors.warn
@@ -503,7 +551,7 @@ private fun LazyListScope.cowHealthItems(state: CowHubUiState, actions: CowHubAc
                     Text(
                         text = stringResource(
                             R.string.cow_health_meat_safe_from,
-                            CowFormatters.formatFullDate(meatSafe)
+                            AppFormatter.formatDate(meatSafe, cfg, DateStyle.MEDIUM)
                         ),
                         style = FarmTheme.typography.caption,
                         color = FarmTheme.colors.warn
@@ -516,24 +564,22 @@ private fun LazyListScope.cowHealthItems(state: CowHubUiState, actions: CowHubAc
 
 private fun LazyListScope.cowFeedItems(state: CowHubUiState, actions: CowHubActions) {
     item(key = "feed_header") {
+        val cfg = FarmTheme.formatConfig
         Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
                 KpiTile(
                     label = stringResource(R.string.cow_feed_cost_per_day),
-                    value = state.feedCostPerDayMinor?.let { MoneyFormatter.format(it, state.currencyCode) }
-                        ?: MoneyFormatter.EM_DASH,
+                    value = AppFormatter.formatMoney(state.feedCostPerDayMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
                 KpiTile(
                     label = stringResource(R.string.cow_milk_feed_cost_litre),
-                    value = state.feedCostPerLitreMinor?.let { MoneyFormatter.format(it, state.currencyCode) }
-                        ?: MoneyFormatter.EM_DASH,
+                    value = AppFormatter.formatMoney(state.feedCostPerLitreMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
                 KpiTile(
                     label = stringResource(R.string.cow_feed_beef_fcr),
-                    value = state.beefFeedPerKgGain?.let { String.format(Locale.US, "%.2f", it) }
-                        ?: MoneyFormatter.EM_DASH,
+                    value = AppFormatter.formatNumber(state.beefFeedPerKgGain, 2, cfg),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -555,19 +601,21 @@ private fun LazyListScope.cowFeedItems(state: CowHubUiState, actions: CowHubActi
         }
     } else {
         items(state.feedLogs.sortedByDescending { it.date }, key = { "feed_${it.id}" }) { log ->
+            val cfg = FarmTheme.formatConfig
             FarmCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text(log.feedName, style = FarmTheme.typography.sectionTitle, color = FarmTheme.colors.ink)
                         Text(
-                            text = "${CowFormatters.formatFullDate(log.date)} · " +
-                                "${String.format(Locale.US, "%.1f", log.qtyKg)} kg",
+                            text = "${AppFormatter.formatDate(log.date, cfg, DateStyle.MEDIUM)} · ${
+                                AppFormatter.formatWeight(log.qtyKg, WeightUnit.KG, cfg)
+                            }",
                             style = FarmTheme.typography.label,
                             color = FarmTheme.colors.inkMuted
                         )
                     }
                     Text(
-                        text = MoneyFormatter.format(log.costMinor, state.currencyCode),
+                        text = AppFormatter.formatMoney(log.costMinor, cfg),
                         style = FarmTheme.typography.numericBody,
                         color = FarmTheme.colors.ink
                     )
@@ -580,6 +628,7 @@ private fun LazyListScope.cowFeedItems(state: CowHubUiState, actions: CowHubActi
 private fun LazyListScope.cowMoneyItems(state: CowHubUiState, actions: CowHubActions) {
     val pnl = state.projectPnl
     item(key = "cow_money_pnl") {
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Text(
                 text = stringResource(R.string.pnl_statement_title),
@@ -590,17 +639,17 @@ private fun LazyListScope.cowMoneyItems(state: CowHubUiState, actions: CowHubAct
             Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
                 KpiTile(
                     label = stringResource(R.string.today_income_label),
-                    value = MoneyFormatter.format(pnl?.incomeMinor, state.currencyCode),
+                    value = AppFormatter.formatMoney(pnl?.incomeMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
                 KpiTile(
                     label = stringResource(R.string.pnl_operating_cost),
-                    value = MoneyFormatter.format(pnl?.expenseMinor, state.currencyCode),
+                    value = AppFormatter.formatMoney(pnl?.expenseMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
                 KpiTile(
                     label = stringResource(R.string.pnl_net_profit),
-                    value = MoneyFormatter.format(pnl?.netProfitMinor, state.currencyCode),
+                    value = AppFormatter.formatMoney(pnl?.netProfitMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -608,14 +657,15 @@ private fun LazyListScope.cowMoneyItems(state: CowHubUiState, actions: CowHubAct
     }
     if (state.monthlyTrend.isNotEmpty()) {
         item(key = "cow_money_trend") {
-            val labels = state.monthlyTrend.map { it.yearMonth.takeLast(5) }
-            val incomeVals = state.monthlyTrend.map { MoneyFormatter.toMajorDouble(it.incomeMinor, state.currencyCode) }
-            val costVals = state.monthlyTrend.map { MoneyFormatter.toMajorDouble(it.costMinor, state.currencyCode) }
+            val cfg = FarmTheme.formatConfig
+            val labels = state.monthlyTrend.map { formatMonthShort(YearMonth.parse(it.yearMonth), cfg) }
+            val incomeVals = state.monthlyTrend.map { poishaToDisplayMajor(it.incomeMinor, cfg) }
+            val costVals = state.monthlyTrend.map { poishaToDisplayMajor(it.costMinor, cfg) }
             val rows = state.monthlyTrend.map {
                 ChartTableRow(
-                    label = it.yearMonth,
-                    primaryValue = MoneyFormatter.format(it.incomeMinor, state.currencyCode),
-                    secondaryValue = MoneyFormatter.format(it.costMinor, state.currencyCode)
+                    label = formatMonthShort(YearMonth.parse(it.yearMonth), cfg),
+                    primaryValue = AppFormatter.formatMoney(it.incomeMinor, cfg),
+                    secondaryValue = AppFormatter.formatMoney(it.costMinor, cfg)
                 )
             }
             ChartCard(
@@ -632,6 +682,7 @@ private fun LazyListScope.cowMoneyItems(state: CowHubUiState, actions: CowHubAct
     }
     if (state.costBreakdown.isNotEmpty()) {
         item(key = "cow_money_breakdown") {
+            val cfg = FarmTheme.formatConfig
             FarmCard {
                 Text(
                     text = stringResource(R.string.pnl_cost_breakdown),
@@ -641,7 +692,7 @@ private fun LazyListScope.cowMoneyItems(state: CowHubUiState, actions: CowHubAct
                 Spacer(modifier = Modifier.height(8.dp))
                 HorizontalBreakdownBars(
                     items = state.costBreakdown.map {
-                        Triple(it.category, it.totalMinor, MoneyFormatter.format(it.totalMinor, state.currencyCode))
+                        Triple(it.category, it.totalMinor, AppFormatter.formatMoney(it.totalMinor, cfg))
                     },
                     barColor = FarmTheme.projectAccent(ProjectModuleType.COW).accent
                 )
@@ -649,21 +700,23 @@ private fun LazyListScope.cowMoneyItems(state: CowHubUiState, actions: CowHubAct
         }
     }
     items(state.projectEntries.take(20), key = { "ledger_${it.id}" }) { entry ->
+        val cfg = FarmTheme.formatConfig
         val isIncome = entry.kind == LedgerKind.INCOME
         FarmCard {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text(entry.category, style = FarmTheme.typography.sectionTitle, color = FarmTheme.colors.ink)
                     Text(
-                        text = CowFormatters.formatFullDate(entry.date) + entry.note?.let { " · $it" }.orEmpty(),
+                        text = AppFormatter.formatDate(entry.date, cfg, DateStyle.MEDIUM) +
+                            entry.note?.let { " · $it" }.orEmpty(),
                         style = FarmTheme.typography.label,
                         color = FarmTheme.colors.inkMuted
                     )
                 }
                 Text(
-                    text = MoneyFormatter.format(
+                    text = AppFormatter.formatMoney(
                         if (isIncome) entry.amountMinor else -entry.amountMinor,
-                        state.currencyCode,
+                        cfg,
                         showSign = true
                     ),
                     style = FarmTheme.typography.numericBody,
@@ -676,6 +729,7 @@ private fun LazyListScope.cowMoneyItems(state: CowHubUiState, actions: CowHubAct
 
 private fun LazyListScope.cowInsightsItems(state: CowHubUiState) {
     item(key = "cow_insights_card") {
+        val cfg = FarmTheme.formatConfig
         FarmCard {
             Text(
                 text = stringResource(R.string.cow_insights_adg_ranking),
@@ -700,7 +754,10 @@ private fun LazyListScope.cowInsightsItems(state: CowHubUiState) {
                     items = ranked.map { rank ->
                         val grams = ((rank.adgKgPerDay ?: 0.0).coerceAtLeast(0.0) * 1000.0).toLong()
                         val label = rank.animal.let { "${it.tag}${it.name?.let { n -> " · $n" }.orEmpty()}" }
-                        val valueStr = String.format(Locale.US, "%.2f kg/d", rank.adgKgPerDay)
+                        val valueStr = stringResource(
+                            R.string.cow_adg_format,
+                            AppFormatter.formatNumber(rank.adgKgPerDay, 2, cfg)
+                        )
                         Triple(label, grams, valueStr)
                     },
                     barColor = FarmTheme.projectAccent(ProjectModuleType.COW).accent

@@ -36,13 +36,12 @@ import com.farmbook.app.core.common.units.FeedUnit
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.common.units.WeightUnit
-import com.farmbook.app.core.designsystem.component.AlertBanner
-import com.farmbook.app.core.designsystem.component.AlertBannerTone
 import com.farmbook.app.core.designsystem.component.ChoiceOption
 import com.farmbook.app.core.designsystem.component.ChoiceSheet
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.FxRateSheet
 import com.farmbook.app.core.designsystem.component.NumberInputSheet
+import com.farmbook.app.core.designsystem.component.UsdRateBanner
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.model.StandardCurve
 import kotlin.math.roundToInt
@@ -129,32 +128,12 @@ internal fun CurrencyAndUnitsCard(
             onClick = onOpenCurrency
         )
         if (prefs.displayCurrency == DisplayCurrency.USD) {
-            val rate = prefs.usdToBdtRate
-            if (rate != null && rate > 0.0) {
-                val rateStr = AppFormatter.formatNumber(
-                    rate,
-                    2,
-                    cfg,
-                    southAsianGrouping = false,
-                    trimTrailingZeros = true
-                )
-                val dateStr = AppFormatter.formatDateMillis(prefs.usdRateUpdatedAtMillis, cfg)
-                AlertBanner(
-                    title = stringResource(R.string.fx_rate_banner_fmt, rateStr, dateStr),
-                    message = stringResource(R.string.fx_rate_entry_subtitle),
-                    tone = AlertBannerTone.INFO,
-                    actionLabel = stringResource(R.string.fx_rate_edit_cta),
-                    onAction = onOpenFxRate
-                )
-            } else {
-                AlertBanner(
-                    title = stringResource(R.string.fx_rate_not_set_banner),
-                    message = stringResource(R.string.fx_rate_entry_subtitle),
-                    tone = AlertBannerTone.WARN,
-                    actionLabel = stringResource(R.string.fx_rate_edit_cta),
-                    onAction = onOpenFxRate
-                )
-            }
+            UsdRateBanner(
+                usdToBdtRate = prefs.usdToBdtRate,
+                updatedAtMillis = prefs.usdRateUpdatedAtMillis,
+                onEditClick = onOpenFxRate,
+                config = cfg
+            )
         }
         HorizontalDivider(thickness = FarmTheme.spacing.hairline, color = FarmTheme.colors.line)
         SettingsSelectionRow(

@@ -1,9 +1,11 @@
 package com.farmbook.app.feature.fish
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.farmbook.app.R
 import com.farmbook.app.core.common.units.AreaUnit
 import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
@@ -32,6 +34,7 @@ import com.farmbook.app.domain.repository.FishCareRepository
 import com.farmbook.app.domain.repository.FishRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -81,7 +84,8 @@ class PondDetailViewModel @Inject constructor(
     private val fishCareRepository: FishCareRepository,
     private val financeRepository: FinanceRepository,
     private val farmRepository: FarmRepository,
-    preferencesRepository: UserPreferencesRepository
+    preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<FarmBookRoute.PondDetail>()
@@ -126,6 +130,8 @@ class PondDetailViewModel @Inject constructor(
             val cFeed = ops.feedLogs.filter { it.cycleId == cId }
             val cEvents = ops.events.filter { it.cycleId == cId }
             val cHarvest = ops.harvests.filter { it.cycleId == cId }
+            val isBangla = appContext.resources.configuration.locales[0]?.language == "bn"
+            val fmtCfg = prefs.toFormatConfig(isBangla)
             val snap = FishFormulas.computePondSnapshot(
                 pond = pond,
                 cycle = activeCycle,
@@ -135,7 +141,9 @@ class PondDetailViewModel @Inject constructor(
                 harvests = cHarvest,
                 events = cEvents,
                 latestWater = ops.waters.lastOrNull(),
-                safeRanges = ranges
+                safeRanges = ranges,
+                formatConfig = fmtCfg,
+                tempUnit = prefs.temperatureUnit
             )
             PondDetailUiState(
                 isLoading = false,
@@ -164,13 +172,14 @@ class PondDetailViewModel @Inject constructor(
             fishCareRepository.saveWaterQuality(water)
             val vitals = FishFormulas.evaluateWaterVitals(water, uiState.value.safeRanges)
             if (FishFormulas.hasCriticalOrWarningWaterAlert(vitals)) {
-                val pondName = uiState.value.snapshot?.pond?.name ?: "Pond"
+                val pondName = uiState.value.snapshot?.pond?.name
+                    ?: appContext.getString(R.string.fish_pond_default_name)
                 farmRepository.saveTask(
                     TaskItem(
                         projectId = projectId,
                         unitType = UnitType.POND,
                         unitId = pondId,
-                        title = "Check aeration & water exchange · $pondName",
+                        title = appContext.getString(R.string.fish_water_alert_task_fmt, pondName),
                         dueAt = LocalDate.now(),
                         source = TaskSource.AUTO,
                         ruleKey = "water_alert_$pondId"
@@ -227,9 +236,15 @@ class PondDetailViewModel @Inject constructor(
                         unitType = UnitType.POND,
                         unitId = pondId,
                         kind = LedgerKind.EXPENSE,
-                        category = "Fingerlings",
+                        category = appContext.getString(R.string.fish_cat_fingerlings),
                         amountMinor = stocking.costMinor,
-                        date = stocking.date
+                        date = stocking.date,
+                        qty = stocking.count.toDouble(),
+                        unitName = appContext.getString(R.string.fish_unit_fish),
+                        note = "${cycle.code} · ${stocking.species}",
+                        enteredCurrency = stocking.enteredCurrency,
+                        enteredAmountMinor = stocking.enteredAmountMinor,
+                        fxRateUsed = stocking.fxRateUsed
                     )
                 )
             }

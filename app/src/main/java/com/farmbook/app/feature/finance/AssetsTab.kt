@@ -1,10 +1,10 @@
 package com.farmbook.app.feature.finance
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -35,12 +34,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
-import com.farmbook.app.core.common.money.MoneyFormatter
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.FormatConfig
+import com.farmbook.app.core.common.format.filterDecimalInput
+import com.farmbook.app.core.common.format.filterIntInput
 import com.farmbook.app.core.designsystem.component.EmptyState
-import com.farmbook.app.core.designsystem.component.FarmBottomSheet
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FarmSheet
+import com.farmbook.app.core.designsystem.component.FarmSheetDetent
+import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
 import com.farmbook.app.core.designsystem.component.KpiTile
-import com.farmbook.app.core.designsystem.component.PrimaryButton
+import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 
@@ -50,6 +54,9 @@ fun AssetsTabContent(
     onAddAsset: (String, String, String, String, String, String) -> Unit,
     onDeleteAsset: (String) -> Unit
 ) {
+    val cfg = FarmTheme.formatConfig
+    val snackbar = LocalFarmSnackbar.current
+    val savedMsg = stringResource(R.string.assets_saved_msg)
     var showSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -69,12 +76,12 @@ fun AssetsTabContent(
             ) {
                 KpiTile(
                     label = stringResource(R.string.assets_total_invested),
-                    value = MoneyFormatter.format(state.totalInvestedMinor, state.currencyCode),
+                    value = AppFormatter.formatMoney(state.totalInvestedMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
                 KpiTile(
                     label = stringResource(R.string.assets_book_value),
-                    value = MoneyFormatter.format(state.totalBookValueMinor, state.currencyCode),
+                    value = AppFormatter.formatMoney(state.totalBookValueMinor, cfg),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -108,25 +115,32 @@ fun AssetsTabContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 row.asset.name,
                                 style = FarmTheme.typography.sectionTitle,
                                 color = FarmTheme.colors.ink
                             )
                             Text(
-                                "${row.asset.assetClass} · ${row.asset.lifeMonths} mo",
+                                "${row.asset.assetClass} · ${
+                                    stringResource(
+                                        R.string.assets_months_short,
+                                        AppFormatter.formatNumber(row.asset.lifeMonths, 0, cfg)
+                                    )
+                                }",
                                 style = FarmTheme.typography.caption,
                                 color = FarmTheme.colors.inkMuted
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                "${stringResource(
-                                    R.string.assets_monthly_dep
-                                )}: ${MoneyFormatter.format(row.monthlyDepMinor, state.currencyCode)}/mo · " +
-                                    "${stringResource(
-                                        R.string.assets_book_value
-                                    )}: ${MoneyFormatter.format(row.bookValueMinor, state.currencyCode)}",
+                                "${stringResource(R.string.assets_monthly_dep)}: ${
+                                    stringResource(
+                                        R.string.assets_monthly_dep_rate,
+                                        AppFormatter.formatMoney(row.monthlyDepMinor, cfg)
+                                    )
+                                } · ${stringResource(R.string.assets_book_value)}: ${
+                                    AppFormatter.formatMoney(row.bookValueMinor, cfg)
+                                }",
                                 style = FarmTheme.typography.numericLabel,
                                 color = FarmTheme.colors.inkMuted
                             )
@@ -153,94 +167,105 @@ fun AssetsTabContent(
     if (showSheet) {
         AddAssetBottomSheet(
             state = state,
+            cfg = cfg,
             onDismiss = { showSheet = false },
             onSave = { projectId, name, cost, salvage, life, cls ->
                 onAddAsset(projectId, name, cost, salvage, life, cls)
                 showSheet = false
+                snackbar?.show(savedMsg, FarmSnackbarTone.SUCCESS)
             }
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddAssetBottomSheet(
     state: MoneyUiState,
+    cfg: FormatConfig,
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String, String) -> Unit
 ) {
+    val defaultClass = stringResource(R.string.assets_default_class_equipment)
+    val initialSalvage = remember(cfg) { AppFormatter.formatNumber(0, 0, cfg) }
+    val initialLife = remember(cfg) { AppFormatter.formatNumber(60, 0, cfg) }
+
     var projectId by remember(state.projects) {
         mutableStateOf(state.selectedProjectId ?: state.projects.firstOrNull()?.id.orEmpty())
     }
     var name by remember { mutableStateOf("") }
     var cost by remember { mutableStateOf("") }
-    var salvage by remember { mutableStateOf("0") }
-    var lifeMonths by remember { mutableStateOf("60") }
-    var assetClass by remember { mutableStateOf("Equipment") }
+    var salvage by remember(initialSalvage) { mutableStateOf(initialSalvage) }
+    var lifeMonths by remember(initialLife) { mutableStateOf(initialLife) }
+    var assetClass by remember(defaultClass) { mutableStateOf(defaultClass) }
 
-    FarmBottomSheet(title = stringResource(R.string.assets_add), onDismissRequest = onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)) {
-            if (state.projects.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-                ) {
-                    state.projects.forEach { proj ->
-                        FilterChip(
-                            selected = projectId == proj.id,
-                            onClick = { projectId = proj.id },
-                            label = { Text(proj.name) },
-                            border = BorderStroke(FarmTheme.spacing.hairline, FarmTheme.colors.line)
-                        )
-                    }
+    val parsedCost = AppFormatter.parseMoneyToPoisha(cost, cfg)?.first
+    val isDirty = name.isNotBlank() || cost.isNotBlank() || salvage != initialSalvage || lifeMonths != initialLife
+
+    FarmSheet(
+        title = stringResource(R.string.assets_add),
+        detent = FarmSheetDetent.EXPANDED,
+        isDirty = isDirty,
+        primaryLabel = stringResource(R.string.qa_save),
+        primaryEnabled = projectId.isNotBlank() && name.isNotBlank() && parsedCost != null && parsedCost.isPositive,
+        onPrimaryClick = { onSave(projectId, name, cost, salvage, lifeMonths, assetClass) },
+        secondaryLabel = stringResource(R.string.action_cancel),
+        onSecondaryClick = onDismiss,
+        onDismissRequest = onDismiss
+    ) {
+        if (state.projects.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+                state.projects.forEach { proj ->
+                    FilterChip(
+                        selected = projectId == proj.id,
+                        onClick = { projectId = proj.id },
+                        label = { Text(proj.name) },
+                        border = BorderStroke(FarmTheme.spacing.hairline, FarmTheme.colors.line)
+                    )
                 }
             }
+        }
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text(stringResource(R.string.assets_name_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = cost,
+            onValueChange = { raw -> cost = filterDecimalInput(raw) },
+            label = { Text(stringResource(R.string.assets_cost_label)) },
+            suffix = { Text(cfg.displayCurrency.symbol) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.assets_name_label)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = cost,
-                onValueChange = { raw -> cost = raw.filter { it.isDigit() || it == '.' } },
-                label = { Text(stringResource(R.string.assets_cost_label)) },
-                suffix = { Text(state.currencyCode) },
+                value = salvage,
+                onValueChange = { raw -> salvage = filterDecimalInput(raw) },
+                label = { Text(stringResource(R.string.assets_salvage_label)) },
+                suffix = { Text(cfg.displayCurrency.symbol) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.weight(1f)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                OutlinedTextField(
-                    value = salvage,
-                    onValueChange = { raw -> salvage = raw.filter { it.isDigit() || it == '.' } },
-                    label = { Text(stringResource(R.string.assets_salvage_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = lifeMonths,
-                    onValueChange = { raw -> lifeMonths = raw.filter { it.isDigit() } },
-                    label = { Text(stringResource(R.string.assets_life_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
             OutlinedTextField(
-                value = assetClass,
-                onValueChange = { assetClass = it },
-                label = { Text(stringResource(R.string.assets_class_label)) },
+                value = lifeMonths,
+                onValueChange = { raw -> lifeMonths = filterIntInput(raw) },
+                label = { Text(stringResource(R.string.assets_life_label)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            PrimaryButton(
-                text = stringResource(R.string.qa_save),
-                enabled = projectId.isNotBlank() && name.isNotBlank() && (cost.toDoubleOrNull() ?: 0.0) > 0.0,
-                onClick = { onSave(projectId, name, cost, salvage, lifeMonths, assetClass) },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.weight(1f)
             )
         }
+        OutlinedTextField(
+            value = assetClass,
+            onValueChange = { assetClass = it },
+            label = { Text(stringResource(R.string.assets_class_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
