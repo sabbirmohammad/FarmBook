@@ -101,6 +101,8 @@ import com.farmbook.app.feature.projects.ProjectHubRoute
 import com.farmbook.app.feature.projects.ProjectsRoute
 import com.farmbook.app.feature.reports.ReportsRoute
 import com.farmbook.app.feature.settings.SettingsRoute
+import com.farmbook.app.feature.update.AppUpdateFlowHost
+import com.farmbook.app.feature.update.AppUpdateViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
@@ -128,6 +130,19 @@ class MainActivity : AppCompatActivity() {
             LaunchedEffect(appState.isReady, appState.preferences.notificationsEnabled) {
                 if (appState.isReady) {
                     WorkScheduler.syncReminderSchedule(applicationContext, appState.preferences.notificationsEnabled)
+                }
+            }
+            LaunchedEffect(
+                appState.isReady,
+                appState.preferences.appUpdate.autoCheckEnabled,
+                appState.preferences.appUpdate.anyNetworkEnabled
+            ) {
+                if (appState.isReady) {
+                    WorkScheduler.syncAppUpdateSchedule(
+                        applicationContext,
+                        appState.preferences.appUpdate.autoCheckEnabled,
+                        appState.preferences.appUpdate.anyNetworkEnabled
+                    )
                 }
             }
             LaunchedEffect(appState.isReady, appState.preferences.languageMode) {
@@ -166,6 +181,7 @@ class MainActivity : AppCompatActivity() {
 
                     else -> FarmBookShell(
                         onboardingDone = appState.preferences.onboardingCompleted,
+                        autoCheckUpdates = appState.preferences.appUpdate.autoCheckEnabled,
                         deepLink = deepLinkIntentState.value,
                         onConsumedDeepLink = { deepLinkIntentState.value = null }
                     )
@@ -229,16 +245,36 @@ private fun PinUnlockScreen(expectedHash: String, onUnlocked: () -> Unit) {
 }
 
 @Composable
-private fun FarmBookShell(onboardingDone: Boolean, deepLink: Pair<String?, String?>?, onConsumedDeepLink: () -> Unit) {
+private fun FarmBookShell(
+    onboardingDone: Boolean,
+    autoCheckUpdates: Boolean,
+    deepLink: Pair<String?, String?>?,
+    onConsumedDeepLink: () -> Unit,
+    updateViewModel: AppUpdateViewModel = hiltViewModel()
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDest = backStackEntry?.destination
     val farmSnackbarState = rememberFarmSnackbarState()
+    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
 
     var showQuickAdd by rememberSaveable { mutableStateOf(false) }
     var quickAddProjectId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    HandleReminderDeepLink(navController, deepLink, onboardingDone, onConsumedDeepLink)
+    LaunchedEffect(onboardingDone, autoCheckUpdates) {
+        updateViewModel.triggerStartupCheck(onboardingDone, autoCheckUpdates)
+    }
+
+    HandleReminderDeepLink(
+        navController = navController,
+        deepLink = deepLink,
+        onboardingDone = onboardingDone,
+        onOpenAppUpdates = {
+            navigateTopLevel(navController, FarmBookRoute.More)
+            updateViewModel.openPromptOrCheck {}
+        },
+        onConsumedDeepLink = onConsumedDeepLink
+    )
     val showBottomBar = shouldShowBottomBar(currentDest)
 
     CompositionLocalProvider(LocalFarmSnackbar provides farmSnackbarState) {
@@ -394,6 +430,8 @@ private fun FarmBookShell(onboardingDone: Boolean, deepLink: Pair<String?, Strin
                 onFeedback = { msg -> farmSnackbarState.show(msg, FarmSnackbarTone.SUCCESS) }
             )
         }
+
+        AppUpdateFlowHost(state = updateState, cfg = FarmTheme.formatConfig, viewModel = updateViewModel)
     }
 }
 
@@ -409,6 +447,7 @@ private fun HandleReminderDeepLink(
     navController: NavHostController,
     deepLink: Pair<String?, String?>?,
     onboardingDone: Boolean,
+    onOpenAppUpdates: () -> Unit,
     onConsumedDeepLink: () -> Unit
 ) {
     LaunchedEffect(deepLink, onboardingDone) {
@@ -419,6 +458,8 @@ private fun HandleReminderDeepLink(
                 if (projId != null) navController.navigate(FarmBookRoute.ProjectHub(projId))
 
             ReminderTarget.INVENTORY.name -> navigateTopLevel(navController, FarmBookRoute.Money(4))
+
+            ReminderTarget.APP_UPDATE.name -> onOpenAppUpdates()
 
             else -> navigateTopLevel(navController, FarmBookRoute.Today)
         }

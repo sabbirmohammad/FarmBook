@@ -1,7 +1,7 @@
 # FarmBook Bangla String Review (`BANGLA_REVIEW.md`)
 
 Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/values-bn/strings.xml`.
-- Total `<string>` keys reviewed: **1052** (English: **1052**, Bangla: **1052**)
+- Total `<string>` keys reviewed: **1097** (English: **1097**, Bangla: **1097**)
 - Total `<plurals>` keys reviewed: **5** (English: **5**, Bangla: **5**)
 - Format placeholder mismatches: **0**
 
@@ -1013,7 +1013,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `reports_method_scale` | Scale | স্কেল |
 | `reports_method_tape` | Tape | ফিতা |
 
-## 13. Backup, Drive & Notifications (72)
+## 13. Backup, Drive, App Updates & Notifications (117)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -1089,6 +1089,51 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `notif_low_stock_title_fmt` | Low stock: %1$s | মজুদ কমে গেছে: %1$s |
 | `notif_low_stock_body_fmt` | Only %1$s %2$s left | মাত্র %1$s %2$s বাকি আছে |
 | `notif_due_tasks_body` | Tap to view today\'s checklist and alerts | আজকের কাজের তালিকা ও সতর্কতা দেখতে ট্যাপ করুন |
+| `notif_channel_updates_name` | App updates | অ্যাপ আপডেট |
+| `notif_channel_updates_desc` | Notifies when a new FarmBook update is published on GitHub | GitHub-এ নতুন ফার্মবুক আপডেট এলে জানানো হয় |
+| `update_notif_title_fmt` | FarmBook v%1$s available | ফার্মবুক v%1$s আপডেট এসেছে |
+| `update_notif_body_default` | Tap to download and install the latest version | সর্বশেষ সংস্করণ ডাউনলোড ও ইনস্টল করতে ট্যাপ করুন |
+| `update_section_title` | App updates | অ্যাপ আপডেট |
+| `update_menu_row_title` | App updates | অ্যাপ আপডেট |
+| `update_current_version_fmt` | Installed: v%1$s (build %2$s) | ইনস্টলকৃত: v%1$s (বিল্ড %2$s) |
+| `update_status_up_to_date` | Up to date | আপনার অ্যাপ হালনাগাদ আছে |
+| `update_status_available_fmt` | Update available: v%1$s | নতুন আপডেট আছে: v%1$s |
+| `update_last_checked_fmt` | Last checked: %1$s | সর্বশেষ যাচাই: %1$s |
+| `update_never_checked` | Last checked: never | সর্বশেষ যাচাই: এখনো হয়নি |
+| `update_auto_check_label` | Auto-check on launch & background | চালু করার সময় ও ব্যাকগ্রাউন্ডে স্বয়ংক্রিয় যাচাই |
+| `update_any_network_label` | Download on any network (Wi-Fi & mobile data) | যেকোনো নেটওয়ার্কে ডাউনলোড (ওয়াই-ফাই ও মোবাইল ডেটা) |
+| `update_any_network_hint` | Downloads directly from GitHub Releases — works from any network or ISP without fixed IP restrictions. | সরাসরি GitHub Releases থেকে ডাউনলোড হয় — নির্দিষ্ট আইপি ছাড়াই যেকোনো নেটওয়ার্ক থেকে কাজ করে। |
+| `update_check_cta` | Check for updates | আপডেট যাচাই করুন |
+| `update_install_available_cta` | View update v%1$s | আপডেট v%1$s দেখুন |
+| `update_sheet_title_fmt` | Update available · v%1$s | নতুন আপডেট পাওয়া গেছে · v%1$s |
+| `update_sheet_subtitle_fmt` | Current: v%1$s · New: v%2$s | বর্তমান: v%1$s · নতুন: v%2$s |
+| `update_whats_new_label` | What\'s new | নতুন কী আছে |
+| `update_default_changelog` | New improvements and fixes published on GitHub. | GitHub-এ নতুন উন্নতি ও সমাধান প্রকাশ করা হয়েছে। |
+| `update_size_fmt` | Download size: %1$s | ফাইলের আকার: %1$s |
+| `update_download_install_cta` | Download & install | ডাউনলোড ও ইনস্টল করুন |
+| `update_later_cta` | Later | পরে |
+| `update_checking_title` | Checking for updates | আপডেট যাচাই করা হচ্ছে |
+| `update_checking_step` | Contacting GitHub Releases… | GitHub Releases থেকে তথ্য আনা হচ্ছে… |
+| `update_downloading_title` | Downloading update | আপডেট ডাউনলোড হচ্ছে |
+| `update_downloading_step_fmt` | Downloaded %1$s | ডাউনলোড সম্পন্ন %1$s |
+| `update_downloading_bytes_fmt` | %1$s / %2$s | %1$s / %2$s |
+| `update_ready_title` | Ready to install | ইনস্টলের জন্য প্রস্তুত |
+| `update_ready_step` | Verified SHA-256 package. Opening Android installer… | যাচাইকৃত প্যাকেজ প্রস্তুত। ইনস্টলার খোলা হচ্ছে… |
+| `update_install_now_cta` | Install now | এখনই ইনস্টল করুন |
+| `update_perm_title` | Allow app updates | অ্যাপ আপডেট ইনস্টলের অনুমতি দিন |
+| `update_perm_body` | Android needs permission to install updates downloaded directly from GitHub for FarmBook. | GitHub থেকে সরাসরি ডাউনলোড করা আপডেট ইনস্টল করতে অ্যান্ড্রয়েডের অনুমতি প্রয়োজন। |
+| `update_perm_benefit` | SHA-256 verified before install · works on any network. | ইনস্টলের আগে SHA-256 যাচাই হয় · যেকোনো নেটওয়ার্কে কাজ করে। |
+| `update_perm_allow_cta` | Open settings | সেটিংস খুলুন |
+| `update_err_no_network` | No active internet connection. | কোনো সক্রিয় ইন্টারনেট সংযোগ নেই। |
+| `update_err_rate_limited` | GitHub rate limit reached. Try again later. | GitHub অনুরোধের সীমা পূর্ণ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন। |
+| `update_err_unreachable` | Could not reach GitHub Releases. Try again later. | GitHub Releases-এর সাথে সংযোগ করা যায়নি। পরে আবার চেষ্টা করুন। |
+| `update_err_manifest` | Invalid update information on GitHub. | GitHub-এ আপডেট তথ্যের বিন্যাস সঠিক নয়। |
+| `update_err_untrusted` | Blocked untrusted update link. | অবিশ্বস্ত আপডেট লিংক বাতিল করা হয়েছে। |
+| `update_err_checksum` | Downloaded file verification failed. Please retry. | ডাউনলোড করা ফাইলের নিরাপত্তা যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন। |
+| `update_err_download` | Download failed. Check your connection and retry. | ডাউনলোড ব্যর্থ হয়েছে। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন। |
+| `update_err_corrupt` | Downloaded APK package appears damaged. | ডাউনলোড করা এপিকে ফাইলটি ক্ষতিগ্রস্ত বলে মনে হচ্ছে। |
+| `update_err_install` | Could not open Android package installer. | অ্যান্ড্রয়েড ইনস্টলার খোলা যায়নি। |
+| `update_up_to_date_snackbar` | FarmBook v%1$s is up to date | ফার্মবুক v%1$s সর্বশেষ সংস্করণেই আছে |
 
 ## 14. Common Actions, Units & Validation (34)
 

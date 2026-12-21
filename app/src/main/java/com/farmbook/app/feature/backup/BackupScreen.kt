@@ -63,6 +63,7 @@ import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.backup.BackupFailureReason
 import com.farmbook.app.domain.backup.BackupInfo
 import com.farmbook.app.domain.repository.BackupSchedule
+import com.farmbook.app.feature.common.formatFileSizeText
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -246,7 +247,7 @@ private fun DriveAccountSection(state: BackupUiState, viewModel: BackupViewModel
         val lastAt = state.backupPrefs.lastBackupAtMillis
         val statusText = if (lastAt != null) {
             val dt = AppFormatter.formatDateMillis(lastAt, cfg, DateStyle.MEDIUM)
-            val sizeStr = formatBytes(state.backupPrefs.lastBackupSizeBytes ?: 0L, cfg)
+            val sizeStr = formatFileSizeText(state.backupPrefs.lastBackupSizeBytes ?: 0L, cfg)
             stringResource(R.string.backup_last_status_fmt, dt, sizeStr)
         } else {
             stringResource(R.string.backup_status_none)
@@ -297,7 +298,10 @@ private fun BackupSettingsCard(
         )
         ToggleLine(
             label = "${stringResource(R.string.backup_include_photos)} (${
-                stringResource(R.string.backup_estimated_size_fmt, formatBytes(state.estimatedSizeBytes, cfg))
+                stringResource(
+                    R.string.backup_estimated_size_fmt,
+                    formatFileSizeText(state.estimatedSizeBytes, cfg)
+                )
             })",
             checked = bp.includePhotos,
             onCheckedChange = { viewModel.updateSettings(includePhotos = it) }
@@ -357,7 +361,7 @@ private fun CloudBackupRow(info: BackupInfo, onRestore: () -> Unit, onDelete: ()
             stringResource(
                 R.string.backup_cloud_row_meta_fmt,
                 info.deviceName,
-                formatBytes(info.sizeBytes, cfg),
+                formatFileSizeText(info.sizeBytes, cfg),
                 recordsLabel
             ),
             style = FarmTheme.typography.label,
@@ -408,22 +412,4 @@ private fun ToggleLine(label: String, checked: Boolean, onCheckedChange: (Boolea
         Text(label, style = FarmTheme.typography.body, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
-}
-
-@Composable
-private fun formatBytes(bytes: Long, cfg: FormatConfig): String = when {
-    bytes >= 1_048_576L -> stringResource(
-        R.string.backup_bytes_mb,
-        AppFormatter.formatNumber(bytes / 1_048_576.0, decimals = 1, config = cfg)
-    )
-
-    bytes >= 1_024L -> stringResource(
-        R.string.backup_bytes_kb,
-        AppFormatter.formatNumber(bytes / 1_024.0, decimals = 0, config = cfg)
-    )
-
-    else -> stringResource(
-        R.string.backup_bytes_b,
-        AppFormatter.formatNumber(bytes, decimals = 0, config = cfg)
-    )
 }

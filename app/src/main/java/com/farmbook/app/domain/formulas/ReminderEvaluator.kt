@@ -23,7 +23,8 @@ import java.time.temporal.ChronoUnit
 enum class ReminderTarget {
     TODAY,
     PROJECT_HUB,
-    INVENTORY
+    INVENTORY,
+    APP_UPDATE
 }
 
 data class ReminderNotice(

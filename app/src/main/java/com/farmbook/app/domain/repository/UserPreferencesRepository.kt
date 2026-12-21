@@ -11,6 +11,8 @@ import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.common.units.UnitConversions
 import com.farmbook.app.core.common.units.WeightUnit
+import com.farmbook.app.domain.model.AppUpdateInfo
+import com.farmbook.app.domain.model.AppUpdatePreferences
 import kotlinx.coroutines.flow.Flow
 
 enum class ThemeMode {
@@ -64,7 +66,8 @@ data class UserPreferences(
     val reminderWeighIntervalDays: Int = 14,
     val notificationsEnabled: Boolean = true,
     val reminderHour: Int = 19,
-    val backup: BackupPreferences = BackupPreferences()
+    val backup: BackupPreferences = BackupPreferences(),
+    val appUpdate: AppUpdatePreferences = AppUpdatePreferences()
 ) {
     val languageMode: AppLanguageMode
         get() = AppLanguageMode.fromTag(languageTag)
@@ -118,6 +121,13 @@ interface UserPreferencesRepository {
     suspend fun setBackupAccountEmail(email: String?)
     suspend fun recordBackupOutcome(atMillis: Long, sizeBytes: Long, status: String, resetFailures: Boolean)
     suspend fun incrementBackupFailures()
+    suspend fun updateAppUpdateSettings(autoCheckEnabled: Boolean, anyNetworkEnabled: Boolean)
+    suspend fun recordAppUpdateState(
+        checkedAtMillis: Long? = null,
+        availableInfo: AppUpdateInfo? = null,
+        clearAvailable: Boolean = false,
+        dismissedVersionCode: Int? = null
+    )
 }
 
 interface DemoSeedProvider {

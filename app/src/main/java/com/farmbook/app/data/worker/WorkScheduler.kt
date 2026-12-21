@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 object WorkScheduler {
     private const val REMINDER_WORK_NAME = "farmbook_daily_reminders"
     private const val BACKUP_WORK_NAME = "farmbook_scheduled_backup"
+    private const val UPDATE_WORK_NAME = "farmbook_github_update_check"
 
     fun syncReminderSchedule(context: Context, enabled: Boolean) {
         val wm = WorkManager.getInstance(context)
@@ -47,6 +48,27 @@ object WorkScheduler {
             .build()
         wm.enqueueUniquePeriodicWork(
             BACKUP_WORK_NAME,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            req
+        )
+    }
+
+    fun syncAppUpdateSchedule(context: Context, autoCheckEnabled: Boolean, anyNetworkEnabled: Boolean) {
+        val wm = WorkManager.getInstance(context)
+        if (!autoCheckEnabled) {
+            wm.cancelUniqueWork(UPDATE_WORK_NAME)
+            return
+        }
+        val netType = if (anyNetworkEnabled) NetworkType.CONNECTED else NetworkType.UNMETERED
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(netType)
+            .build()
+        val req = PeriodicWorkRequestBuilder<AppUpdateCheckWorker>(12, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
+            .build()
+        wm.enqueueUniquePeriodicWork(
+            UPDATE_WORK_NAME,
             ExistingPeriodicWorkPolicy.UPDATE,
             req
         )

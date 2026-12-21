@@ -20,6 +20,8 @@ import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.common.units.UnitConversions
 import com.farmbook.app.core.common.units.WeightUnit
+import com.farmbook.app.domain.model.AppUpdateInfo
+import com.farmbook.app.domain.model.AppUpdatePreferences
 import com.farmbook.app.domain.repository.BackupPreferences
 import com.farmbook.app.domain.repository.BackupSchedule
 import com.farmbook.app.domain.repository.ThemeMode
@@ -72,6 +74,18 @@ class DataStoreUserPreferencesRepository @Inject constructor(@ApplicationContext
         val BACKUP_LAST_SIZE = longPreferencesKey("backup_last_size")
         val BACKUP_LAST_STATUS = stringPreferencesKey("backup_last_status")
         val BACKUP_FAILURES = intPreferencesKey("backup_failures")
+        val UPDATE_AUTO_CHECK = booleanPreferencesKey("update_auto_check")
+        val UPDATE_ANY_NETWORK = booleanPreferencesKey("update_any_network")
+        val UPDATE_LAST_CHECK = longPreferencesKey("update_last_check")
+        val UPDATE_DISMISSED_CODE = intPreferencesKey("update_dismissed_code")
+        val UPDATE_AVAIL_CODE = intPreferencesKey("update_avail_code")
+        val UPDATE_AVAIL_NAME = stringPreferencesKey("update_avail_name")
+        val UPDATE_AVAIL_TAG = stringPreferencesKey("update_avail_tag")
+        val UPDATE_AVAIL_URL = stringPreferencesKey("update_avail_url")
+        val UPDATE_AVAIL_SHA = stringPreferencesKey("update_avail_sha")
+        val UPDATE_AVAIL_SIZE = longPreferencesKey("update_avail_size")
+        val UPDATE_AVAIL_CHANGELOG = stringPreferencesKey("update_avail_changelog")
+        val UPDATE_AVAIL_PUBLISHED = stringPreferencesKey("update_avail_published")
     }
 
     override val preferences: Flow<UserPreferences> = context.farmBookDataStore.data.map { prefs ->
@@ -112,7 +126,35 @@ class DataStoreUserPreferencesRepository @Inject constructor(@ApplicationContext
             reminderWeighIntervalDays = prefs[Keys.WEIGH_INTERVAL] ?: 14,
             notificationsEnabled = prefs[Keys.NOTIF_ENABLED] ?: true,
             reminderHour = prefs[Keys.REMINDER_HOUR] ?: 19,
-            backup = readBackupPrefs(prefs)
+            backup = readBackupPrefs(prefs),
+            appUpdate = readAppUpdatePrefs(prefs)
+        )
+    }
+
+    private fun readAppUpdatePrefs(prefs: Preferences): AppUpdatePreferences {
+        val availCode = prefs[Keys.UPDATE_AVAIL_CODE] ?: 0
+        val availName = prefs[Keys.UPDATE_AVAIL_NAME]
+        val availUrl = prefs[Keys.UPDATE_AVAIL_URL]
+        val cached = if (availCode > 0 && !availName.isNullOrBlank() && !availUrl.isNullOrBlank()) {
+            AppUpdateInfo(
+                versionCode = availCode,
+                versionName = availName,
+                tagName = prefs[Keys.UPDATE_AVAIL_TAG] ?: "v$availName",
+                apkUrl = availUrl,
+                sha256 = prefs[Keys.UPDATE_AVAIL_SHA],
+                sizeBytes = prefs[Keys.UPDATE_AVAIL_SIZE],
+                changelog = prefs[Keys.UPDATE_AVAIL_CHANGELOG].orEmpty(),
+                publishedAt = prefs[Keys.UPDATE_AVAIL_PUBLISHED]
+            )
+        } else {
+            null
+        }
+        return AppUpdatePreferences(
+            autoCheckEnabled = prefs[Keys.UPDATE_AUTO_CHECK] ?: true,
+            anyNetworkEnabled = prefs[Keys.UPDATE_ANY_NETWORK] ?: true,
+            lastCheckAtMillis = prefs[Keys.UPDATE_LAST_CHECK],
+            dismissedVersionCode = prefs[Keys.UPDATE_DISMISSED_CODE] ?: 0,
+            cachedAvailable = cached
         )
     }
 
@@ -262,6 +304,46 @@ class DataStoreUserPreferencesRepository @Inject constructor(@ApplicationContext
     override suspend fun incrementBackupFailures() {
         context.farmBookDataStore.edit { prefs ->
             prefs[Keys.BACKUP_FAILURES] = (prefs[Keys.BACKUP_FAILURES] ?: 0) + 1
+        }
+    }
+
+    override suspend fun updateAppUpdateSettings(autoCheckEnabled: Boolean, anyNetworkEnabled: Boolean) {
+        context.farmBookDataStore.edit { prefs ->
+            prefs[Keys.UPDATE_AUTO_CHECK] = autoCheckEnabled
+            prefs[Keys.UPDATE_ANY_NETWORK] = anyNetworkEnabled
+        }
+    }
+
+    override suspend fun recordAppUpdateState(
+        checkedAtMillis: Long?,
+        availableInfo: AppUpdateInfo?,
+        clearAvailable: Boolean,
+        dismissedVersionCode: Int?
+    ) {
+        context.farmBookDataStore.edit { prefs ->
+            if (checkedAtMillis != null) prefs[Keys.UPDATE_LAST_CHECK] = checkedAtMillis
+            if (dismissedVersionCode != null) prefs[Keys.UPDATE_DISMISSED_CODE] = dismissedVersionCode
+            if (clearAvailable) {
+                prefs.remove(Keys.UPDATE_AVAIL_CODE)
+                prefs.remove(Keys.UPDATE_AVAIL_NAME)
+                prefs.remove(Keys.UPDATE_AVAIL_TAG)
+                prefs.remove(Keys.UPDATE_AVAIL_URL)
+                prefs.remove(Keys.UPDATE_AVAIL_SHA)
+                prefs.remove(Keys.UPDATE_AVAIL_SIZE)
+                prefs.remove(Keys.UPDATE_AVAIL_CHANGELOG)
+                prefs.remove(Keys.UPDATE_AVAIL_PUBLISHED)
+            } else if (availableInfo != null) {
+                prefs[Keys.UPDATE_AVAIL_CODE] = availableInfo.versionCode
+                prefs[Keys.UPDATE_AVAIL_NAME] = availableInfo.versionName
+                prefs[Keys.UPDATE_AVAIL_TAG] = availableInfo.tagName
+                prefs[Keys.UPDATE_AVAIL_URL] = availableInfo.apkUrl
+                availableInfo.sha256?.let { prefs[Keys.UPDATE_AVAIL_SHA] = it } ?: prefs.remove(Keys.UPDATE_AVAIL_SHA)
+                availableInfo.sizeBytes?.let { prefs[Keys.UPDATE_AVAIL_SIZE] = it }
+                    ?: prefs.remove(Keys.UPDATE_AVAIL_SIZE)
+                prefs[Keys.UPDATE_AVAIL_CHANGELOG] = availableInfo.changelog
+                availableInfo.publishedAt?.let { prefs[Keys.UPDATE_AVAIL_PUBLISHED] = it }
+                    ?: prefs.remove(Keys.UPDATE_AVAIL_PUBLISHED)
+            }
         }
     }
 }

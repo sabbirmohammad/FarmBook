@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.units.AreaUnit
 import com.farmbook.app.domain.formulas.BreedingStage
 import com.farmbook.app.domain.model.AnimalMode
@@ -157,4 +159,22 @@ fun AreaUnit.labelRes(): Int = when (this) {
     AreaUnit.ACRE -> R.string.unit_area_acre
     AreaUnit.HECTARE -> R.string.unit_area_hectare
     AreaUnit.BIGHA -> R.string.unit_area_bigha
+}
+
+@Composable
+fun formatFileSizeText(bytes: Long, cfg: FormatConfig): String = when {
+    bytes >= 1_048_576L -> stringResource(
+        R.string.backup_bytes_mb,
+        AppFormatter.formatNumber(bytes / 1_048_576.0, decimals = 1, config = cfg)
+    )
+
+    bytes >= 1_024L -> stringResource(
+        R.string.backup_bytes_kb,
+        AppFormatter.formatNumber(bytes / 1_024.0, decimals = 0, config = cfg)
+    )
+
+    else -> stringResource(
+        R.string.backup_bytes_b,
+        AppFormatter.formatNumber(bytes, decimals = 0, config = cfg)
+    )
 }

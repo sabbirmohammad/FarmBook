@@ -4,8 +4,9 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Used strictly for optional user-initiated Google Drive backup/restore -->
+    <!-- Used for optional Google Drive backup/restore and GitHub release update check/download -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".FarmBookApplication"

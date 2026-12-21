@@ -21,7 +21,7 @@ Rules:
 - No hardcoded colours, sizes or strings in feature code: use theme tokens and string resources.
 - Every screen: loading, empty, error states, TalkBack labels, dark theme, 200% font scale.
 - Never show NaN/Infinity/0 for missing data: show an em dash.
-- Offline-first. The only network use in v1 is the optional Google Drive backup/restore.
+- Offline-first. Network use is limited to optional user-initiated Google Drive backup/restore and GitHub release auto-update checks/downloads over any active internet connection.
 - Small, reviewable commits. After each task: build, run tests, list what you changed.
 - UI quality bar: world-class. Follow the design system exactly. Ask before adding libraries.
 

@@ -25,6 +25,8 @@ gradle-app.setting
 
 # Local configuration & secrets (never commit Google Cloud client IDs or keystores!)
 local.properties
+keystore.properties
+keystore/
 *.keystore
 *.jks
 

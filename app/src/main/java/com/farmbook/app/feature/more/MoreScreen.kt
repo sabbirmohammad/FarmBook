@@ -16,9 +16,11 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,15 +28,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.farmbook.app.BuildConfig
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.designsystem.component.CollapsingAccentTopBar
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
 import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.repository.DemoSeedProvider
+import com.farmbook.app.feature.update.AppUpdateFlowHost
+import com.farmbook.app.feature.update.AppUpdateViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -58,10 +64,21 @@ fun MoreRoute(
     onOpenSettings: () -> Unit,
     onOpenDesignGallery: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: MoreViewModel = hiltViewModel()
+    viewModel: MoreViewModel = hiltViewModel(),
+    updateViewModel: AppUpdateViewModel = hiltViewModel()
 ) {
     val snackbar = LocalFarmSnackbar.current
+    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    val cfg = FarmTheme.formatConfig
     val demoMsg = stringResource(R.string.more_demo_loaded)
+    val upToDateMsg = stringResource(R.string.update_up_to_date_snackbar, updateState.installedVersionName)
+    val updateSubtitle = updateState.availableUpdate?.let {
+        stringResource(R.string.update_status_available_fmt, it.versionName)
+    } ?: stringResource(
+        R.string.update_current_version_fmt,
+        updateState.installedVersionName,
+        AppFormatter.formatNumber(updateState.installedVersionCode, decimals = 0, config = cfg)
+    )
 
     Column(
         modifier = modifier
@@ -84,6 +101,19 @@ fun MoreRoute(
             item { MoreMenuRow(Icons.Rounded.Inventory2, stringResource(R.string.more_inventory), onOpenInventory) }
             item { MoreMenuRow(Icons.Rounded.Backup, stringResource(R.string.more_backup), onOpenBackup) }
             item { MoreMenuRow(Icons.Rounded.Settings, stringResource(R.string.more_settings), onOpenSettings) }
+            item {
+                MoreMenuRow(
+                    icon = Icons.Rounded.SystemUpdate,
+                    label = stringResource(R.string.update_menu_row_title),
+                    subtitle = updateSubtitle,
+                    highlightSubtitle = updateState.availableUpdate != null,
+                    onClick = {
+                        updateViewModel.openPromptOrCheck {
+                            snackbar?.show(upToDateMsg, FarmSnackbarTone.SUCCESS)
+                        }
+                    }
+                )
+            }
 
             if (BuildConfig.DEBUG) {
                 item {
@@ -94,11 +124,15 @@ fun MoreRoute(
                     )
                 }
                 item {
-                    MoreMenuRow(Icons.Rounded.BugReport, stringResource(R.string.more_load_demo)) {
-                        viewModel.loadDemoData {
-                            snackbar?.show(demoMsg, FarmSnackbarTone.SUCCESS)
+                    MoreMenuRow(
+                        icon = Icons.Rounded.BugReport,
+                        label = stringResource(R.string.more_load_demo),
+                        onClick = {
+                            viewModel.loadDemoData {
+                                snackbar?.show(demoMsg, FarmSnackbarTone.SUCCESS)
+                            }
                         }
-                    }
+                    )
                 }
             }
 
@@ -113,10 +147,18 @@ fun MoreRoute(
             }
         }
     }
+
+    AppUpdateFlowHost(state = updateState, cfg = cfg, viewModel = updateViewModel)
 }
 
 @Composable
-private fun MoreMenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun MoreMenuRow(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+    highlightSubtitle: Boolean = false
+) {
     FarmCard(onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -124,7 +166,16 @@ private fun MoreMenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
         ) {
             Icon(icon, contentDescription = null, tint = FarmTheme.colors.brand)
-            Text(text = label, style = FarmTheme.typography.body, color = FarmTheme.colors.ink)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = label, style = FarmTheme.typography.body, color = FarmTheme.colors.ink)
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = FarmTheme.typography.caption,
+                        color = if (highlightSubtitle) FarmTheme.colors.gain else FarmTheme.colors.inkMuted
+                    )
+                }
+            }
         }
     }
 }

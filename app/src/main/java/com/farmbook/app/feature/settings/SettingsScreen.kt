@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,21 +53,27 @@ import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
 import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
+import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.component.rememberFarmSnackbarState
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.model.StandardCurve
 import com.farmbook.app.domain.repository.ThemeMode
+import com.farmbook.app.feature.update.AppUpdateFlowHost
+import com.farmbook.app.feature.update.AppUpdateSettingsCard
+import com.farmbook.app.feature.update.AppUpdateViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsRoute(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    updateViewModel: AppUpdateViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarState = rememberFarmSnackbarState()
     var activeSheet by remember { mutableStateOf<SettingsActiveSheet>(SettingsActiveSheet.None) }
     val cfg = FarmTheme.formatConfig
@@ -74,6 +81,7 @@ fun SettingsRoute(
     val farmSavedMsg = stringResource(R.string.settings_farm_name_saved)
     val pinSavedMsg = stringResource(R.string.settings_pin_saved)
     val curveSavedMsg = stringResource(R.string.settings_curve_saved)
+    val upToDateMsg = stringResource(R.string.update_up_to_date_snackbar, updateState.installedVersionName)
 
     val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.setNotifications(granted)
@@ -172,6 +180,29 @@ fun SettingsRoute(
                     }
                 )
             }
+            item(key = "settings_updates") {
+                AppUpdateSettingsCard(
+                    state = updateState,
+                    cfg = cfg,
+                    onToggleAutoCheck = { auto ->
+                        updateViewModel.setUpdatePreferences(
+                            autoCheckEnabled = auto,
+                            anyNetworkEnabled = updateState.prefs.anyNetworkEnabled
+                        )
+                    },
+                    onToggleAnyNetwork = { anyNet ->
+                        updateViewModel.setUpdatePreferences(
+                            autoCheckEnabled = updateState.prefs.autoCheckEnabled,
+                            anyNetworkEnabled = anyNet
+                        )
+                    },
+                    onActionClick = {
+                        updateViewModel.openPromptOrCheck {
+                            snackbarState.show(upToDateMsg, FarmSnackbarTone.SUCCESS)
+                        }
+                    }
+                )
+            }
             item(key = "settings_curves_header") {
                 Text(stringResource(R.string.settings_curves_section), style = FarmTheme.typography.sectionTitle)
             }
@@ -199,6 +230,10 @@ fun SettingsRoute(
         onOpenFxRate = { activeSheet = SettingsActiveSheet.FxRate },
         onDismiss = { activeSheet = SettingsActiveSheet.None }
     )
+
+    CompositionLocalProvider(LocalFarmSnackbar provides snackbarState) {
+        AppUpdateFlowHost(state = updateState, cfg = cfg, viewModel = updateViewModel)
+    }
 }
 
 @Composable

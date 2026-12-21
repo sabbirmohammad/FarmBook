@@ -104,6 +104,11 @@ class SettingsAndOnboardingTest {
         }
         composeRule.onNode(hasText("হার: ৳১২০", substring = true)).assertIsDisplayed()
 
+        // Verify App Updates section renders in Bangla inside Settings
+        composeRule.onNodeWithTag("settings_list").performScrollToNode(hasText("অ্যাপ আপডেট"))
+        composeRule.onNodeWithText("অ্যাপ আপডেট").assertIsDisplayed()
+        composeRule.onNodeWithText("আপডেট যাচাই করুন").assertIsDisplayed()
+
         // Restore defaults cleanly for subsequent tests
         composeRule.onNodeWithTag("settings_list").performScrollToNode(hasText("প্রদর্শিত মুদ্রা"))
         composeRule.onNodeWithText("প্রদর্শিত মুদ্রা").performClick()
