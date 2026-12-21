@@ -9,6 +9,7 @@ import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.units.LengthUnit
 import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+import com.farmbook.app.domain.formulas.CareRoutineEvaluator
 import com.farmbook.app.domain.formulas.CowFormulas
 import com.farmbook.app.domain.formulas.FarmFormulas
 import com.farmbook.app.domain.formulas.FishFormulas
@@ -19,6 +20,7 @@ import com.farmbook.app.domain.model.AnimalWeight
 import com.farmbook.app.domain.model.Batch
 import com.farmbook.app.domain.model.BatchDaily
 import com.farmbook.app.domain.model.BatchWeighing
+import com.farmbook.app.domain.model.CareRoutine
 import com.farmbook.app.domain.model.CropActivity
 import com.farmbook.app.domain.model.CropCycle
 import com.farmbook.app.domain.model.Cycle
@@ -40,6 +42,7 @@ import com.farmbook.app.domain.model.UnitType
 import com.farmbook.app.domain.model.WaterQuality
 import com.farmbook.app.domain.module.ProjectModuleRegistry
 import com.farmbook.app.domain.module.QuickAction
+import com.farmbook.app.domain.repository.CareRoutineRepository
 import com.farmbook.app.domain.repository.FarmModuleRepositories
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
@@ -47,6 +50,7 @@ import com.farmbook.app.domain.repository.LabourInventoryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import com.farmbook.app.feature.common.labelRes
 import com.farmbook.app.feature.cow.AnimalSummaryRow
+import com.farmbook.app.feature.routines.RoutineDraft
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
@@ -117,6 +121,7 @@ class QuickAddViewModel @Inject constructor(
     private val financeRepository: FinanceRepository,
     private val modules: FarmModuleRepositories,
     private val labourInventoryRepository: LabourInventoryRepository,
+    private val careRoutineRepository: CareRoutineRepository,
     private val moduleRegistry: ProjectModuleRegistry,
     preferencesRepository: UserPreferencesRepository,
     @ApplicationContext private val appContext: Context
@@ -182,7 +187,8 @@ class QuickAddViewModel @Inject constructor(
         val commonActions = listOf(
             QuickAction("add_expense", R.string.qa_add_expense, null),
             QuickAction("add_income", R.string.qa_add_income, null),
-            QuickAction("add_task", R.string.qa_add_task, null)
+            QuickAction("add_task", R.string.qa_add_task, null),
+            QuickAction("add_routine", R.string.routine_add_cta, null)
         )
         val projectActions = if (activeProject != null) {
             moduleRegistry.moduleFor(activeProject.type).quickActions
@@ -493,6 +499,52 @@ class QuickAddViewModel @Inject constructor(
     fun saveCropScouting(scouting: Scouting, onSaved: () -> Unit) {
         viewModelScope.launch {
             modules.cropCare.saveScouting(scouting)
+            onSaved()
+        }
+    }
+
+    fun saveCareRoutine(draft: RoutineDraft, onSaved: () -> Unit) {
+        val trimmedTitle = draft.title.trim()
+        if (trimmedTitle.isEmpty()) return
+        val normalizedSlots = draft.timeSlots
+            .ifEmpty { listOf(8 to 0) }
+            .map { (h, m) -> h.coerceIn(0, 23) to m.coerceIn(0, 59) }
+            .distinct()
+            .sortedWith(compareBy({ it.first }, { it.second }))
+        val primary = normalizedSlots.first()
+        val extraCsv = CareRoutineEvaluator.formatExtraTimesCsv(normalizedSlots.drop(1))
+        val safeInterval = draft.intervalAmount.coerceAtLeast(1)
+        val nowMillis = System.currentTimeMillis()
+        val nextDue = CareRoutineEvaluator.computeInitialDueAtMillis(
+            startDate = draft.startDate,
+            reminderHour = primary.first,
+            reminderMinute = primary.second,
+            extraTimesCsv = extraCsv,
+            intervalAmount = safeInterval,
+            intervalUnit = draft.intervalUnit,
+            nowMillis = nowMillis
+        )
+        viewModelScope.launch {
+            careRoutineRepository.saveRoutine(
+                CareRoutine(
+                    projectId = draft.projectId?.takeIf { it.isNotBlank() },
+                    sector = draft.sector,
+                    category = draft.category,
+                    title = trimmedTitle,
+                    doseOrQty = draft.doseOrQty.trim().takeIf { it.isNotEmpty() },
+                    doctorOrAdvisor = draft.doctorOrAdvisor.trim().takeIf { it.isNotEmpty() },
+                    startDate = draft.startDate,
+                    intervalAmount = safeInterval,
+                    intervalUnit = draft.intervalUnit,
+                    reminderHour = primary.first,
+                    reminderMinute = primary.second,
+                    extraTimesCsv = extraCsv,
+                    nextDueAtMillis = nextDue,
+                    note = draft.note.trim().takeIf { it.isNotEmpty() },
+                    createdAt = nowMillis,
+                    updatedAt = nowMillis
+                )
+            )
             onSaved()
         }
     }

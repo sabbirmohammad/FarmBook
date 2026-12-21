@@ -206,6 +206,7 @@ enum class CropActivityType {
     IRRIGATION,
     FERTILIZER,
     PESTICIDE,
+    FUNGICIDE,
     HERBICIDE,
     WEEDING,
     PRUNING,

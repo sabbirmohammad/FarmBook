@@ -62,7 +62,8 @@ data class CropHubActions(
     val onOpenLogRainfall: () -> Unit,
     val onOpenAddSoilTest: () -> Unit,
     val onOpenRecordHarvest: () -> Unit,
-    val onOpenTable: (String, String, String?, List<ChartTableRow>) -> Unit
+    val onOpenTable: (String, String, String?, List<ChartTableRow>) -> Unit,
+    val onOpenRoutines: () -> Unit = {}
 )
 
 fun LazyListScope.cropHubTabItems(tabKey: String, state: CropHubUiState, actions: CropHubActions) {
@@ -141,12 +142,19 @@ private fun PlotSnapshotCard(snap: PlotSnapshot, state: CropHubUiState, onClick:
 
 private fun LazyListScope.cropActivitiesItems(state: CropHubUiState, actions: CropHubActions) {
     item(key = "crop_activity_btn") {
-        PrimaryButton(
-            text = stringResource(R.string.crop_log_activity),
-            enabled = state.cycles.isNotEmpty(),
-            onClick = actions.onOpenLogActivity,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+            PrimaryButton(
+                text = stringResource(R.string.crop_log_activity),
+                enabled = state.cycles.isNotEmpty(),
+                onClick = actions.onOpenLogActivity,
+                modifier = Modifier.fillMaxWidth()
+            )
+            SecondaryButton(
+                text = stringResource(R.string.routine_hub_btn),
+                onClick = actions.onOpenRoutines,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
     if (state.activePhiWarnings.isNotEmpty()) {
         item(key = "crop_phi_card") {

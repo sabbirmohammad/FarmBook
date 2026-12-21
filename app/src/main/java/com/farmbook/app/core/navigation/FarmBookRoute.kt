@@ -47,4 +47,7 @@ sealed interface FarmBookRoute {
 
     @Serializable
     data object DesignGallery : FarmBookRoute
+
+    @Serializable
+    data class Routines(val sectorName: String? = null, val projectId: String? = null) : FarmBookRoute
 }

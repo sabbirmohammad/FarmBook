@@ -19,6 +19,7 @@ object FarmNotificationHelper {
     const val CHANNEL_REMINDERS = "farmbook_reminders"
     const val CHANNEL_BACKUP = "farmbook_backup"
     const val CHANNEL_UPDATES = "farmbook_updates"
+    const val CHANNEL_ROUTINES = "farmbook_routines"
     const val EXTRA_REMINDER_TARGET = "farmbook_reminder_target"
     const val EXTRA_PROJECT_ID = "farmbook_reminder_project_id"
 
@@ -45,9 +46,17 @@ object FarmNotificationHelper {
         ).apply {
             description = context.getString(R.string.notif_channel_updates_desc)
         }
+        val routinesChannel = NotificationChannel(
+            CHANNEL_ROUTINES,
+            context.getString(R.string.notif_channel_routines_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = context.getString(R.string.notif_channel_routines_desc)
+        }
         manager.createNotificationChannel(reminderChannel)
         manager.createNotificationChannel(backupChannel)
         manager.createNotificationChannel(updatesChannel)
+        manager.createNotificationChannel(routinesChannel)
     }
 
     fun hasNotificationPermission(context: Context): Boolean =

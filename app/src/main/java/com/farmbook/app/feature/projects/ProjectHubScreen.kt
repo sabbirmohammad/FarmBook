@@ -149,7 +149,8 @@ data class HubNavCallbacks(
     val onAnimalClick: (String) -> Unit,
     val onBatchClick: (String) -> Unit,
     val onPondClick: (String) -> Unit,
-    val onPlotClick: (String) -> Unit
+    val onPlotClick: (String) -> Unit,
+    val onOpenRoutines: () -> Unit = {}
 )
 
 data class HubModuleViewModels(
@@ -168,6 +169,7 @@ fun ProjectHubRoute(
     onPondClick: (String, String) -> Unit,
     onPlotClick: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenRoutines: (ProjectModuleType, String) -> Unit = { _, _ -> },
     viewModel: ProjectHubViewModel = hiltViewModel(),
     cowViewModel: CowHubViewModel = hiltViewModel(),
     poultryViewModel: PoultryHubViewModel = hiltViewModel(),
@@ -186,7 +188,9 @@ fun ProjectHubRoute(
         onAnimalClick,
         onBatchClick,
         onPondClick,
-        onPlotClick
+        onPlotClick,
+        onOpenRoutines,
+        state.project?.type
     ) {
         HubNavCallbacks(
             onBackClick = onBackClick,
@@ -195,7 +199,11 @@ fun ProjectHubRoute(
             onAnimalClick = { animalId -> onAnimalClick(viewModel.projectId, animalId) },
             onBatchClick = { batchId -> onBatchClick(viewModel.projectId, batchId) },
             onPondClick = { pondId -> onPondClick(viewModel.projectId, pondId) },
-            onPlotClick = { plotId -> onPlotClick(viewModel.projectId, plotId) }
+            onPlotClick = { plotId -> onPlotClick(viewModel.projectId, plotId) },
+            onOpenRoutines = {
+                val sector = state.project?.type ?: ProjectModuleType.COW
+                onOpenRoutines(sector, viewModel.projectId)
+            }
         )
     }
     ProjectHubScreen(
@@ -295,7 +303,7 @@ private fun ProjectHubScaffold(
     val eggsSavedMsg = stringResource(R.string.poultry_eggs_saved)
     val pHealthSavedMsg = stringResource(R.string.poultry_health_saved)
 
-    val cowActions = remember(moduleViewModels.cow, callbacks.onAnimalClick) {
+    val cowActions = remember(moduleViewModels.cow, callbacks.onAnimalClick, callbacks.onOpenRoutines) {
         CowHubActions(
             onAnimalClick = callbacks.onAnimalClick,
             onOpenAddAnimal = { cowSheet = CowHubSheet.ADD_ANIMAL },
@@ -315,11 +323,12 @@ private fun ProjectHubScaffold(
             onOpenMoneyTable = { rows ->
                 tableRows = rows
                 cowSheet = CowHubSheet.MONEY_TABLE
-            }
+            },
+            onOpenRoutines = callbacks.onOpenRoutines
         )
     }
 
-    val poultryActions = remember(moduleViewModels.poultry, callbacks.onBatchClick) {
+    val poultryActions = remember(moduleViewModels.poultry, callbacks.onBatchClick, callbacks.onOpenRoutines) {
         PoultryHubActions(
             onBatchClick = callbacks.onBatchClick,
             onOpenStartBatch = { poultrySheet = PoultryHubSheet.START_BATCH },
@@ -334,11 +343,12 @@ private fun ProjectHubScaffold(
                 tableHeaders = Triple(title, primary, secondary)
                 tableRows = rows
                 poultrySheet = PoultryHubSheet.TABLE
-            }
+            },
+            onOpenRoutines = callbacks.onOpenRoutines
         )
     }
 
-    val fishActions = remember(callbacks.onPondClick) {
+    val fishActions = remember(callbacks.onPondClick, callbacks.onOpenRoutines) {
         FishHubActions(
             onPondClick = callbacks.onPondClick,
             onOpenAddPond = { fishSheet = FishHubSheet.ADD_POND },
@@ -353,7 +363,8 @@ private fun ProjectHubScaffold(
                 tableHeaders = Triple(title, primary, secondary)
                 tableRows = rows
                 fishSheet = FishHubSheet.TABLE
-            }
+            },
+            onOpenRoutines = callbacks.onOpenRoutines
         )
     }
 
@@ -364,7 +375,8 @@ private fun ProjectHubScaffold(
             tableHeaders = Triple(title, primary, secondary)
             tableRows = rows
             cropSheet = CropHubSheet.TABLE
-        }
+        },
+        onOpenRoutines = callbacks.onOpenRoutines
     )
 
     Scaffold(
@@ -452,8 +464,9 @@ private fun ProjectHubScaffold(
 private fun rememberCropHubActions(
     onPlotClick: (String) -> Unit,
     onOpenSheet: (CropHubSheet) -> Unit,
-    onOpenTable: (String, String, String?, List<ChartTableRow>) -> Unit
-): CropHubActions = remember(onPlotClick) {
+    onOpenTable: (String, String, String?, List<ChartTableRow>) -> Unit,
+    onOpenRoutines: () -> Unit
+): CropHubActions = remember(onPlotClick, onOpenRoutines) {
     CropHubActions(
         onPlotClick = onPlotClick,
         onOpenAddPlot = { onOpenSheet(CropHubSheet.ADD_PLOT) },
@@ -463,7 +476,8 @@ private fun rememberCropHubActions(
         onOpenLogRainfall = { onOpenSheet(CropHubSheet.LOG_RAINFALL) },
         onOpenAddSoilTest = { onOpenSheet(CropHubSheet.ADD_SOIL) },
         onOpenRecordHarvest = { onOpenSheet(CropHubSheet.RECORD_HARVEST) },
-        onOpenTable = onOpenTable
+        onOpenTable = onOpenTable,
+        onOpenRoutines = onOpenRoutines
     )
 }
 

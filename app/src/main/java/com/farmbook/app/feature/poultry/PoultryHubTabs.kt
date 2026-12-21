@@ -58,7 +58,8 @@ data class PoultryHubActions(
     val onLoadVaccinePlan: (String) -> Unit,
     val onToggleHealthDone: (BatchHealthEvent) -> Unit,
     val onStatusFilterChange: (BatchStatus?) -> Unit,
-    val onOpenTable: (String, String, String?, List<ChartTableRow>) -> Unit
+    val onOpenTable: (String, String, String?, List<ChartTableRow>) -> Unit,
+    val onOpenRoutines: () -> Unit = {}
 )
 
 fun LazyListScope.poultryHubTabItems(tabKey: String, state: PoultryHubUiState, actions: PoultryHubActions) {
@@ -410,6 +411,11 @@ private fun LazyListScope.poultryHealthItems(state: PoultryHubUiState, actions: 
                 text = stringResource(R.string.poultry_health_disclaimer),
                 style = FarmTheme.typography.caption,
                 color = FarmTheme.colors.inkMuted
+            )
+            SecondaryButton(
+                text = stringResource(R.string.routine_hub_btn),
+                onClick = actions.onOpenRoutines,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

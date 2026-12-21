@@ -1,7 +1,7 @@
 # FarmBook Bangla String Review (`BANGLA_REVIEW.md`)
 
 Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/values-bn/strings.xml`.
-- Total `<string>` keys reviewed: **1097** (English: **1097**, Bangla: **1097**)
+- Total `<string>` keys reviewed: **1188** (English: **1188**, Bangla: **1188**)
 - Total `<plurals>` keys reviewed: **5** (English: **5**, Bangla: **5**)
 - Format placeholder mismatches: **0**
 
@@ -1134,6 +1134,102 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `update_err_corrupt` | Downloaded APK package appears damaged. | ডাউনলোড করা এপিকে ফাইলটি ক্ষতিগ্রস্ত বলে মনে হচ্ছে। |
 | `update_err_install` | Could not open Android package installer. | অ্যান্ড্রয়েড ইনস্টলার খোলা যায়নি। |
 | `update_up_to_date_snackbar` | FarmBook v%1$s is up to date | ফার্মবুক v%1$s সর্বশেষ সংস্করণেই আছে |
+
+## 13b. Care Routines, Vaccines, Medicines, Feeding & Crop Sprays (91)
+
+| Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
+|---|---|---|
+| `crop_type_fungicide` | Fungicide | ছত্রাকনাশক |
+| `notif_channel_routines_name` | Vaccines, medicine & feed alerts | টিকা, ঔষধ ও খাবারের সময় সতর্কতা |
+| `notif_channel_routines_desc` | Time-to-time reminders for vaccines, doctor medicines, feeding, and crop sprays | ভ্যাকসিন, ডাক্তারের ঔষধ, খাবার ও কৃষি স্প্রের সময়মতো সতর্কতা |
+| `routine_notif_title_fmt` | %1$s · %2$s | %1$s · %2$s |
+| `routine_notif_due_title_fmt` | Care routine due: %1$s | রুটিনের সময় হয়েছে: %1$s |
+| `routine_advisor_short_fmt` | Advisor: %1$s | পরামর্শদাতা: %1$s |
+| `routine_screen_title` | Vaccines, medicine & feed routines | টিকা, ঔষধ ও খাবারের রুটিন |
+| `routine_more_subtitle_due_fmt` | %1$s active · %2$s due now | %1$sটি চালু · %2$sটি এখনই বাকি |
+| `routine_more_subtitle_fmt` | %1$s active schedules | %1$sটি সক্রিয় রুটিন |
+| `routine_add_cta` | Add routine | নতুন রুটিন যোগ করুন |
+| `routine_edit_title` | Edit care routine | রুটিন সম্পাদনা করুন |
+| `routine_save_cta` | Save routine | রুটিন সংরক্ষণ করুন |
+| `routine_saved_msg` | Care routine saved and alarm scheduled | রুটিন সংরক্ষিত ও নোটিফিকেশন সেট হয়েছে |
+| `routine_done_msg_fmt` | Done · next reminder: %1$s | সম্পন্ন · পরবর্তী রিমাইন্ডার: %1$s |
+| `routine_snoozed_msg_fmt` | Snoozed until %1$s | %1$s পর্যন্ত স্থগিত করা হয়েছে |
+| `routine_deleted_msg` | Routine removed | রুটিন মুছে ফেলা হয়েছে |
+| `routine_filter_all` | All sectors | সব খাত |
+| `routine_cat_vaccine` | Vaccine | ভ্যাকসিন / টিকা |
+| `routine_cat_medicine` | Medicine | ঔষধ |
+| `routine_cat_vet_rx` | Doctor\'s Rx | ডাক্তারের পরামর্শ / ঔষধ |
+| `routine_cat_deworming` | Deworming | কৃমিনাশক |
+| `routine_cat_feeding` | Time-to-time feeding | সময়মতো খাবার |
+| `routine_cat_crop_med` | Crop medicine / spray | কৃষি ঔষধ / স্প্রে |
+| `routine_cat_fertilizer` | Foliar / nutrient spray | সার / অনুখাদ্য স্প্রে |
+| `routine_unit_hours` | Hours | ঘণ্টা |
+| `routine_unit_days` | Days | দিন |
+| `routine_unit_weeks` | Weeks | সপ্তাহ |
+| `routine_unit_months` | Months | মাস |
+| `routine_due_now_heading` | Due now | এখনই দেওয়ার সময় |
+| `routine_upcoming_heading` | Scheduled routines | নির্ধারিত রুটিনসমূহ |
+| `routine_presets_heading` | Quick templates (tap to customize) | দ্রুত নমুনা (ট্যাপ করে সময় ঠিক করুন) |
+| `routine_mark_done_cta` | Done | দিয়েছি |
+| `routine_snooze_cta` | Snooze | পরে |
+| `routine_snooze_1h` | Remind in 1 hour | ১ ঘণ্টা পরে মনে করান |
+| `routine_snooze_tomorrow` | Remind tomorrow morning | আগামীকাল সকালে মনে করান |
+| `routine_manage_cta` | Manage routines | সব রুটিন দেখুন |
+| `routine_today_card_title` | Today\'s feeding, vaccine & spray alerts | আজকের খাবার, টিকা ও স্প্রের রুটিন |
+| `routine_today_empty` | No due routines right now. Set feeding times, cow/poultry vaccines, or crop sprays. | এখন কোনো রুটিন বাকি নেই। খাবার, গরু-মুরগির ভ্যাকসিন বা ফসলের ঔষধের রুটিন সেট করুন। |
+| `routine_empty_title` | No routines added yet | এখনো কোনো রুটিন যোগ করা হয়নি |
+| `routine_empty_message` | Set cow & poultry vaccines, doctor-prescribed medicines, daily feeding times, or crop sprays with exact alerts. | গরু ও মুরগির ভ্যাকসিন, ডাক্তারের ঔষধ, সময়মতো খাবার এবং ফসলের ঔষধের রুটিন যোগ করুন ও সময়মতো নোটিফিকেশন পান। |
+| `routine_field_sector` | Sector | খাত |
+| `routine_field_category` | Routine type | রুটিনের ধরন |
+| `routine_field_project` | Project (optional) | প্রকল্প (ঐচ্ছিক) |
+| `routine_project_all` | All projects | সব প্রকল্প |
+| `routine_field_title` | Vaccine / medicine / feed name | ভ্যাকসিন, ঔষধ বা খাবারের নাম |
+| `routine_field_dose` | Dose or quantity (e.g. 2 ml, 5 kg) | মাত্রা বা পরিমাণ (যেমন ২ মি.লি., ৫ কেজি) |
+| `routine_field_advisor` | Doctor / Agri officer (optional) | ডাক্তার / কৃষি কর্মকর্তার নাম (ঐচ্ছিক) |
+| `routine_field_interval_every` | Repeat every | কত সময় পর পর |
+| `routine_field_interval_num` | Number | সংখ্যা |
+| `routine_every_fmt` | Every %1$s %2$s | প্রতি %1$s %2$s পর পর |
+| `routine_field_times` | Reminder times | কোন কোন সময়ে রিমাইন্ডার |
+| `routine_add_time_cta` | Add time | সময় যোগ করুন |
+| `routine_pick_time_title` | Pick reminder time | রিমাইন্ডারের সময় বাছুন |
+| `routine_start_date_fmt` | Start date: %1$s | শুরুর তারিখ: %1$s |
+| `routine_pick_start_date` | Pick start date | শুরুর তারিখ বাছুন |
+| `routine_field_note` | Doctor instructions / notes | ডাক্তারের নির্দেশনা বা নোট |
+| `routine_next_due_fmt` | Next: %1$s | পরবর্তী: %1$s |
+| `routine_exact_alarm_banner_title` | Exact alarm permission recommended | সঠিক সময়ে অ্যালার্মের অনুমতি দিন |
+| `routine_exact_alarm_banner_body` | Allow exact alarms so feeding and medicine alerts ring right on schedule. | খাবার ও ঔষধের রিমাইন্ডার ঠিক সময়ে পেতে এক্সাক্ট অ্যালার্মের অনুমতি চালু রাখুন। |
+| `routine_exact_alarm_perm_title` | Allow exact-time farm alarms | সঠিক সময়ের অ্যালার্মের অনুমতি দিন |
+| `routine_exact_alarm_perm_body` | Allows FarmBook to ring exactly at your set feeding, vaccination, and crop spray times even when the phone is idle. | ফোন বন্ধ থাকলেও আপনার নির্ধারিত খাবার, ভ্যাকসিন ও ফসল স্প্রের ঠিক সময়ে নোটিফিকেশন দেওয়ার জন্য এটি প্রয়োজন। |
+| `routine_exact_alarm_perm_benefit` | 100% offline on this phone — no internet required. | সম্পূর্ণ অফলাইনে কাজ করে — ইন্টারনেট লাগবে না। |
+| `routine_delete_title` | Delete this care routine? | এই রুটিনটি মুছে ফেলবেন? |
+| `routine_delete_message` | Future notifications for this schedule will stop. | এই রুটিনের ভবিষ্যৎ সব নোটিফিকেশন বন্ধ হয়ে যাবে। |
+| `routine_hub_btn` | Vaccines, medicine & feed routines | টিকা, ঔষধ ও খাবারের রুটিন |
+| `routine_preset_cow_fmd_title` | FMD Vaccine (Foot & Mouth) | খুরা রোগের ভ্যাকসিন (FMD) |
+| `routine_preset_cow_fmd_dose` | 2 ml subcutaneous | ২ মি.লি. চামড়ার নিচে |
+| `routine_preset_cow_anthrax_title` | Anthrax Vaccine | তড়কা রোগের ভ্যাকসিন (Anthrax) |
+| `routine_preset_cow_anthrax_dose` | 1 ml subcutaneous | ১ মি.লি. চামড়ার নিচে |
+| `routine_preset_cow_bq_title` | BQ + HS Combined Vaccine | বাদলা ও গলাফুলা ভ্যাকসিন |
+| `routine_preset_cow_deworm_title` | Deworming Dose | কৃমিনাশক ঔষধ |
+| `routine_preset_cow_deworm_dose` | As per body weight | ওজন অনুযায়ী মাত্রা |
+| `routine_preset_cow_rx_title` | Vet-Prescribed Medicine | ডাক্তারের সাজেস্ট করা ঔষধ |
+| `routine_preset_cow_feed_title` | Daily Cow Feeding (3x) | গরুর নিয়মিত খাবার (৩ বেলা) |
+| `routine_preset_cow_feed_dose` | Roughage + concentrate + clean water | কাঁচা ঘাস + দানাদার খাবার + পরিষ্কার পানি |
+| `routine_preset_poultry_ndv_title` | Ranikhet (NDV) Vaccine | রাণীক্ষেত (NDV) ভ্যাকসিন |
+| `routine_preset_poultry_gumboro_title` | Gumboro (IBD) Vaccine | গামবোরো (IBD) ভ্যাকসিন |
+| `routine_preset_poultry_duck_title` | Duck Plague Vaccine | হাঁসের প্লেগ ভ্যাকসিন |
+| `routine_preset_poultry_rx_title` | Poultry Medicine / Vitamin Water | মুরগির ঔষধ ও ভিটামিন পানি |
+| `routine_preset_poultry_feed_title` | Daily Poultry Feeding (3x) | মুরগির নিয়মিত খাবার (৩ বেলা) |
+| `routine_preset_fish_feed_title` | Daily Fish Feeding (2x) | মাছের খাবার (সকাল-বিকেল) |
+| `routine_preset_fish_med_title` | Pond Probiotic & Lime Routine | পুকুরে প্রোবায়োটিক ও চুন প্রয়োগ |
+| `routine_preset_crop_pest_title` | Crop Insecticide / Pest Spray | ফসলের কীটনাশক ও পোকা দমন স্প্রে |
+| `routine_preset_crop_fungus_title` | Crop Fungicide / Blast Spray | ফসলের ছত্রাকনাশক ও ব্লাস্ট স্প্রে |
+| `routine_preset_crop_nutrient_title` | Foliar Micronutrient / Booster | অণুখাদ্য ও পাতার স্প্রে |
+| `routine_preset_advisor_vet` | Upazila Vet / Doctor advice | ভেট / ডাক্তারের পরামর্শ অনুযায়ী |
+| `routine_preset_advisor_agri` | Agriculture Officer advice | কৃষি কর্মকর্তার পরামর্শ অনুযায়ী |
+| `routine_action_menu_title` | Routine options | রুটিনের বিকল্প |
+| `routine_paused_badge` | Paused | বিরতিতে |
+| `routine_edit_cta` | Edit routine | সম্পাদনা |
+| `routine_delete_cta` | Delete routine | মুছে ফেলুন |
 
 ## 14. Common Actions, Units & Validation (34)
 

@@ -9,6 +9,7 @@ import com.farmbook.app.domain.model.Batch
 import com.farmbook.app.domain.model.BatchHealthEvent
 import com.farmbook.app.domain.model.BatchStatus
 import com.farmbook.app.domain.model.BreedingEvent
+import com.farmbook.app.domain.model.CareRoutine
 import com.farmbook.app.domain.model.CropActivity
 import com.farmbook.app.domain.model.HealthEvent
 import com.farmbook.app.domain.model.InventoryBalance
@@ -24,7 +25,8 @@ enum class ReminderTarget {
     TODAY,
     PROJECT_HUB,
     INVENTORY,
-    APP_UPDATE
+    APP_UPDATE,
+    ROUTINES
 }
 
 data class ReminderNotice(
@@ -49,7 +51,9 @@ data class ReminderSnapshotInput(
     val poultryHealth: List<BatchHealthEvent> = emptyList(),
     val fishPonds: List<Pond> = emptyList(),
     val fishWaters: List<WaterQuality> = emptyList(),
-    val cropActivities: List<CropActivity> = emptyList()
+    val cropActivities: List<CropActivity> = emptyList(),
+    val careRoutines: List<CareRoutine> = emptyList(),
+    val nowMillis: Long = System.currentTimeMillis()
 )
 
 @Suppress("LongParameterList")
@@ -73,7 +77,8 @@ data class ReminderLabels(
     val lowStockTitle: (String) -> String = { "Low stock: $it" },
     val lowStockBody: (String, String) -> String = { qty, unit -> "Only $qty $unit left" },
     val dueTasksTitle: (Int, String) -> String = { _, countStr -> "$countStr farm task(s) due today" },
-    val dueTasksBody: String = "Tap to view today's checklist and alerts"
+    val dueTasksBody: String = "Tap to view today's checklist and alerts",
+    val routineDueTitle: (String) -> String = { "Routine due: $it" }
 )
 
 object ReminderEvaluator {
@@ -247,6 +252,24 @@ object ReminderEvaluator {
                     title = labels.dueTasksTitle(openDue, countStr),
                     body = labels.dueTasksBody,
                     target = ReminderTarget.TODAY
+                )
+            )
+        }
+        input.careRoutines.filter { CareRoutineEvaluator.isDueOrOverdue(it, input.nowMillis) }.forEach { routine ->
+            add(
+                ReminderNotice(
+                    key = "care_routine_${routine.id}",
+                    title = labels.routineDueTitle(routine.title),
+                    body = labels.scheduledOnBody(
+                        AppFormatter.formatDateMillis(
+                            routine.nextDueAtMillis,
+                            cfg,
+                            DateStyle.SHORT,
+                            includeTime = true
+                        )
+                    ),
+                    target = ReminderTarget.ROUTINES,
+                    projectId = routine.projectId
                 )
             )
         }

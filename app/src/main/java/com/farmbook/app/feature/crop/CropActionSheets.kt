@@ -51,6 +51,12 @@ import com.farmbook.app.feature.common.CROP_SEASON_PRESETS
 import com.farmbook.app.feature.common.labelRes
 import java.time.LocalDate
 
+private val PHI_ACTIVITY_TYPES = setOf(
+    CropActivityType.PESTICIDE,
+    CropActivityType.FUNGICIDE,
+    CropActivityType.HERBICIDE
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlotChipRow(plots: List<Plot>, selectedPlotId: String?, onSelect: (String) -> Unit) {
@@ -439,7 +445,7 @@ fun AddCropActivityBottomSheet(
                 cfg = cfg
             )
         }
-        if (type == CropActivityType.PESTICIDE || type == CropActivityType.HERBICIDE) {
+        if (type in PHI_ACTIVITY_TYPES) {
             PhiDaysInput(phiText = phiText, onPhiChange = { phiText = filterIntInput(it) }, cfg = cfg)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {

@@ -1,5 +1,6 @@
 package com.farmbook.app.data.repository
 
+import com.farmbook.app.domain.repository.CareRoutineRepository
 import com.farmbook.app.domain.repository.CowCareRepository
 import com.farmbook.app.domain.repository.CowRepository
 import com.farmbook.app.domain.repository.CropCareRepository
@@ -68,4 +69,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindUserPreferencesRepository(impl: DataStoreUserPreferencesRepository): UserPreferencesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCareRoutineRepository(impl: RoomCareRoutineRepository): CareRoutineRepository
 }

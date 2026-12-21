@@ -104,10 +104,14 @@ class SettingsAndOnboardingTest {
         }
         composeRule.onNode(hasText("হার: ৳১২০", substring = true)).assertIsDisplayed()
 
-        // Verify App Updates section renders in Bangla inside Settings
+        // Verify App Updates section renders in Bangla inside Settings (online check may show available release CTA)
         composeRule.onNodeWithTag("settings_list").performScrollToNode(hasText("অ্যাপ আপডেট"))
         composeRule.onNodeWithText("অ্যাপ আপডেট").assertIsDisplayed()
-        composeRule.onNodeWithText("আপডেট যাচাই করুন").assertIsDisplayed()
+        val updateActionMatcher = hasText("আপডেট যাচাই করুন") or
+            hasText("আপডেট যাচাই করা হচ্ছে") or
+            hasText("দেখুন", substring = true)
+        composeRule.onNodeWithTag("settings_list").performScrollToNode(updateActionMatcher)
+        composeRule.onNode(updateActionMatcher).assertIsDisplayed()
 
         // Restore defaults cleanly for subsequent tests
         composeRule.onNodeWithTag("settings_list").performScrollToNode(hasText("প্রদর্শিত মুদ্রা"))

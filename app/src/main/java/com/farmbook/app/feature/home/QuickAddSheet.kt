@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCard
 import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.icon.ProjectGlyph
 import com.farmbook.app.core.designsystem.theme.FarmTheme
+import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.module.QuickAction
 import com.farmbook.app.feature.cow.AddAnimalBottomSheet
@@ -60,6 +62,9 @@ import com.farmbook.app.feature.fish.AddWaterTestBottomSheet
 import com.farmbook.app.feature.poultry.FastDailyLogBottomSheet
 import com.farmbook.app.feature.poultry.LogEggsBottomSheet
 import com.farmbook.app.feature.poultry.SampleWeighBottomSheet
+import com.farmbook.app.feature.routines.RoutineDraft
+import com.farmbook.app.feature.routines.RoutineFormSheet
+import com.farmbook.app.feature.routines.categoriesForSector
 
 private enum class QuickAddMode(val titleRes: Int) {
     MENU(R.string.quick_add_title),
@@ -76,13 +81,15 @@ private enum class QuickAddMode(val titleRes: Int) {
     FISH_SAMPLE(R.string.qa_fish_sampling),
     FISH_FEED(R.string.qa_fish_feed),
     CROP_ACTIVITY(R.string.qa_crop_activity),
-    CROP_SCOUT(R.string.qa_crop_scouting)
+    CROP_SCOUT(R.string.qa_crop_scouting),
+    ROUTINE(R.string.routine_add_cta)
 }
 
 private val quickAddModeById = mapOf(
     "add_expense" to QuickAddMode.EXPENSE,
     "add_income" to QuickAddMode.INCOME,
     "add_task" to QuickAddMode.TASK,
+    "add_routine" to QuickAddMode.ROUTINE,
     "cow_weight" to QuickAddMode.COW_WEIGHT,
     "cow_milk" to QuickAddMode.COW_MILK,
     "cow_add" to QuickAddMode.COW_ADD,
@@ -120,6 +127,7 @@ fun QuickAddModalSheet(
     val fishFeedMsg = stringResource(R.string.fish_feed_saved)
     val cropActMsg = stringResource(R.string.crop_activity_saved)
     val cropScoutMsg = stringResource(R.string.crop_scouting_saved)
+    val routineSavedMsg = stringResource(R.string.routine_saved_msg)
 
     if (handleDirectModuleQuickAdd(
             mode = mode,
@@ -139,7 +147,8 @@ fun QuickAddModalSheet(
                 fishSampleMsg,
                 fishFeedMsg,
                 cropActMsg,
-                cropScoutMsg
+                cropScoutMsg,
+                routineSavedMsg
             )
         )
     ) {
@@ -262,6 +271,7 @@ private fun QuickAddActionGrid(actions: List<QuickAction>, onActionClick: (Quick
                             val icon = when (action.id) {
                                 "add_income" -> Icons.Rounded.Payments
                                 "add_task" -> Icons.Rounded.CheckCircleOutline
+                                "add_routine" -> Icons.Rounded.NotificationsActive
                                 else -> Icons.Rounded.AddCard
                             }
                             Icon(
@@ -542,6 +552,26 @@ private fun handleFishAndCropQuickAdd(
             preselectedCycleId = null,
             onDismiss = onDismiss,
             onSave = { sc -> viewModel.saveCropScouting(sc) { onFeedback(messages[10]) } }
+        )
+        true
+    }
+
+    QuickAddMode.ROUTINE -> {
+        val sector = state.activeProject?.type ?: ProjectModuleType.COW
+        RoutineFormSheet(
+            initialDraft = RoutineDraft(
+                sector = sector,
+                projectId = state.activeProject?.id,
+                category = categoriesForSector(sector).first()
+            ),
+            projects = state.projects,
+            onDismiss = onDismiss,
+            onSave = { draft ->
+                viewModel.saveCareRoutine(draft) {
+                    onFeedback(messages[11])
+                    onDismiss()
+                }
+            }
         )
         true
     }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,12 +53,18 @@ import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
 import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.component.OfflineChip
+import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.ProjectCard
+import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.component.SkeletonLoadingList
+import com.farmbook.app.core.designsystem.icon.ProjectGlyph
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+import com.farmbook.app.domain.formulas.CareRoutineEvaluator
+import com.farmbook.app.domain.model.CareRoutine
 import com.farmbook.app.domain.model.TaskItem
+import com.farmbook.app.feature.routines.labelRes
 import java.time.LocalDate
 import kotlin.math.max
 
@@ -66,11 +74,14 @@ fun TodayRoute(
     onCreateProjectClick: () -> Unit,
     onQuickAddClick: () -> Unit,
     onChecklistWorkersClick: () -> Unit,
+    onOpenRoutines: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: TodayViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = LocalFarmSnackbar.current
+    val resources = LocalResources.current
+    val cfg = FarmTheme.formatConfig
     val completedMsg = stringResource(R.string.today_task_completed)
     val undoLabel = stringResource(R.string.action_undo)
 
@@ -89,6 +100,21 @@ fun TodayRoute(
         },
         onQuickAddClick = onQuickAddClick,
         onChecklistWorkersClick = onChecklistWorkersClick,
+        onOpenRoutines = onOpenRoutines,
+        onCompleteRoutine = { routineId ->
+            viewModel.completeRoutine(routineId) { updated ->
+                val nextText = AppFormatter.formatDateMillis(
+                    updated?.nextDueAtMillis,
+                    cfg,
+                    DateStyle.SHORT,
+                    includeTime = true
+                )
+                snackbar?.show(
+                    resources.getString(R.string.routine_done_msg_fmt, nextText),
+                    FarmSnackbarTone.SUCCESS
+                )
+            }
+        },
         modifier = modifier
     )
 }
@@ -101,7 +127,9 @@ fun TodayScreen(
     onCompleteTask: (String) -> Unit,
     onQuickAddClick: () -> Unit,
     onChecklistWorkersClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenRoutines: () -> Unit = {},
+    onCompleteRoutine: (String) -> Unit = {}
 ) {
     val cfg = FarmTheme.formatConfig
     if (state.isLoading) {
@@ -183,6 +211,15 @@ fun TodayScreen(
                     modifier = Modifier.padding(horizontal = FarmTheme.spacing.screenPadding)
                 )
             }
+        }
+
+        item(key = "care_routines") {
+            CareRoutinesTodayCard(
+                routines = state.dueRoutines,
+                onCompleteRoutine = onCompleteRoutine,
+                onOpenRoutines = onOpenRoutines,
+                modifier = Modifier.padding(horizontal = FarmTheme.spacing.screenPadding)
+            )
         }
 
         item(key = "due_tasks") {
@@ -540,6 +577,87 @@ private fun InsightCard(projectName: String?, netMinor: Long?, modifier: Modifie
                 Text(text = body, style = FarmTheme.typography.body, color = FarmTheme.colors.ink)
             }
         }
+    }
+}
+
+@Composable
+private fun CareRoutinesTodayCard(
+    routines: List<CareRoutine>,
+    onCompleteRoutine: (String) -> Unit,
+    onOpenRoutines: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cfg = FarmTheme.formatConfig
+    val nowMillis = System.currentTimeMillis()
+    FarmCard(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.NotificationsActive,
+                contentDescription = null,
+                tint = FarmTheme.colors.brand
+            )
+            Text(
+                text = stringResource(R.string.routine_today_card_title),
+                style = FarmTheme.typography.sectionTitle,
+                color = FarmTheme.colors.ink,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        if (routines.isEmpty()) {
+            Text(
+                text = stringResource(R.string.routine_today_empty),
+                style = FarmTheme.typography.body,
+                color = FarmTheme.colors.inkMuted
+            )
+        } else {
+            routines.take(4).forEach { routine ->
+                val isOverdue = CareRoutineEvaluator.isDueOrOverdue(routine, nowMillis)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+                ) {
+                    ProjectGlyph(type = routine.sector, size = 20.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = routine.title,
+                            style = FarmTheme.typography.body,
+                            color = FarmTheme.colors.ink
+                        )
+                        val meta = "${stringResource(routine.category.labelRes())} · ${
+                            AppFormatter.formatDateMillis(
+                                routine.nextDueAtMillis,
+                                cfg,
+                                DateStyle.SHORT,
+                                includeTime = true
+                            )
+                        }"
+                        Text(
+                            text = meta,
+                            style = FarmTheme.typography.caption,
+                            color = if (isOverdue) FarmTheme.colors.warn else FarmTheme.colors.inkMuted
+                        )
+                    }
+                    PrimaryButton(
+                        text = stringResource(R.string.routine_mark_done_cta),
+                        onClick = { onCompleteRoutine(routine.id) }
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        SecondaryButton(
+            text = stringResource(R.string.routine_manage_cta),
+            onClick = onOpenRoutines,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

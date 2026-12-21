@@ -54,7 +54,8 @@ data class FishHubActions(
     val onOpenPondEvent: () -> Unit,
     val onOpenHarvest: () -> Unit,
     val onSelectWaterMetric: (WaterMetric) -> Unit,
-    val onOpenTable: (String, String, String?, List<ChartTableRow>) -> Unit
+    val onOpenTable: (String, String, String?, List<ChartTableRow>) -> Unit,
+    val onOpenRoutines: () -> Unit = {}
 )
 
 fun LazyListScope.fishHubTabItems(
@@ -258,12 +259,19 @@ private fun LazyListScope.fishGrowthItems(state: FishHubUiState, actions: FishHu
 
 private fun LazyListScope.fishFeedingItems(state: FishHubUiState, actions: FishHubActions) {
     item(key = "fish_feed_cta") {
-        PrimaryButton(
-            text = stringResource(R.string.fish_feed_add),
-            enabled = state.cycles.isNotEmpty(),
-            onClick = actions.onOpenFishFeed,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+            PrimaryButton(
+                text = stringResource(R.string.fish_feed_add),
+                enabled = state.cycles.isNotEmpty(),
+                onClick = actions.onOpenFishFeed,
+                modifier = Modifier.fillMaxWidth()
+            )
+            SecondaryButton(
+                text = stringResource(R.string.routine_hub_btn),
+                onClick = actions.onOpenRoutines,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
     items(state.feedLogs, key = { "ffl_${it.id}" }) { log ->
         val cfg = FarmTheme.formatConfig

@@ -8,6 +8,7 @@ import com.farmbook.app.R
 import com.farmbook.app.domain.formulas.ReminderEvaluator
 import com.farmbook.app.domain.formulas.ReminderLabels
 import com.farmbook.app.domain.formulas.ReminderSnapshotInput
+import com.farmbook.app.domain.repository.CareRoutineRepository
 import com.farmbook.app.domain.repository.FarmModuleRepositories
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.LabourInventoryRepository
@@ -24,7 +25,8 @@ class ReminderWorker @AssistedInject constructor(
     private val farmRepository: FarmRepository,
     private val labourInventoryRepository: LabourInventoryRepository,
     private val modules: FarmModuleRepositories,
-    private val preferencesRepository: UserPreferencesRepository
+    private val preferencesRepository: UserPreferencesRepository,
+    private val careRoutineRepository: CareRoutineRepository
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
@@ -45,6 +47,9 @@ class ReminderWorker @AssistedInject constructor(
         val fishPonds = projects.flatMap { modules.fish.observePonds(it.id).first() }
         val fishWaters = projects.flatMap { modules.fishCare.observeProjectWaterQualities(it.id).first() }
         val cropActs = projects.flatMap { modules.crop.observeProjectActivities(it.id).first() }
+        val careRoutines = careRoutineRepository.getActiveOnce()
+        val nowMillis = System.currentTimeMillis()
+        RoutineAlarmScheduler.syncNextAlarm(applicationContext, careRoutines, nowMillis)
 
         val isBangla = applicationContext.resources.configuration.locales[0]?.language == "bn"
         val fmtCfg = prefs.toFormatConfig(isBangla)
@@ -65,7 +70,9 @@ class ReminderWorker @AssistedInject constructor(
                 poultryHealth = poultryHealth,
                 fishPonds = fishPonds,
                 fishWaters = fishWaters,
-                cropActivities = cropActs
+                cropActivities = cropActs,
+                careRoutines = careRoutines,
+                nowMillis = nowMillis
             ),
             formatConfig = fmtCfg,
             labels = labels
@@ -106,7 +113,8 @@ class ReminderWorker @AssistedInject constructor(
             dueTasksTitle = { count, countStr ->
                 ctx.resources.getQuantityString(R.plurals.plural_tasks_due_today, count, countStr)
             },
-            dueTasksBody = ctx.getString(R.string.notif_due_tasks_body)
+            dueTasksBody = ctx.getString(R.string.notif_due_tasks_body),
+            routineDueTitle = { ctx.getString(R.string.routine_notif_due_title_fmt, it) }
         )
     }
 }

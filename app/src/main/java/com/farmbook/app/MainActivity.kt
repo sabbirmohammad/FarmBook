@@ -100,6 +100,7 @@ import com.farmbook.app.feature.poultry.BatchDetailRoute
 import com.farmbook.app.feature.projects.ProjectHubRoute
 import com.farmbook.app.feature.projects.ProjectsRoute
 import com.farmbook.app.feature.reports.ReportsRoute
+import com.farmbook.app.feature.routines.RoutinesRoute
 import com.farmbook.app.feature.settings.SettingsRoute
 import com.farmbook.app.feature.update.AppUpdateFlowHost
 import com.farmbook.app.feature.update.AppUpdateViewModel
@@ -332,7 +333,8 @@ private fun FarmBookShell(
                                 quickAddProjectId = null
                                 showQuickAdd = true
                             },
-                            onChecklistWorkersClick = { navigateTopLevel(navController, FarmBookRoute.Money(3)) }
+                            onChecklistWorkersClick = { navigateTopLevel(navController, FarmBookRoute.Money(3)) },
+                            onOpenRoutines = { navController.navigate(FarmBookRoute.Routines()) }
                         )
                     }
                     composable<FarmBookRoute.Projects> {
@@ -358,6 +360,9 @@ private fun FarmBookShell(
                             },
                             onPlotClick = { projId, plotId ->
                                 navController.navigate(FarmBookRoute.PlotDetail(projId, plotId))
+                            },
+                            onOpenRoutines = { sector, projId ->
+                                navController.navigate(FarmBookRoute.Routines(sector.name, projId))
                             }
                         )
                     }
@@ -396,7 +401,16 @@ private fun FarmBookShell(
                             onOpenInventory = { navigateTopLevel(navController, FarmBookRoute.Money(4)) },
                             onOpenBackup = { navController.navigate(FarmBookRoute.Backup) },
                             onOpenSettings = { navController.navigate(FarmBookRoute.Settings) },
-                            onOpenDesignGallery = { navController.navigate(FarmBookRoute.DesignGallery) }
+                            onOpenDesignGallery = { navController.navigate(FarmBookRoute.DesignGallery) },
+                            onOpenRoutines = { navController.navigate(FarmBookRoute.Routines()) }
+                        )
+                    }
+                    composable<FarmBookRoute.Routines> { entry ->
+                        val route = entry.toRoute<FarmBookRoute.Routines>()
+                        RoutinesRoute(
+                            initialSectorName = route.sectorName,
+                            initialProjectId = route.projectId,
+                            onBackClick = { navController.popBackStack() }
                         )
                     }
                     composable<FarmBookRoute.Reports> {
@@ -458,6 +472,8 @@ private fun HandleReminderDeepLink(
                 if (projId != null) navController.navigate(FarmBookRoute.ProjectHub(projId))
 
             ReminderTarget.INVENTORY.name -> navigateTopLevel(navController, FarmBookRoute.Money(4))
+
+            ReminderTarget.ROUTINES.name -> navController.navigate(FarmBookRoute.Routines(projectId = projId))
 
             ReminderTarget.APP_UPDATE.name -> onOpenAppUpdates()
 

@@ -66,7 +66,8 @@ data class CowHubActions(
     val onUpdateFilters: (String, AnimalMode?, HerdSortOption) -> Unit,
     val onMilkPeriodSelected: (ChartPeriod) -> Unit,
     val onOpenMilkTable: (List<ChartTableRow>) -> Unit,
-    val onOpenMoneyTable: (List<ChartTableRow>) -> Unit
+    val onOpenMoneyTable: (List<ChartTableRow>) -> Unit,
+    val onOpenRoutines: () -> Unit = {}
 )
 
 fun LazyListScope.cowHubTabItems(
@@ -493,6 +494,11 @@ private fun LazyListScope.cowHealthItems(state: CowHubUiState, actions: CowHubAc
                 onClick = actions.onOpenAddHealth,
                 modifier = Modifier.fillMaxWidth()
             )
+            SecondaryButton(
+                text = stringResource(R.string.routine_hub_btn),
+                onClick = actions.onOpenRoutines,
+                modifier = Modifier.fillMaxWidth()
+            )
             Text(
                 text = stringResource(R.string.cow_health_disclaimer),
                 style = FarmTheme.typography.caption,
@@ -586,6 +592,11 @@ private fun LazyListScope.cowFeedItems(state: CowHubUiState, actions: CowHubActi
             PrimaryButton(
                 text = stringResource(R.string.cow_feed_add),
                 onClick = actions.onOpenAddFeed,
+                modifier = Modifier.fillMaxWidth()
+            )
+            SecondaryButton(
+                text = stringResource(R.string.routine_hub_btn),
+                onClick = actions.onOpenRoutines,
                 modifier = Modifier.fillMaxWidth()
             )
         }

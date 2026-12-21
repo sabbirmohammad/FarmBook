@@ -6,6 +6,8 @@ import com.farmbook.app.domain.model.AnimalMode
 import com.farmbook.app.domain.model.Batch
 import com.farmbook.app.domain.model.BreedingEvent
 import com.farmbook.app.domain.model.BreedingEventType
+import com.farmbook.app.domain.model.CareRoutine
+import com.farmbook.app.domain.model.CareRoutineCategory
 import com.farmbook.app.domain.model.CropActivity
 import com.farmbook.app.domain.model.CropActivityType
 import com.farmbook.app.domain.model.InventoryBalance
@@ -14,8 +16,10 @@ import com.farmbook.app.domain.model.InventoryItem
 import com.farmbook.app.domain.model.Pond
 import com.farmbook.app.domain.model.PoultryBatchType
 import com.farmbook.app.domain.model.Project
+import com.farmbook.app.domain.model.RoutineIntervalUnit
 import com.farmbook.app.domain.model.WaterQuality
 import java.time.LocalDate
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -108,5 +112,63 @@ class ReminderEvaluatorTest {
         assertTrue(notices.any { it.key == "water_alert_pond1" })
         assertTrue(notices.any { it.key.startsWith("phi_ends_") })
         assertTrue(notices.any { it.key == "low_stock_i1" })
+    }
+
+    @Test
+    fun `evaluateReminders emits routine alerts for active due cow and crop routines`() {
+        val nowMillis = 1_780_000_000_000L
+        val cowProj = Project(
+            id = "p-cow",
+            farmId = "f1",
+            type = ProjectModuleType.COW,
+            name = "Dairy Barn",
+            startDate = today
+        )
+        val cropProj = Project(
+            id = "p-crop",
+            farmId = "f1",
+            type = ProjectModuleType.CROP,
+            name = "Boro Field",
+            startDate = today
+        )
+        val dueVaccine = CareRoutine(
+            id = "r1",
+            projectId = "p-cow",
+            sector = ProjectModuleType.COW,
+            category = CareRoutineCategory.VACCINE,
+            title = "FMD Vaccine",
+            doseOrQty = "2 ml",
+            intervalAmount = 6,
+            intervalUnit = RoutineIntervalUnit.MONTHS,
+            nextDueAtMillis = nowMillis - 60_000L,
+            active = true
+        )
+        val futureSpray = CareRoutine(
+            id = "r2",
+            projectId = "p-crop",
+            sector = ProjectModuleType.CROP,
+            category = CareRoutineCategory.CROP_MEDICINE,
+            title = "Blast Spray",
+            intervalAmount = 10,
+            intervalUnit = RoutineIntervalUnit.DAYS,
+            nextDueAtMillis = nowMillis + 86_400_000L,
+            active = true
+        )
+
+        val notices = ReminderEvaluator.evaluateReminders(
+            ReminderSnapshotInput(
+                today = today,
+                weighIntervalDays = 14,
+                projects = listOf(cowProj, cropProj),
+                careRoutines = listOf(dueVaccine, futureSpray),
+                nowMillis = nowMillis
+            )
+        )
+
+        val routineNotice = notices.firstOrNull { it.key == "care_routine_r1" }
+        assertTrue(routineNotice != null)
+        assertEquals(ReminderTarget.ROUTINES, routineNotice?.target)
+        assertEquals("p-cow", routineNotice?.projectId)
+        assertTrue(notices.none { it.key == "care_routine_r2" })
     }
 }

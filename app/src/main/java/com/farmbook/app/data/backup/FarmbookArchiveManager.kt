@@ -237,6 +237,7 @@ class FarmbookArchiveManager @Inject constructor(
                         if (oldVersion < 3 && newVersion >= 3) DatabaseMigrations.MIGRATION_2_3.migrate(db)
                         if (oldVersion < 4 && newVersion >= 4) DatabaseMigrations.MIGRATION_3_4.migrate(db)
                         if (oldVersion < 5 && newVersion >= 5) DatabaseMigrations.MIGRATION_4_5.migrate(db)
+                        if (oldVersion < 6 && newVersion >= 6) DatabaseMigrations.MIGRATION_5_6.migrate(db)
                     }
                 }
             )

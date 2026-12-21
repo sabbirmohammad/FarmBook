@@ -101,6 +101,7 @@ fun CropActivityType.labelRes(): Int = when (this) {
     CropActivityType.IRRIGATION -> R.string.crop_type_irrigation
     CropActivityType.FERTILIZER -> R.string.crop_type_fertilizer
     CropActivityType.PESTICIDE -> R.string.crop_type_pesticide
+    CropActivityType.FUNGICIDE -> R.string.crop_type_fungicide
     CropActivityType.HERBICIDE -> R.string.crop_type_herbicide
     CropActivityType.WEEDING -> R.string.crop_type_weeding
     CropActivityType.PRUNING -> R.string.crop_type_pruning

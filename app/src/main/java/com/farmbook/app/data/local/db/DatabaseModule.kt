@@ -3,6 +3,7 @@ package com.farmbook.app.data.local.db
 import android.content.Context
 import androidx.room.Room
 import com.farmbook.app.data.local.dao.AnimalDao
+import com.farmbook.app.data.local.dao.CareRoutineDao
 import com.farmbook.app.data.local.dao.CowEventDao
 import com.farmbook.app.data.local.dao.CropCareDao
 import com.farmbook.app.data.local.dao.CropDao
@@ -37,7 +38,8 @@ object DatabaseModule {
             DatabaseMigrations.MIGRATION_1_2,
             DatabaseMigrations.MIGRATION_2_3,
             DatabaseMigrations.MIGRATION_3_4,
-            DatabaseMigrations.MIGRATION_4_5
+            DatabaseMigrations.MIGRATION_4_5,
+            DatabaseMigrations.MIGRATION_5_6
         )
         .build()
 
@@ -66,4 +68,6 @@ object DatabaseModule {
     @Provides fun provideCropDao(db: FarmBookDatabase): CropDao = db.cropDao()
 
     @Provides fun provideCropCareDao(db: FarmBookDatabase): CropCareDao = db.cropCareDao()
+
+    @Provides fun provideCareRoutineDao(db: FarmBookDatabase): CareRoutineDao = db.careRoutineDao()
 }

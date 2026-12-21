@@ -5,6 +5,8 @@ import com.farmbook.app.core.common.units.EggUnit
 import com.farmbook.app.core.common.units.FeedUnit
 import com.farmbook.app.core.common.units.WeightUnit
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -110,5 +112,28 @@ class AppFormatterTest {
         assertEquals("১.০ বিঘা", AppFormatter.formatArea(33.0 * 40.468564224, AreaUnit.BIGHA, customCfg))
         assertEquals("২ ট্রে", AppFormatter.formatEggs(60, EggUnit.TRAY, customCfg))
         assertEquals("১.৫ বস্তা", AppFormatter.formatFeed(75.0, FeedUnit.BAG, customCfg))
+    }
+
+    @Test
+    fun timeAndDateTimeMillisFormatInEnglishAndBangla() {
+        assertEquals("8:05 AM", AppFormatter.formatTime(8, 5, enAscii))
+        assertEquals("সকাল ৮:০৫", AppFormatter.formatTime(8, 5, bnBengali))
+        assertEquals("সকাল 8:05", AppFormatter.formatTime(8, 5, bnAscii))
+        assertEquals("1:30 PM", AppFormatter.formatTime(13, 30, enAscii))
+        assertEquals("দুপুর ১:৩০", AppFormatter.formatTime(13, 30, bnBengali))
+
+        val millis = LocalDateTime.of(2026, 12, 17, 7, 30)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+        assertEquals(
+            "17 Dec · 7:30 AM",
+            AppFormatter.formatDateMillis(millis, enAscii, DateStyle.SHORT, includeTime = true)
+        )
+        assertEquals(
+            "১৭ ডিসেম্বর · সকাল ৭:৩০",
+            AppFormatter.formatDateMillis(millis, bnBengali, DateStyle.SHORT, includeTime = true)
+        )
+        assertEquals("—", AppFormatter.formatDateMillis(null, bnBengali, DateStyle.SHORT, includeTime = true))
     }
 }

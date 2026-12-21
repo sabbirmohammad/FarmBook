@@ -171,10 +171,41 @@ object AppFormatter {
         return BanglaCalendarAndDigits.localizeDigits(raw, config.useBengaliDigits)
     }
 
-    fun formatDateMillis(epochMillis: Long?, config: FormatConfig, style: DateStyle = DateStyle.MEDIUM): String {
+    fun formatDateMillis(
+        epochMillis: Long?,
+        config: FormatConfig,
+        style: DateStyle = DateStyle.MEDIUM,
+        includeTime: Boolean = false
+    ): String {
         if (epochMillis == null) return EM_DASH
-        val date = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-        return formatDate(date, config, style)
+        val zdt = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())
+        val dateStr = formatDate(zdt.toLocalDate(), config, style)
+        return if (includeTime) "$dateStr · ${formatTime(zdt.hour, zdt.minute, config)}" else dateStr
+    }
+
+    fun formatTime(hour: Int, minute: Int, config: FormatConfig): String {
+        val h = hour.coerceIn(0, 23)
+        val m = minute.coerceIn(0, 59)
+        val h12 = when {
+            h == 0 -> 12
+            h > 12 -> h - 12
+            else -> h
+        }
+        val minPadded = m.toString().padStart(2, '0')
+        val clock = "$h12:$minPadded"
+        val formatted = if (config.isBangla) {
+            val bela = when (h) {
+                in 4..11 -> "সকাল"
+                in 12..15 -> "দুপুর"
+                in 16..18 -> "বিকাল"
+                else -> "রাত"
+            }
+            "$bela $clock"
+        } else {
+            val amPm = if (h < 12) "AM" else "PM"
+            "$clock $amPm"
+        }
+        return BanglaCalendarAndDigits.localizeDigits(formatted, config.useBengaliDigits)
     }
 
     fun formatWeight(kg: Double?, unit: WeightUnit, config: FormatConfig, unitLabel: String? = null): String {

@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.farmbook.app.data.local.dao.AnimalDao
+import com.farmbook.app.data.local.dao.CareRoutineDao
 import com.farmbook.app.data.local.dao.CowEventDao
 import com.farmbook.app.data.local.dao.CropCareDao
 import com.farmbook.app.data.local.dao.CropDao
@@ -26,6 +27,7 @@ import com.farmbook.app.data.local.entity.BatchHealthEventEntity
 import com.farmbook.app.data.local.entity.BatchWeighingEntity
 import com.farmbook.app.data.local.entity.BreedingEventEntity
 import com.farmbook.app.data.local.entity.CapitalAssetEntity
+import com.farmbook.app.data.local.entity.CareRoutineEntity
 import com.farmbook.app.data.local.entity.CategoryEntity
 import com.farmbook.app.data.local.entity.CropActivityEntity
 import com.farmbook.app.data.local.entity.CropCycleEntity
@@ -104,9 +106,10 @@ import com.farmbook.app.data.local.entity.WorkerEntity
         ScoutingEntity::class,
         RainfallEntity::class,
         SoilTestEntity::class,
-        CropHarvestEntity::class
+        CropHarvestEntity::class,
+        CareRoutineEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(
@@ -131,9 +134,10 @@ abstract class FarmBookDatabase : RoomDatabase() {
     abstract fun fishCareDao(): FishCareDao
     abstract fun cropDao(): CropDao
     abstract fun cropCareDao(): CropCareDao
+    abstract fun careRoutineDao(): CareRoutineDao
 
     companion object {
         const val DB_NAME = "farmbook.db"
-        const val SCHEMA_VERSION = 5
+        const val SCHEMA_VERSION = 6
     }
 }

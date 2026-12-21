@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.farmbook.app.core.designsystem.component.DeltaDirection
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+import com.farmbook.app.domain.formulas.CareRoutineEvaluator
+import com.farmbook.app.domain.model.CareRoutine
 import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.ProjectStatus
 import com.farmbook.app.domain.model.TaskItem
 import com.farmbook.app.domain.model.TaskStatus
+import com.farmbook.app.domain.repository.CareRoutineRepository
 import com.farmbook.app.domain.repository.CowCareRepository
 import com.farmbook.app.domain.repository.CowRepository
 import com.farmbook.app.domain.repository.FarmRepository
@@ -67,6 +70,7 @@ data class TodayUiState(
     val prevMonthNetProfitMinor: Long = 0L,
     val projects: List<TodayProjectSummary> = emptyList(),
     val dueTasks: List<TaskItem> = emptyList(),
+    val dueRoutines: List<CareRoutine> = emptyList(),
     val alerts: List<TodayAlert> = emptyList(),
     val topInsightProjectName: String? = null,
     val topInsightNetMinor: Long? = null,
@@ -81,6 +85,7 @@ class TodayViewModel @Inject constructor(
     private val labourInventoryRepository: LabourInventoryRepository,
     private val cowRepository: CowRepository,
     private val cowCareRepository: CowCareRepository,
+    private val careRoutineRepository: CareRoutineRepository,
     preferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
@@ -152,13 +157,34 @@ class TodayViewModel @Inject constructor(
         stockAlerts + cowAlerts
     }
 
+    private data class TodayPrimaryInputs(
+        val farm: com.farmbook.app.domain.model.Farm?,
+        val projects: List<com.farmbook.app.domain.model.Project>,
+        val entries: List<LedgerEntry>
+    )
+
     val uiState: StateFlow<TodayUiState> = combine(
-        farmRepository.observePrimaryFarm(),
-        farmRepository.observeAllProjects(),
-        financeRepository.observeAllEntries(),
-        farmRepository.observeAllTasks(),
-        allAlertsFlow
-    ) { farm, projects, entries, tasks, alerts ->
+        combine(
+            farmRepository.observePrimaryFarm(),
+            farmRepository.observeAllProjects(),
+            financeRepository.observeAllEntries()
+        ) { farm, projects, entries -> TodayPrimaryInputs(farm, projects, entries) },
+        combine(
+            farmRepository.observeAllTasks(),
+            allAlertsFlow,
+            careRoutineRepository.observeAll()
+        ) { tasks, alerts, routines -> Triple(tasks, alerts, routines) }
+    ) { primary, secondary ->
+        val (farm, projects, entries) = primary
+        val (tasks, alerts, routines) = secondary
+        val nowMillis = System.currentTimeMillis()
+        val dueSoonCutoff = nowMillis + 24L * 3_600_000L
+        val dueRoutines = routines
+            .filter {
+                it.active &&
+                    (CareRoutineEvaluator.isDueOrOverdue(it, nowMillis) || it.nextDueAtMillis <= dueSoonCutoff)
+            }
+            .sortedBy { it.nextDueAtMillis }
         val thisMonth = YearMonth.from(today)
         val lastMonth = thisMonth.minusMonths(1)
         val thisMonthEntries = entries.filter { YearMonth.from(it.date) == thisMonth }
@@ -221,6 +247,7 @@ class TodayViewModel @Inject constructor(
             prevMonthNetProfitMinor = prevNet,
             projects = projectSummaries,
             dueTasks = dueTasks,
+            dueRoutines = dueRoutines,
             alerts = alerts,
             topInsightProjectName = topProj?.name?.takeIf { thisMonthEntries.isNotEmpty() },
             topInsightNetMinor = topProj?.netProfitMinor?.takeIf { thisMonthEntries.isNotEmpty() },
@@ -241,6 +268,13 @@ class TodayViewModel @Inject constructor(
     fun reopenTask(taskId: String) {
         viewModelScope.launch {
             farmRepository.updateTaskStatus(taskId, TaskStatus.PENDING)
+        }
+    }
+
+    fun completeRoutine(routineId: String, onDone: (CareRoutine?) -> Unit = {}) {
+        viewModelScope.launch {
+            val updated = careRoutineRepository.markCompleted(routineId, System.currentTimeMillis())
+            onDone(updated)
         }
     }
 

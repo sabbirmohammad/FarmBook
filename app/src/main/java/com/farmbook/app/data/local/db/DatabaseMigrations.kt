@@ -367,6 +367,32 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `care_routines` (`id` TEXT NOT NULL, `projectId` TEXT, " +
+                    "`sector` TEXT NOT NULL, `targetUnitId` TEXT, `targetUnitLabel` TEXT, " +
+                    "`category` TEXT NOT NULL, `title` TEXT NOT NULL, `doseOrQty` TEXT, " +
+                    "`doctorOrAdvisor` TEXT, `startDateEpochDay` INTEGER NOT NULL, " +
+                    "`intervalAmount` INTEGER NOT NULL, `intervalUnit` TEXT NOT NULL, " +
+                    "`reminderHour` INTEGER NOT NULL, `reminderMinute` INTEGER NOT NULL, " +
+                    "`extraTimesCsv` TEXT, `nextDueAtMillis` INTEGER NOT NULL, " +
+                    "`lastCompletedAtMillis` INTEGER, `lastNotifiedAtMillis` INTEGER, " +
+                    "`active` INTEGER NOT NULL, `note` TEXT, `createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, `syncState` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`id`))"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_care_routines_projectId` ON `care_routines` (`projectId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_care_routines_sector` ON `care_routines` (`sector`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_care_routines_active` ON `care_routines` (`active`)")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_care_routines_nextDueAtMillis` " +
+                    "ON `care_routines` (`nextDueAtMillis`)"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_care_routines_deletedAt` ON `care_routines` (`deletedAt`)")
+        }
+    }
+
     private val MONEY_AUDIT_TABLES = listOf(
         "projects",
         "ledger_entries",

@@ -13,6 +13,7 @@ import com.farmbook.app.domain.model.AttendanceStatus
 import com.farmbook.app.domain.model.BatchHealthEventType
 import com.farmbook.app.domain.model.BatchStatus
 import com.farmbook.app.domain.model.BreedingEventType
+import com.farmbook.app.domain.model.CareRoutineCategory
 import com.farmbook.app.domain.model.CropActivityType
 import com.farmbook.app.domain.model.CropCycleStatus
 import com.farmbook.app.domain.model.CropStage
@@ -26,6 +27,7 @@ import com.farmbook.app.domain.model.PondCycleStatus
 import com.farmbook.app.domain.model.PondEventType
 import com.farmbook.app.domain.model.PoultryBatchType
 import com.farmbook.app.domain.model.ProjectStatus
+import com.farmbook.app.domain.model.RoutineIntervalUnit
 import com.farmbook.app.domain.model.ScoutingKind
 import com.farmbook.app.domain.model.StockReason
 import com.farmbook.app.domain.model.SyncState
@@ -182,4 +184,12 @@ class CropConverters {
     @TypeConverter fun fromScoutingKind(v: ScoutingKind): String = v.name
 
     @TypeConverter fun toScoutingKind(v: String): ScoutingKind = ScoutingKind.valueOf(v)
+
+    @TypeConverter fun fromCareRoutineCategory(v: CareRoutineCategory): String = v.name
+
+    @TypeConverter fun toCareRoutineCategory(v: String): CareRoutineCategory = CareRoutineCategory.valueOf(v)
+
+    @TypeConverter fun fromRoutineIntervalUnit(v: RoutineIntervalUnit): String = v.name
+
+    @TypeConverter fun toRoutineIntervalUnit(v: String): RoutineIntervalUnit = RoutineIntervalUnit.valueOf(v)
 }
