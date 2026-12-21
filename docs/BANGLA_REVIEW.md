@@ -1,7 +1,7 @@
 # FarmBook Bangla String Review (`BANGLA_REVIEW.md`)
 
 Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/values-bn/strings.xml`.
-- Total `<string>` keys reviewed: **1188** (English: **1188**, Bangla: **1188**)
+- Total `<string>` keys reviewed: **1206** (English: **1206**, Bangla: **1206**)
 - Total `<plurals>` keys reviewed: **5** (English: **5**, Bangla: **5**)
 - Format placeholder mismatches: **0**
 
@@ -1230,6 +1230,29 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `routine_paused_badge` | Paused | বিরতিতে |
 | `routine_edit_cta` | Edit routine | সম্পাদনা |
 | `routine_delete_cta` | Delete routine | মুছে ফেলুন |
+
+## 13c. Compact Filter Bar & Routine Redesign (18)
+
+| Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
+|---|---|---|
+| `filter_reset_cta` | Reset | রিসেট |
+| `filter_project_fmt` | Project: %1$s | প্রকল্প: %1$s |
+| `filter_type_fmt` | Type: %1$s | ধরন: %1$s |
+| `filter_period_fmt` | Period: %1$s | সময়কাল: %1$s |
+| `money_select_project_title` | Filter by project | প্রকল্প বাছাই করুন |
+| `money_select_kind_title` | Filter by type | লেনদেনের ধরন বাছাই |
+| `money_select_period_title` | Select time period | সময়কাল বাছাই করুন |
+| `money_entries_count_fmt` | %1$s entries | %1$sটি হিসাব |
+| `money_clear_search_cd` | Clear search | সার্চ মুছুন |
+| `routine_select_sector_title` | Filter by sector | সেক্টর বাছাই করুন |
+| `routine_select_category_title` | Filter by routine type | রুটিনের ধরন বাছাই |
+| `routine_all_categories` | All types | সব ধরন |
+| `routine_due_only_chip` | Due only | শুধু বাকি |
+| `routine_templates_btn` | Templates | টেমপ্লেট |
+| `routine_templates_sheet_title` | Quick care templates | দ্রুত পরিচর্যা টেমপ্লেট |
+| `routine_templates_sheet_subtitle` | Tap any template to customize dose, frequency & alarm times | ডোজ, বিরতি ও অ্যালার্ম সাজাতে যেকোনো টেমপ্লেটে ট্যাপ করুন |
+| `routine_due_count_label` | Due now | এখন বাকি |
+| `routine_active_count_label` | Active routines | সক্রিয় রুটিন |
 
 ## 14. Common Actions, Units & Validation (34)
 

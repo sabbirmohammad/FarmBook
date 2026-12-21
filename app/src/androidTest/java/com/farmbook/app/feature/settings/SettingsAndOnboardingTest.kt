@@ -60,6 +60,9 @@ class SettingsAndOnboardingTest {
             .performTextReplacement("১২০")
         composeRule.onNodeWithText("Save rate").performClick()
 
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("Rate: ৳120", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNode(hasText("Rate: ৳120", substring = true)).assertIsDisplayed()
 
         // Edit 1 maund weight with Bengali digits "৪২"
@@ -69,6 +72,9 @@ class SettingsAndOnboardingTest {
             .onLast()
             .performTextReplacement("৪২")
         composeRule.onNodeWithText("Apply").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("42").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onAllNodesWithText("42").onLast().assertIsDisplayed()
 
         // Switch app language live to Bangla -> verify Settings title turns into "সেটিংস"

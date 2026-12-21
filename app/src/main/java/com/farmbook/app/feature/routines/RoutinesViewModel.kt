@@ -64,6 +64,8 @@ private fun doseOrAdvisorOrBlank(value: String?): String = value.orEmpty()
 data class RoutinesUiState(
     val isLoading: Boolean = true,
     val selectedSectorFilter: ProjectModuleType? = null,
+    val selectedCategoryFilter: CareRoutineCategory? = null,
+    val dueOnlyFilter: Boolean = false,
     val selectedProjectIdFilter: String? = null,
     val projects: List<Project> = emptyList(),
     val dueRoutines: List<CareRoutine> = emptyList(),
@@ -72,6 +74,13 @@ data class RoutinesUiState(
     val activeCount: Int = 0,
     val dueCount: Int = 0,
     val canScheduleExactAlarms: Boolean = true
+)
+
+private data class RoutineFilterSpec(
+    val sector: ProjectModuleType?,
+    val projectId: String?,
+    val category: CareRoutineCategory?,
+    val dueOnly: Boolean
 )
 
 @HiltViewModel
@@ -83,31 +92,48 @@ class RoutinesViewModel @Inject constructor(
 
     private val sectorFilter = MutableStateFlow<ProjectModuleType?>(null)
     private val projectIdFilter = MutableStateFlow<String?>(null)
+    private val categoryFilter = MutableStateFlow<CareRoutineCategory?>(null)
+    private val dueOnlyFilter = MutableStateFlow(false)
     private val exactAlarmPermitted = MutableStateFlow(RoutineAlarmScheduler.canScheduleExactAlarms(context))
     private var appliedInitialRouteKey: String? = null
+
+    private val filterSpecFlow = combine(
+        sectorFilter,
+        projectIdFilter,
+        categoryFilter,
+        dueOnlyFilter
+    ) { sector, projId, category, dueOnly ->
+        RoutineFilterSpec(sector, projId, category, dueOnly)
+    }
 
     val uiState: StateFlow<RoutinesUiState> = combine(
         careRoutineRepository.observeAll(),
         farmRepository.observeAllProjects(),
-        sectorFilter,
-        projectIdFilter,
+        filterSpecFlow,
         exactAlarmPermitted
-    ) { routines, projects, sector, projId, exactAllowed ->
+    ) { routines, projects, filters, exactAllowed ->
         val nowMillis = System.currentTimeMillis()
         val filtered = routines.filter { routine ->
-            (sector == null || routine.sector == sector) &&
-                (projId == null || routine.projectId == null || routine.projectId == projId)
+            (filters.sector == null || routine.sector == filters.sector) &&
+                (filters.projectId == null || routine.projectId == null || routine.projectId == filters.projectId) &&
+                (filters.category == null || routine.category == filters.category)
         }
         val due = filtered.filter { CareRoutineEvaluator.isDueOrOverdue(it, nowMillis) }
             .sortedBy { it.nextDueAtMillis }
         val dueIds = due.map { it.id }.toSet()
-        val upcoming = filtered.filter { it.id !in dueIds }
-            .sortedWith(compareByDescending<CareRoutine> { it.active }.thenBy { it.nextDueAtMillis })
+        val upcoming = if (filters.dueOnly) {
+            emptyList()
+        } else {
+            filtered.filter { it.id !in dueIds }
+                .sortedWith(compareByDescending<CareRoutine> { it.active }.thenBy { it.nextDueAtMillis })
+        }
 
         RoutinesUiState(
             isLoading = false,
-            selectedSectorFilter = sector,
-            selectedProjectIdFilter = projId,
+            selectedSectorFilter = filters.sector,
+            selectedCategoryFilter = filters.category,
+            dueOnlyFilter = filters.dueOnly,
+            selectedProjectIdFilter = filters.projectId,
             projects = projects,
             dueRoutines = due,
             upcomingRoutines = upcoming,
@@ -138,6 +164,25 @@ class RoutinesViewModel @Inject constructor(
     fun setSectorFilter(sector: ProjectModuleType?) {
         sectorFilter.value = sector
         projectIdFilter.value = null
+        val currentCat = categoryFilter.value
+        if (sector != null && currentCat != null && currentCat !in categoriesForSector(sector)) {
+            categoryFilter.value = null
+        }
+    }
+
+    fun setCategoryFilter(category: CareRoutineCategory?) {
+        categoryFilter.value = category
+    }
+
+    fun setDueOnlyFilter(dueOnly: Boolean) {
+        dueOnlyFilter.value = dueOnly
+    }
+
+    fun clearFilters() {
+        sectorFilter.value = null
+        projectIdFilter.value = null
+        categoryFilter.value = null
+        dueOnlyFilter.value = false
     }
 
     fun refreshExactAlarmPermission() {

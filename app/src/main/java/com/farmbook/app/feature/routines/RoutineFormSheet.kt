@@ -1,24 +1,39 @@
 package com.farmbook.app.feature.routines
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedCard
@@ -40,10 +55,13 @@ import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.common.format.DateStyle
 import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.format.filterIntInput
+import com.farmbook.app.core.designsystem.component.ChoiceOption
+import com.farmbook.app.core.designsystem.component.ChoiceSheet
 import com.farmbook.app.core.designsystem.component.DatePickerSheet
 import com.farmbook.app.core.designsystem.component.FarmSheet
 import com.farmbook.app.core.designsystem.component.FarmSheetDetent
 import com.farmbook.app.core.designsystem.component.TimePickerSheet
+import com.farmbook.app.core.designsystem.icon.ProjectGlyph
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.model.CareRoutineCategory
@@ -52,6 +70,12 @@ import com.farmbook.app.domain.model.RoutineIntervalUnit
 import java.time.LocalDate
 
 private const val MAX_DAILY_TIME_SLOTS = 6
+
+private enum class RoutineFormPicker {
+    NONE,
+    CATEGORY,
+    PROJECT
+}
 
 @Composable
 fun RoutineFormSheet(
@@ -77,6 +101,7 @@ fun RoutineFormSheet(
     }
     var note by remember(initialDraft) { mutableStateOf(initialDraft.note) }
 
+    var activePicker by remember { mutableStateOf(RoutineFormPicker.NONE) }
     var showDatePicker by remember { mutableStateOf(false) }
     var editingTimeIndex by remember { mutableStateOf<Int?>(null) }
     var addingNewTime by remember { mutableStateOf(false) }
@@ -88,6 +113,7 @@ fun RoutineFormSheet(
         val base = categoriesForSector(sector)
         if (category in base) base else base + category
     }
+    val selectedProjectName = sectorProjects.firstOrNull { it.id == projectId }?.name
 
     FarmSheet(
         title = stringResource(
@@ -119,7 +145,7 @@ fun RoutineFormSheet(
         onDismissRequest = onDismiss
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)) {
-            RoutineSectorSelector(
+            RoutineSectorStrip(
                 selectedSector = sector,
                 onSelect = { mod ->
                     sector = mod
@@ -130,16 +156,18 @@ fun RoutineFormSheet(
                     if (category !in modCats) category = modCats.first()
                 }
             )
-            RoutineCategorySelector(
-                categories = availableCategories,
-                selectedCategory = category,
-                onSelect = { category = it }
+            RoutinePickerFieldRow(
+                label = stringResource(R.string.routine_field_category),
+                value = stringResource(category.labelRes()),
+                icon = Icons.Rounded.Category,
+                onClick = { activePicker = RoutineFormPicker.CATEGORY }
             )
             if (sectorProjects.isNotEmpty()) {
-                RoutineProjectSelector(
-                    projects = sectorProjects,
-                    selectedProjectId = projectId,
-                    onSelect = { projectId = it }
+                RoutinePickerFieldRow(
+                    label = stringResource(R.string.routine_field_project),
+                    value = selectedProjectName ?: stringResource(R.string.routine_project_all),
+                    icon = Icons.Rounded.Folder,
+                    onClick = { activePicker = RoutineFormPicker.PROJECT }
                 )
             }
             OutlinedTextField(
@@ -205,6 +233,17 @@ fun RoutineFormSheet(
         }
     }
 
+    RoutineFormChoicePickers(
+        activePicker = activePicker,
+        availableCategories = availableCategories,
+        selectedCategory = category,
+        sectorProjects = sectorProjects,
+        selectedProjectId = projectId,
+        onSelectCategory = { category = it },
+        onSelectProject = { projectId = it },
+        onDismiss = { activePicker = RoutineFormPicker.NONE }
+    )
+
     RoutineFormPickersHost(
         showDatePicker = showDatePicker,
         startDate = startDate,
@@ -238,83 +277,71 @@ private fun RoutineSectionLabel(text: String) {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RoutineSectorSelector(selectedSector: ProjectModuleType, onSelect: (ProjectModuleType) -> Unit) {
+private fun RoutineSectorStrip(selectedSector: ProjectModuleType, onSelect: (ProjectModuleType) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
         RoutineSectionLabel(stringResource(R.string.routine_field_sector))
-        FlowRow(
+        LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
         ) {
-            ProjectModuleType.entries.forEach { mod ->
+            items(ProjectModuleType.entries, key = { it.name }) { mod ->
+                val accent = FarmTheme.projectAccent(mod)
                 FilterChip(
                     selected = mod == selectedSector,
                     onClick = { onSelect(mod) },
+                    leadingIcon = { ProjectGlyph(type = mod, size = 16.dp) },
                     label = { Text(stringResource(mod.sectorLabelRes())) },
-                    border = BorderStroke(FarmTheme.spacing.hairline, FarmTheme.colors.line)
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = accent.accentSoft,
+                        selectedLabelColor = accent.accentStrong
+                    ),
+                    border = BorderStroke(
+                        FarmTheme.spacing.hairline,
+                        if (mod == selectedSector) accent.accent else FarmTheme.colors.line
+                    )
                 )
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RoutineCategorySelector(
-    categories: List<CareRoutineCategory>,
-    selectedCategory: CareRoutineCategory,
-    onSelect: (CareRoutineCategory) -> Unit
+private fun RoutinePickerFieldRow(
+    label: String,
+    value: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-        RoutineSectionLabel(stringResource(R.string.routine_field_category))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = FarmTheme.spacing.minTouchTarget)
+            .clickable(role = Role.Button, onClick = onClick),
+        shape = FarmTheme.shapes.input,
+        border = BorderStroke(1.dp, FarmTheme.colors.line)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = FarmTheme.spacing.md, vertical = FarmTheme.spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
         ) {
-            categories.forEach { cat ->
-                FilterChip(
-                    selected = cat == selectedCategory,
-                    onClick = { onSelect(cat) },
-                    label = { Text(stringResource(cat.labelRes())) },
-                    border = BorderStroke(FarmTheme.spacing.hairline, FarmTheme.colors.line)
-                )
+            Icon(imageVector = icon, contentDescription = null, tint = FarmTheme.colors.brand)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = label, style = FarmTheme.typography.caption, color = FarmTheme.colors.inkMuted)
+                Text(text = value, style = FarmTheme.typography.body, color = FarmTheme.colors.ink)
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun RoutineProjectSelector(projects: List<Project>, selectedProjectId: String?, onSelect: (String?) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-        RoutineSectionLabel(stringResource(R.string.routine_field_project))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-        ) {
-            FilterChip(
-                selected = selectedProjectId == null,
-                onClick = { onSelect(null) },
-                label = { Text(stringResource(R.string.routine_project_all)) },
-                border = BorderStroke(FarmTheme.spacing.hairline, FarmTheme.colors.line)
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = FarmTheme.colors.inkMuted
             )
-            projects.forEach { proj ->
-                FilterChip(
-                    selected = selectedProjectId == proj.id,
-                    onClick = { onSelect(proj.id) },
-                    label = { Text(proj.name) },
-                    border = BorderStroke(FarmTheme.spacing.hairline, FarmTheme.colors.line)
-                )
-            }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RoutineIntervalSection(
     intervalText: String,
@@ -334,12 +361,11 @@ private fun RoutineIntervalSection(
             isError = isIntervalError,
             modifier = Modifier.fillMaxWidth()
         )
-        FlowRow(
+        LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
         ) {
-            RoutineIntervalUnit.entries.forEach { unit ->
+            items(RoutineIntervalUnit.entries, key = { it.name }) { unit ->
                 FilterChip(
                     selected = unit == intervalUnit,
                     onClick = { onUnitSelect(unit) },
@@ -445,6 +471,55 @@ private fun RoutineDateSelectorRow(startDate: LocalDate, cfg: FormatConfig, onOp
                 text = label,
                 style = FarmTheme.typography.body,
                 color = FarmTheme.colors.ink
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoutineFormChoicePickers(
+    activePicker: RoutineFormPicker,
+    availableCategories: List<CareRoutineCategory>,
+    selectedCategory: CareRoutineCategory,
+    sectorProjects: List<Project>,
+    selectedProjectId: String?,
+    onSelectCategory: (CareRoutineCategory) -> Unit,
+    onSelectProject: (String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    when (activePicker) {
+        RoutineFormPicker.NONE -> Unit
+
+        RoutineFormPicker.CATEGORY -> ChoiceSheet(
+            title = stringResource(R.string.routine_field_category),
+            options = availableCategories.map { cat ->
+                ChoiceOption(value = cat, title = stringResource(cat.labelRes()))
+            },
+            selectedValue = selectedCategory,
+            onSelect = {
+                onSelectCategory(it)
+                onDismiss()
+            },
+            onDismiss = onDismiss
+        )
+
+        RoutineFormPicker.PROJECT -> {
+            val allOption = ChoiceOption<String?>(
+                value = null,
+                title = stringResource(R.string.routine_project_all)
+            )
+            val options = sectorProjects.map { proj ->
+                ChoiceOption<String?>(value = proj.id, title = proj.name)
+            }
+            ChoiceSheet(
+                title = stringResource(R.string.routine_field_project),
+                options = listOf(allOption) + options,
+                selectedValue = selectedProjectId,
+                onSelect = {
+                    onSelectProject(it)
+                    onDismiss()
+                },
+                onDismiss = onDismiss
             )
         }
     }

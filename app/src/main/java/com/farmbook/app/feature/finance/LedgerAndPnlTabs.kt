@@ -9,8 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,15 +16,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilterChip
@@ -45,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -60,12 +67,16 @@ import com.farmbook.app.core.designsystem.component.ChartCard
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.component.ChartTableBottomSheet
 import com.farmbook.app.core.designsystem.component.ChartTableRow
+import com.farmbook.app.core.designsystem.component.ChoiceOption
+import com.farmbook.app.core.designsystem.component.ChoiceSheet
 import com.farmbook.app.core.designsystem.component.DatePickerSheet
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.FarmSheet
 import com.farmbook.app.core.designsystem.component.FarmSheetDetent
 import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
+import com.farmbook.app.core.designsystem.component.FilterActionPill
+import com.farmbook.app.core.designsystem.component.FilterDropdownPill
 import com.farmbook.app.core.designsystem.component.HorizontalBreakdownBars
 import com.farmbook.app.core.designsystem.component.KpiTile
 import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
@@ -78,6 +89,13 @@ import com.farmbook.app.domain.model.Project
 import com.farmbook.app.feature.common.labelRes
 import java.time.LocalDate
 import java.time.YearMonth
+
+private enum class LedgerFilterPicker {
+    NONE,
+    PROJECT,
+    KIND,
+    PERIOD
+}
 
 @Composable
 fun LedgerTabContent(
@@ -94,63 +112,89 @@ fun LedgerTabContent(
     val snackbar = LocalFarmSnackbar.current
     var editingEntry by remember { mutableStateOf<LedgerEntry?>(null) }
     var showAddSheet by remember { mutableStateOf(false) }
+    var activePicker by remember { mutableStateOf(LedgerFilterPicker.NONE) }
     val deletedMsg = stringResource(R.string.money_deleted_entry)
     val savedMsg = stringResource(R.string.ledger_saved_msg)
     val undoLabel = stringResource(R.string.action_undo)
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        LedgerFilterHeader(
-            state = state,
-            cfg = cfg,
-            onProjectFilter = onProjectFilter,
-            onKindFilter = onKindFilter,
-            onPeriodFilter = onPeriodFilter,
-            onSearchQuery = onSearchQuery,
-            onAddClick = {
-                editingEntry = null
-                showAddSheet = true
-            }
-        )
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = FarmTheme.spacing.screenPadding,
+            end = FarmTheme.spacing.screenPadding,
+            top = FarmTheme.spacing.xs,
+            bottom = 96.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+    ) {
+        item(key = "ledger_controls") {
+            LedgerCompactControlsBar(
+                state = state,
+                onSearchQuery = onSearchQuery,
+                onOpenPicker = { activePicker = it },
+                onResetFilters = {
+                    onProjectFilter(null)
+                    onKindFilter(null)
+                    onPeriodFilter(ChartPeriod.D30)
+                    onSearchQuery("")
+                }
+            )
+        }
+
+        item(key = "ledger_summary") {
+            LedgerSummaryCard(
+                state = state,
+                cfg = cfg,
+                showAddButton = state.filteredEntries.isNotEmpty(),
+                onAddClick = {
+                    editingEntry = null
+                    showAddSheet = true
+                }
+            )
+        }
 
         if (state.filteredEntries.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            item(key = "ledger_empty") {
                 EmptyState(
                     title = stringResource(R.string.money_tab_ledger),
                     message = stringResource(R.string.today_insight_empty),
                     ctaText = stringResource(R.string.money_add_entry),
-                    onCtaClick = { showAddSheet = true }
+                    onCtaClick = {
+                        editingEntry = null
+                        showAddSheet = true
+                    }
                 )
             }
         } else {
-            LazyColumn(
-                contentPadding = PaddingValues(
-                    start = FarmTheme.spacing.screenPadding,
-                    end = FarmTheme.spacing.screenPadding,
-                    bottom = 96.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-            ) {
-                items(state.filteredEntries, key = { it.id }) { entry ->
-                    val projectName = state.projects.firstOrNull { it.id == entry.projectId }?.name.orEmpty()
-                    LedgerEntryRowCard(
-                        entry = entry,
-                        projectName = projectName,
-                        cfg = cfg,
-                        onClick = {
-                            editingEntry = entry
-                            showAddSheet = true
-                        },
-                        onDelete = {
-                            onDeleteEntry(entry.id)
-                            snackbar?.show(deletedMsg, FarmSnackbarTone.DEFAULT, undoLabel) {
-                                onRestoreEntry(entry.id)
-                            }
+            items(state.filteredEntries, key = { it.id }) { entry ->
+                val projectName = state.projects.firstOrNull { it.id == entry.projectId }?.name.orEmpty()
+                LedgerEntryRowCard(
+                    entry = entry,
+                    projectName = projectName,
+                    cfg = cfg,
+                    onClick = {
+                        editingEntry = entry
+                        showAddSheet = true
+                    },
+                    onDelete = {
+                        onDeleteEntry(entry.id)
+                        snackbar?.show(deletedMsg, FarmSnackbarTone.DEFAULT, undoLabel) {
+                            onRestoreEntry(entry.id)
                         }
-                    )
-                }
+                    }
+                )
             }
         }
     }
+
+    LedgerFilterPickerHost(
+        activePicker = activePicker,
+        state = state,
+        onProjectFilter = onProjectFilter,
+        onKindFilter = onKindFilter,
+        onPeriodFilter = onPeriodFilter,
+        onDismiss = { activePicker = LedgerFilterPicker.NONE }
+    )
 
     if (showAddSheet) {
         LedgerEntryEditorSheet(
@@ -167,127 +211,287 @@ fun LedgerTabContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LedgerFilterHeader(
+private fun LedgerCompactControlsBar(
     state: MoneyUiState,
-    cfg: FormatConfig,
-    onProjectFilter: (String?) -> Unit,
-    onKindFilter: (LedgerKind?) -> Unit,
-    onPeriodFilter: (ChartPeriod) -> Unit,
     onSearchQuery: (String) -> Unit,
-    onAddClick: () -> Unit
+    onOpenPicker: (LedgerFilterPicker) -> Unit,
+    onResetFilters: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = FarmTheme.spacing.screenPadding, vertical = FarmTheme.spacing.xs),
-        verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)) {
         OutlinedTextField(
             value = state.searchQuery,
             onValueChange = onSearchQuery,
             placeholder = { Text(stringResource(R.string.money_search_hint)) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            trailingIcon = if (state.searchQuery.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onSearchQuery("") }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.money_clear_search_cd)
+                        )
+                    }
+                }
+            } else {
+                null
+            },
             singleLine = true,
             shape = FarmTheme.shapes.input,
             modifier = Modifier.fillMaxWidth()
         )
+        LedgerFilterPillsRow(
+            state = state,
+            onOpenPicker = onOpenPicker,
+            onResetFilters = onResetFilters
+        )
+    }
+}
 
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)
-        ) {
-            FilterChip(
-                selected = state.selectedProjectId == null,
-                onClick = { onProjectFilter(null) },
-                label = { Text(stringResource(R.string.money_all_projects)) }
+@Composable
+private fun LedgerFilterPillsRow(
+    state: MoneyUiState,
+    onOpenPicker: (LedgerFilterPicker) -> Unit,
+    onResetFilters: () -> Unit
+) {
+    val allProjectsLabel = stringResource(R.string.money_all_projects)
+    val allKindsLabel = stringResource(R.string.money_all_kinds)
+    val selectedProjName = state.projects.firstOrNull { it.id == state.selectedProjectId }?.name
+    val selectedKindName = state.selectedKind?.let { stringResource(it.labelRes()) }
+    val selectedPeriodName = stringResource(state.selectedPeriod.labelRes)
+    val hasActiveFilter = state.selectedProjectId != null ||
+        state.selectedKind != null ||
+        state.selectedPeriod != ChartPeriod.D30 ||
+        state.searchQuery.isNotBlank()
+
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("ledger_filter_pills"),
+        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+    ) {
+        item(key = "pill_project") {
+            FilterDropdownPill(
+                label = stringResource(
+                    R.string.filter_project_fmt,
+                    selectedProjName ?: allProjectsLabel
+                ),
+                active = state.selectedProjectId != null,
+                onClick = { onOpenPicker(LedgerFilterPicker.PROJECT) },
+                leadingIcon = {
+                    FilterPillIcon(
+                        vector = Icons.Rounded.Folder,
+                        active = state.selectedProjectId != null
+                    )
+                }
             )
-            state.projects.forEach { proj ->
-                FilterChip(
-                    selected = state.selectedProjectId == proj.id,
-                    onClick = { onProjectFilter(proj.id) },
-                    label = { Text(proj.name) }
-                )
-            }
         }
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)
-        ) {
-            FilterChip(
-                selected = state.selectedKind == null,
-                onClick = { onKindFilter(null) },
-                label = { Text(stringResource(R.string.money_all_kinds)) }
+        item(key = "pill_kind") {
+            val kindTint = ledgerKindAccent(state.selectedKind)
+            FilterDropdownPill(
+                label = stringResource(
+                    R.string.filter_type_fmt,
+                    selectedKindName ?: allKindsLabel
+                ),
+                active = state.selectedKind != null,
+                accentColor = kindTint,
+                onClick = { onOpenPicker(LedgerFilterPicker.KIND) },
+                leadingIcon = {
+                    FilterPillIcon(
+                        vector = Icons.Rounded.Category,
+                        active = state.selectedKind != null,
+                        tint = kindTint
+                    )
+                }
             )
-            LedgerKind.entries.forEach { kind ->
-                FilterChip(
-                    selected = state.selectedKind == kind,
-                    onClick = { onKindFilter(kind) },
-                    label = { Text(stringResource(kind.labelRes())) }
-                )
-            }
-            ChartPeriod.entries.forEach { period ->
-                FilterChip(
-                    selected = state.selectedPeriod == period,
-                    onClick = { onPeriodFilter(period) },
-                    label = { Text(stringResource(period.labelRes)) }
+        }
+        item(key = "pill_period") {
+            FilterDropdownPill(
+                label = stringResource(R.string.filter_period_fmt, selectedPeriodName),
+                active = state.selectedPeriod != ChartPeriod.D30,
+                onClick = { onOpenPicker(LedgerFilterPicker.PERIOD) },
+                leadingIcon = {
+                    FilterPillIcon(
+                        vector = Icons.Rounded.DateRange,
+                        active = state.selectedPeriod != ChartPeriod.D30
+                    )
+                }
+            )
+        }
+        if (hasActiveFilter) {
+            item(key = "pill_reset") {
+                FilterActionPill(
+                    label = stringResource(R.string.filter_reset_cta),
+                    icon = Icons.Rounded.Close,
+                    onClick = onResetFilters
                 )
             }
         }
+    }
+}
 
-        FarmCard(containerColor = FarmTheme.colors.surfaceAlt) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        stringResource(R.string.today_income_label),
-                        style = FarmTheme.typography.caption,
-                        color = FarmTheme.colors.inkMuted
-                    )
-                    Text(
-                        AppFormatter.formatMoney(state.filteredIncomeMinor, cfg),
-                        style = FarmTheme.typography.numericLabel,
-                        color = FarmTheme.colors.gain
-                    )
-                }
-                Column {
-                    Text(
-                        stringResource(R.string.today_cost_label),
-                        style = FarmTheme.typography.caption,
-                        color = FarmTheme.colors.inkMuted
-                    )
-                    Text(
-                        AppFormatter.formatMoney(state.filteredCostMinor, cfg),
-                        style = FarmTheme.typography.numericLabel,
-                        color = FarmTheme.colors.loss
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        stringResource(R.string.money_net_label),
-                        style = FarmTheme.typography.caption,
-                        color = FarmTheme.colors.inkMuted
-                    )
-                    Text(
-                        AppFormatter.formatMoney(state.filteredNetMinor, cfg, showSign = true),
-                        style = FarmTheme.typography.numericBody,
-                        color = FarmTheme.colors.ink
-                    )
-                }
+@Composable
+private fun ledgerKindAccent(kind: LedgerKind?): Color = when (kind) {
+    LedgerKind.INCOME -> FarmTheme.colors.gain
+    LedgerKind.EXPENSE -> FarmTheme.colors.loss
+    LedgerKind.LABOUR -> FarmTheme.colors.warn
+    else -> FarmTheme.colors.brand
+}
+
+@Composable
+private fun FilterPillIcon(
+    vector: androidx.compose.ui.graphics.vector.ImageVector,
+    active: Boolean,
+    tint: Color = FarmTheme.colors.brand
+) {
+    Icon(
+        imageVector = vector,
+        contentDescription = null,
+        tint = if (active) tint else FarmTheme.colors.inkMuted,
+        modifier = Modifier.sizeIn(maxWidth = 16.dp, maxHeight = 16.dp)
+    )
+}
+
+@Composable
+private fun LedgerSummaryCard(state: MoneyUiState, cfg: FormatConfig, showAddButton: Boolean, onAddClick: () -> Unit) {
+    val periodText = stringResource(state.selectedPeriod.labelRes)
+    val countText = AppFormatter.formatNumber(state.filteredEntries.size, 0, cfg)
+    FarmCard(containerColor = FarmTheme.colors.surface) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$periodText · ${stringResource(R.string.money_entries_count_fmt, countText)}",
+                style = FarmTheme.typography.caption,
+                color = FarmTheme.colors.inkMuted
+            )
+        }
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    stringResource(R.string.today_income_label),
+                    style = FarmTheme.typography.caption,
+                    color = FarmTheme.colors.inkMuted
+                )
+                Text(
+                    AppFormatter.formatMoney(state.filteredIncomeMinor, cfg),
+                    style = FarmTheme.typography.numericLabel,
+                    color = FarmTheme.colors.gain
+                )
+            }
+            Column {
+                Text(
+                    stringResource(R.string.today_cost_label),
+                    style = FarmTheme.typography.caption,
+                    color = FarmTheme.colors.inkMuted
+                )
+                Text(
+                    AppFormatter.formatMoney(state.filteredCostMinor, cfg),
+                    style = FarmTheme.typography.numericLabel,
+                    color = FarmTheme.colors.loss
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    stringResource(R.string.money_net_label),
+                    style = FarmTheme.typography.caption,
+                    color = FarmTheme.colors.inkMuted
+                )
+                Text(
+                    AppFormatter.formatMoney(state.filteredNetMinor, cfg, showSign = true),
+                    style = FarmTheme.typography.numericBody,
+                    color = FarmTheme.colors.ink
+                )
             }
         }
-
-        if (state.filteredEntries.isNotEmpty()) {
+        if (showAddButton) {
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = FarmTheme.spacing.xs),
+                thickness = FarmTheme.spacing.hairline,
+                color = FarmTheme.colors.line
+            )
             SecondaryButton(
                 text = stringResource(R.string.money_add_entry),
                 onClick = onAddClick,
                 leadingIcon = Icons.Rounded.Add,
                 modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun LedgerFilterPickerHost(
+    activePicker: LedgerFilterPicker,
+    state: MoneyUiState,
+    onProjectFilter: (String?) -> Unit,
+    onKindFilter: (LedgerKind?) -> Unit,
+    onPeriodFilter: (ChartPeriod) -> Unit,
+    onDismiss: () -> Unit
+) {
+    when (activePicker) {
+        LedgerFilterPicker.NONE -> Unit
+
+        LedgerFilterPicker.PROJECT -> {
+            val allOption = ChoiceOption<String?>(
+                value = null,
+                title = stringResource(R.string.money_all_projects)
+            )
+            val projOptions = state.projects.map { proj ->
+                ChoiceOption<String?>(value = proj.id, title = proj.name)
+            }
+            ChoiceSheet(
+                title = stringResource(R.string.money_select_project_title),
+                options = listOf(allOption) + projOptions,
+                selectedValue = state.selectedProjectId,
+                onSelect = {
+                    onProjectFilter(it)
+                    onDismiss()
+                },
+                onDismiss = onDismiss
+            )
+        }
+
+        LedgerFilterPicker.KIND -> {
+            val allKindOption = ChoiceOption<LedgerKind?>(
+                value = null,
+                title = stringResource(R.string.money_all_kinds)
+            )
+            val kindOptions = LedgerKind.entries.map { kind ->
+                ChoiceOption<LedgerKind?>(value = kind, title = stringResource(kind.labelRes()))
+            }
+            ChoiceSheet(
+                title = stringResource(R.string.money_select_kind_title),
+                options = listOf(allKindOption) + kindOptions,
+                selectedValue = state.selectedKind,
+                onSelect = {
+                    onKindFilter(it)
+                    onDismiss()
+                },
+                onDismiss = onDismiss
+            )
+        }
+
+        LedgerFilterPicker.PERIOD -> {
+            val periodOptions = ChartPeriod.entries.map { period ->
+                ChoiceOption(value = period, title = stringResource(period.labelRes))
+            }
+            ChoiceSheet(
+                title = stringResource(R.string.money_select_period_title),
+                options = periodOptions,
+                selectedValue = state.selectedPeriod,
+                onSelect = {
+                    onPeriodFilter(it)
+                    onDismiss()
+                },
+                onDismiss = onDismiss
             )
         }
     }
@@ -301,24 +505,37 @@ private fun LedgerEntryRowCard(
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val kindColor = when (entry.kind) {
+        LedgerKind.INCOME -> FarmTheme.colors.gain
+        LedgerKind.EXPENSE -> FarmTheme.colors.loss
+        LedgerKind.LABOUR -> FarmTheme.colors.warn
+        LedgerKind.INVESTMENT -> FarmTheme.colors.brand
+    }
+    val signed = when (entry.kind) {
+        LedgerKind.INCOME -> entry.amountMinor
+        LedgerKind.EXPENSE, LedgerKind.LABOUR, LedgerKind.INVESTMENT -> -entry.amountMinor
+    }
     FarmCard(onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(kindColor)
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(entry.category, style = FarmTheme.typography.sectionTitle, color = FarmTheme.colors.ink)
                 val subtitle = listOfNotNull(
+                    stringResource(entry.kind.labelRes()),
                     projectName.ifBlank { null },
                     AppFormatter.formatDate(entry.date, cfg, DateStyle.MEDIUM),
                     entry.partyName
                 ).joinToString(" · ")
                 Text(subtitle, style = FarmTheme.typography.caption, color = FarmTheme.colors.inkMuted)
-            }
-            val signed = when (entry.kind) {
-                LedgerKind.INCOME -> entry.amountMinor
-                LedgerKind.EXPENSE, LedgerKind.LABOUR, LedgerKind.INVESTMENT -> -entry.amountMinor
             }
             Text(
                 text = AppFormatter.formatMoney(signed, cfg, showSign = true),
@@ -542,7 +759,6 @@ private fun LedgerEditorFields(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LedgerKindAndProjectSelector(
     projects: List<Project>,
@@ -551,8 +767,8 @@ private fun LedgerKindAndProjectSelector(
     selectedProjectId: String,
     onSelectProject: (String) -> Unit
 ) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-        LedgerKind.entries.forEach { k ->
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+        items(LedgerKind.entries, key = { it.name }) { k ->
             FilterChip(
                 selected = selectedKind == k,
                 onClick = { onSelectKind(k) },
@@ -565,8 +781,8 @@ private fun LedgerKindAndProjectSelector(
         }
     }
     if (projects.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-            projects.forEach { proj ->
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+            items(projects, key = { it.id }) { proj ->
                 FilterChip(
                     selected = selectedProjectId == proj.id,
                     onClick = { onSelectProject(proj.id) },

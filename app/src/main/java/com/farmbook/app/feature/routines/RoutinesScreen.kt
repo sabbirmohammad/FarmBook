@@ -1,6 +1,5 @@
 package com.farmbook.app.feature.routines
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,20 +19,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AlarmOn
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Snooze
 import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -58,17 +62,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
 import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.common.format.DateStyle
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.designsystem.component.ActionSheet
 import com.farmbook.app.core.designsystem.component.AlertBanner
 import com.farmbook.app.core.designsystem.component.AlertBannerTone
+import com.farmbook.app.core.designsystem.component.ChoiceOption
+import com.farmbook.app.core.designsystem.component.ChoiceSheet
 import com.farmbook.app.core.designsystem.component.CollapsingAccentTopBar
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmActionItem
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.FarmDialog
 import com.farmbook.app.core.designsystem.component.FarmDialogTone
+import com.farmbook.app.core.designsystem.component.FarmSheet
+import com.farmbook.app.core.designsystem.component.FarmSheetDetent
 import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
+import com.farmbook.app.core.designsystem.component.FarmSnackbarState
 import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
+import com.farmbook.app.core.designsystem.component.FilterActionPill
+import com.farmbook.app.core.designsystem.component.FilterDropdownPill
 import com.farmbook.app.core.designsystem.component.PermissionSheet
 import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.SecondaryButton
@@ -78,9 +90,13 @@ import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.formulas.CareRoutineEvaluator
 import com.farmbook.app.domain.model.CareRoutine
+import com.farmbook.app.domain.model.CareRoutineCategory
 
 private sealed interface RoutineSheetState {
     data object Closed : RoutineSheetState
+    data object SectorPicker : RoutineSheetState
+    data object CategoryPicker : RoutineSheetState
+    data object TemplatesCatalog : RoutineSheetState
     data class Form(val draft: RoutineDraft) : RoutineSheetState
     data class SnoozeChoice(val routine: CareRoutine) : RoutineSheetState
     data class RowActions(val routine: CareRoutine) : RoutineSheetState
@@ -124,19 +140,22 @@ fun RoutinesRoute(
         state = state,
         snackbar = snackbar,
         onBackClick = onBackClick,
-        onSelectSector = viewModel::setSectorFilter,
+        onOpenSectorPicker = { activeSheet = RoutineSheetState.SectorPicker },
+        onOpenCategoryPicker = { activeSheet = RoutineSheetState.CategoryPicker },
+        onToggleDueOnly = { viewModel.setDueOnlyFilter(!state.dueOnlyFilter) },
+        onOpenTemplates = { activeSheet = RoutineSheetState.TemplatesCatalog },
+        onClearFilters = viewModel::clearFilters,
         onOpenCreate = {
             val defaultSector = state.selectedSectorFilter ?: ProjectModuleType.COW
             activeSheet = RoutineSheetState.Form(
                 RoutineDraft(
                     sector = defaultSector,
                     projectId = state.selectedProjectIdFilter,
-                    category = categoriesForSector(defaultSector).first()
+                    category = state.selectedCategoryFilter ?: categoriesForSector(defaultSector).first()
                 )
             )
         },
         onOpenExactAlarmRationale = { activeSheet = RoutineSheetState.ExactAlarmRationale },
-        onTapPreset = { draft -> activeSheet = RoutineSheetState.Form(draft) },
         onMarkDone = { routine ->
             viewModel.markDone(routine.id) { updated ->
                 val nextText = AppFormatter.formatDateMillis(
@@ -164,6 +183,9 @@ fun RoutinesRoute(
         savedMsg = savedMsg,
         deletedMsg = deletedMsg,
         onDismiss = { activeSheet = RoutineSheetState.Closed },
+        onSelectSector = viewModel::setSectorFilter,
+        onSelectCategory = viewModel::setCategoryFilter,
+        onOpenDraftForm = { activeSheet = RoutineSheetState.Form(it) },
         onEditSheet = { activeSheet = RoutineSheetState.Form(it.toDraft()) },
         onConfirmDeleteSheet = { activeSheet = RoutineSheetState.ConfirmDelete(it) },
         viewModel = viewModel,
@@ -175,16 +197,19 @@ fun RoutinesRoute(
 fun RoutinesScreen(
     state: RoutinesUiState,
     onBackClick: () -> Unit,
-    onSelectSector: (ProjectModuleType?) -> Unit,
+    onOpenSectorPicker: () -> Unit,
+    onOpenCategoryPicker: () -> Unit,
+    onToggleDueOnly: () -> Unit,
+    onOpenTemplates: () -> Unit,
+    onClearFilters: () -> Unit,
     onOpenCreate: () -> Unit,
     onOpenExactAlarmRationale: () -> Unit,
-    onTapPreset: (RoutineDraft) -> Unit,
     onMarkDone: (CareRoutine) -> Unit,
     onOpenSnooze: (CareRoutine) -> Unit,
     onOpenRowActions: (CareRoutine) -> Unit,
     onToggleActive: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    snackbar: com.farmbook.app.core.designsystem.component.FarmSnackbarState = rememberFarmSnackbarState()
+    snackbar: FarmSnackbarState = rememberFarmSnackbarState()
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -219,10 +244,13 @@ fun RoutinesScreen(
 
             RoutinesListBody(
                 state = state,
-                onSelectSector = onSelectSector,
+                onOpenSectorPicker = onOpenSectorPicker,
+                onOpenCategoryPicker = onOpenCategoryPicker,
+                onToggleDueOnly = onToggleDueOnly,
+                onOpenTemplates = onOpenTemplates,
+                onClearFilters = onClearFilters,
+                onOpenCreate = onOpenCreate,
                 onOpenExactAlarmRationale = onOpenExactAlarmRationale,
-                onTapPreset = onTapPreset,
-                onOpenEmptyCreate = onOpenCreate,
                 onMarkDone = onMarkDone,
                 onOpenSnooze = onOpenSnooze,
                 onOpenRowActions = onOpenRowActions,
@@ -232,30 +260,31 @@ fun RoutinesScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RoutinesListBody(
     state: RoutinesUiState,
-    onSelectSector: (ProjectModuleType?) -> Unit,
+    onOpenSectorPicker: () -> Unit,
+    onOpenCategoryPicker: () -> Unit,
+    onToggleDueOnly: () -> Unit,
+    onOpenTemplates: () -> Unit,
+    onClearFilters: () -> Unit,
+    onOpenCreate: () -> Unit,
     onOpenExactAlarmRationale: () -> Unit,
-    onTapPreset: (RoutineDraft) -> Unit,
-    onOpenEmptyCreate: () -> Unit,
     onMarkDone: (CareRoutine) -> Unit,
     onOpenSnooze: (CareRoutine) -> Unit,
     onOpenRowActions: (CareRoutine) -> Unit,
     onToggleActive: (String, Boolean) -> Unit
 ) {
     val cfg = FarmTheme.formatConfig
-    val presets = remember(state.selectedSectorFilter) {
-        CareRoutinePresets.forSector(state.selectedSectorFilter)
-    }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("routines_list"),
         contentPadding = PaddingValues(
             start = FarmTheme.spacing.screenPadding,
             end = FarmTheme.spacing.screenPadding,
-            top = FarmTheme.spacing.sm,
+            top = FarmTheme.spacing.xs,
             bottom = 104.dp
         ),
         verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
@@ -273,73 +302,23 @@ private fun RoutinesListBody(
             }
         }
 
-        item(key = "sector_filter_chips") {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-            ) {
-                FilterChip(
-                    selected = state.selectedSectorFilter == null,
-                    onClick = { onSelectSector(null) },
-                    label = { Text(stringResource(R.string.routine_filter_all)) },
-                    border = BorderStroke(FarmTheme.spacing.hairline, FarmTheme.colors.line)
-                )
-                ProjectModuleType.entries.forEach { mod ->
-                    FilterChip(
-                        selected = state.selectedSectorFilter == mod,
-                        onClick = { onSelectSector(mod) },
-                        leadingIcon = { ProjectGlyph(type = mod, size = 16.dp) },
-                        label = { Text(stringResource(mod.sectorLabelRes())) },
-                        border = BorderStroke(FarmTheme.spacing.hairline, FarmTheme.colors.line)
-                    )
-                }
-            }
+        item(key = "routine_summary_card") {
+            RoutinesOverviewCard(
+                dueCount = state.dueCount,
+                activeCount = state.activeCount,
+                cfg = cfg,
+                onOpenTemplates = onOpenTemplates
+            )
         }
 
-        item(key = "routine_presets_strip") {
-            Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                Text(
-                    text = stringResource(R.string.routine_presets_heading),
-                    style = FarmTheme.typography.label,
-                    color = FarmTheme.colors.inkMuted,
-                    modifier = Modifier.semantics { heading() }
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                    items(presets, key = { it.id }) { preset ->
-                        val titleStr = stringResource(preset.titleRes)
-                        val doseStr = preset.doseRes?.let { stringResource(it) }.orEmpty()
-                        val advisorStr = preset.advisorRes?.let { stringResource(it) }.orEmpty()
-                        AssistChip(
-                            onClick = {
-                                val defaultProjectId = state.projects
-                                    .firstOrNull { it.type == preset.sector }
-                                    ?.id
-                                val slots = CareRoutineEvaluator.parseTimeSlots(
-                                    preset.reminderHour,
-                                    preset.reminderMinute,
-                                    preset.extraTimesCsv
-                                )
-                                onTapPreset(
-                                    RoutineDraft(
-                                        sector = preset.sector,
-                                        projectId = state.selectedProjectIdFilter ?: defaultProjectId,
-                                        category = preset.category,
-                                        title = titleStr,
-                                        doseOrQty = doseStr,
-                                        doctorOrAdvisor = advisorStr,
-                                        intervalAmount = preset.intervalAmount,
-                                        intervalUnit = preset.intervalUnit,
-                                        timeSlots = slots
-                                    )
-                                )
-                            },
-                            leadingIcon = { ProjectGlyph(type = preset.sector, size = 16.dp) },
-                            label = { Text(titleStr) }
-                        )
-                    }
-                }
-            }
+        item(key = "routine_filter_strip") {
+            RoutinesFilterPillStrip(
+                state = state,
+                onOpenSectorPicker = onOpenSectorPicker,
+                onOpenCategoryPicker = onOpenCategoryPicker,
+                onToggleDueOnly = onToggleDueOnly,
+                onClearFilters = onClearFilters
+            )
         }
 
         if (!state.isLoading && state.dueRoutines.isEmpty() && state.upcomingRoutines.isEmpty()) {
@@ -348,7 +327,7 @@ private fun RoutinesListBody(
                     title = stringResource(R.string.routine_empty_title),
                     message = stringResource(R.string.routine_empty_message),
                     ctaText = stringResource(R.string.routine_add_cta),
-                    onCtaClick = onOpenEmptyCreate
+                    onCtaClick = onOpenCreate
                 )
             }
         }
@@ -401,13 +380,126 @@ private fun RoutinesListBody(
     }
 }
 
+@Composable
+private fun RoutinesOverviewCard(dueCount: Int, activeCount: Int, cfg: FormatConfig, onOpenTemplates: () -> Unit) {
+    FarmCard(containerColor = FarmTheme.colors.surface) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.routine_due_count_label),
+                    style = FarmTheme.typography.caption,
+                    color = FarmTheme.colors.inkMuted
+                )
+                Text(
+                    text = AppFormatter.formatNumber(dueCount, 0, cfg),
+                    style = FarmTheme.typography.kpi,
+                    color = if (dueCount > 0) FarmTheme.colors.warn else FarmTheme.colors.gain
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.routine_active_count_label),
+                    style = FarmTheme.typography.caption,
+                    color = FarmTheme.colors.inkMuted
+                )
+                Text(
+                    text = AppFormatter.formatNumber(activeCount, 0, cfg),
+                    style = FarmTheme.typography.kpi,
+                    color = FarmTheme.colors.ink
+                )
+            }
+            SecondaryButton(
+                text = stringResource(R.string.routine_templates_btn),
+                leadingIcon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                onClick = onOpenTemplates
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoutinesFilterPillStrip(
+    state: RoutinesUiState,
+    onOpenSectorPicker: () -> Unit,
+    onOpenCategoryPicker: () -> Unit,
+    onToggleDueOnly: () -> Unit,
+    onClearFilters: () -> Unit
+) {
+    val sectorLabel = state.selectedSectorFilter?.let { stringResource(it.sectorLabelRes()) }
+        ?: stringResource(R.string.routine_filter_all)
+    val categoryLabel = state.selectedCategoryFilter?.let { stringResource(it.labelRes()) }
+        ?: stringResource(R.string.routine_all_categories)
+    val sectorAccent = state.selectedSectorFilter?.let { FarmTheme.projectAccent(it).accentStrong }
+        ?: FarmTheme.colors.brand
+    val hasActiveFilter = state.selectedSectorFilter != null ||
+        state.selectedCategoryFilter != null ||
+        state.dueOnlyFilter
+
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+    ) {
+        item(key = "pill_sector") {
+            FilterDropdownPill(
+                label = sectorLabel,
+                active = state.selectedSectorFilter != null,
+                accentColor = sectorAccent,
+                onClick = onOpenSectorPicker,
+                leadingIcon = state.selectedSectorFilter?.let { mod ->
+                    { ProjectGlyph(type = mod, size = 16.dp) }
+                }
+            )
+        }
+        item(key = "pill_category") {
+            FilterDropdownPill(
+                label = stringResource(R.string.filter_type_fmt, categoryLabel),
+                active = state.selectedCategoryFilter != null,
+                onClick = onOpenCategoryPicker,
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Category,
+                        contentDescription = null,
+                        tint = if (state.selectedCategoryFilter != null) {
+                            FarmTheme.colors.brand
+                        } else {
+                            FarmTheme.colors.inkMuted
+                        },
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            )
+        }
+        item(key = "pill_due_only") {
+            FilterActionPill(
+                label = stringResource(R.string.routine_due_only_chip),
+                active = state.dueOnlyFilter,
+                accentColor = FarmTheme.colors.warn,
+                onClick = onToggleDueOnly
+            )
+        }
+        if (hasActiveFilter) {
+            item(key = "pill_reset") {
+                FilterActionPill(
+                    label = stringResource(R.string.filter_reset_cta),
+                    icon = Icons.Rounded.Close,
+                    onClick = onClearFilters
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CareRoutineCard(
     routine: CareRoutine,
     projectName: String?,
     isDue: Boolean,
-    cfg: com.farmbook.app.core.common.format.FormatConfig,
+    cfg: FormatConfig,
     onMarkDone: () -> Unit,
     onSnooze: () -> Unit,
     onOpenActions: () -> Unit,
@@ -419,9 +511,11 @@ private fun CareRoutineCard(
         AppFormatter.formatNumber(routine.intervalAmount, 0, cfg, southAsianGrouping = false),
         stringResource(routine.intervalUnit.labelRes())
     )
-    val slotsText = CareRoutineEvaluator
-        .parseTimeSlots(routine.reminderHour, routine.reminderMinute, routine.extraTimesCsv)
-        .joinToString(" · ") { (h, m) -> AppFormatter.formatTime(h, m, cfg) }
+    val slots = CareRoutineEvaluator.parseTimeSlots(
+        routine.reminderHour,
+        routine.reminderMinute,
+        routine.extraTimesCsv
+    )
     val nextDueStr = stringResource(
         R.string.routine_next_due_fmt,
         AppFormatter.formatDateMillis(
@@ -447,7 +541,7 @@ private fun CareRoutineCard(
             horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
         ) {
             ProjectGlyph(type = routine.sector, size = 24.dp)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = routine.title,
                     style = FarmTheme.typography.sectionTitle,
@@ -457,6 +551,7 @@ private fun CareRoutineCard(
                 val headerMeta = listOfNotNull(
                     catText,
                     projectName,
+                    intervalStr,
                     if (!routine.active) stringResource(R.string.routine_paused_badge) else null
                 ).joinToString(" · ")
                 Text(
@@ -464,11 +559,14 @@ private fun CareRoutineCard(
                     style = FarmTheme.typography.label,
                     color = accent.accentStrong
                 )
-                Text(
-                    text = "$intervalStr · $slotsText",
-                    style = FarmTheme.typography.label,
-                    color = FarmTheme.colors.inkMuted
-                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    slots.forEach { (h, m) ->
+                        RoutineTimeSlotBadge(timeLabel = AppFormatter.formatTime(h, m, cfg))
+                    }
+                }
                 routine.doseOrQty?.let { dose ->
                     Text(
                         text = dose,
@@ -514,20 +612,144 @@ private fun CareRoutineCard(
 
         if (routine.active) {
             Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
             ) {
                 PrimaryButton(
                     text = stringResource(R.string.routine_mark_done_cta),
                     onClick = onMarkDone,
-                    containerColor = accent.accentStrong
+                    containerColor = accent.accentStrong,
+                    modifier = Modifier.weight(1f)
                 )
                 SecondaryButton(
                     text = stringResource(R.string.routine_snooze_cta),
-                    onClick = onSnooze
+                    onClick = onSnooze,
+                    modifier = Modifier.weight(1f)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutineTimeSlotBadge(timeLabel: String) {
+    Surface(
+        shape = FarmTheme.shapes.chip,
+        color = FarmTheme.colors.surfaceAlt
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Schedule,
+                contentDescription = null,
+                tint = FarmTheme.colors.inkMuted,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = timeLabel,
+                style = FarmTheme.typography.caption,
+                color = FarmTheme.colors.ink
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoutineTemplatesSheet(
+    state: RoutinesUiState,
+    cfg: FormatConfig,
+    onSelectTemplate: (RoutineDraft) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val grouped = remember(state.selectedSectorFilter) {
+        val visibleSectors = state.selectedSectorFilter?.let { listOf(it) } ?: ProjectModuleType.entries
+        visibleSectors.map { sector -> sector to CareRoutinePresets.forSector(sector) }
+    }
+
+    FarmSheet(
+        title = stringResource(R.string.routine_templates_sheet_title),
+        subtitle = stringResource(R.string.routine_templates_sheet_subtitle),
+        projectType = state.selectedSectorFilter,
+        detent = FarmSheetDetent.EXPANDED,
+        onDismissRequest = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)) {
+            grouped.forEachIndexed { idx, (sector, presets) ->
+                if (idx > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = FarmTheme.spacing.xxs),
+                        thickness = FarmTheme.spacing.hairline,
+                        color = FarmTheme.colors.line
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+                ) {
+                    ProjectGlyph(type = sector, size = 18.dp)
+                    Text(
+                        text = stringResource(sector.sectorLabelRes()),
+                        style = FarmTheme.typography.sectionTitle,
+                        color = FarmTheme.projectAccent(sector).accentStrong
+                    )
+                }
+                presets.forEach { preset ->
+                    val titleStr = stringResource(preset.titleRes)
+                    val doseStr = preset.doseRes?.let { stringResource(it) }.orEmpty()
+                    val advisorStr = preset.advisorRes?.let { stringResource(it) }.orEmpty()
+                    val intervalStr = stringResource(
+                        R.string.routine_every_fmt,
+                        AppFormatter.formatNumber(preset.intervalAmount, 0, cfg, southAsianGrouping = false),
+                        stringResource(preset.intervalUnit.labelRes())
+                    )
+                    val slots = CareRoutineEvaluator.parseTimeSlots(
+                        preset.reminderHour,
+                        preset.reminderMinute,
+                        preset.extraTimesCsv
+                    )
+                    val timesStr = slots.joinToString(" · ") { (h, m) -> AppFormatter.formatTime(h, m, cfg) }
+                    FarmCard(
+                        containerColor = FarmTheme.colors.surfaceAlt,
+                        onClick = {
+                            val defaultProjectId = state.projects.firstOrNull { it.type == preset.sector }?.id
+                            onSelectTemplate(
+                                RoutineDraft(
+                                    sector = preset.sector,
+                                    projectId = state.selectedProjectIdFilter ?: defaultProjectId,
+                                    category = preset.category,
+                                    title = titleStr,
+                                    doseOrQty = doseStr,
+                                    doctorOrAdvisor = advisorStr,
+                                    intervalAmount = preset.intervalAmount,
+                                    intervalUnit = preset.intervalUnit,
+                                    timeSlots = slots
+                                )
+                            )
+                        }
+                    ) {
+                        Text(
+                            text = titleStr,
+                            style = FarmTheme.typography.sectionTitle,
+                            color = FarmTheme.colors.ink
+                        )
+                        Text(
+                            text = "${stringResource(preset.category.labelRes())} · $intervalStr · $timesStr",
+                            style = FarmTheme.typography.caption,
+                            color = FarmTheme.colors.inkMuted
+                        )
+                        if (doseStr.isNotEmpty()) {
+                            Text(
+                                text = doseStr,
+                                style = FarmTheme.typography.label,
+                                color = FarmTheme.colors.ink
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -537,10 +759,13 @@ private fun CareRoutineCard(
 private fun RoutineSheetsHost(
     activeSheet: RoutineSheetState,
     state: RoutinesUiState,
-    cfg: com.farmbook.app.core.common.format.FormatConfig,
+    cfg: FormatConfig,
     savedMsg: String,
     deletedMsg: String,
     onDismiss: () -> Unit,
+    onSelectSector: (ProjectModuleType?) -> Unit,
+    onSelectCategory: (CareRoutineCategory?) -> Unit,
+    onOpenDraftForm: (RoutineDraft) -> Unit,
     onEditSheet: (CareRoutine) -> Unit,
     onConfirmDeleteSheet: (CareRoutine) -> Unit,
     viewModel: RoutinesViewModel,
@@ -549,6 +774,54 @@ private fun RoutineSheetsHost(
     val resources = LocalResources.current
     when (activeSheet) {
         RoutineSheetState.Closed -> Unit
+
+        RoutineSheetState.SectorPicker -> {
+            val allOption = ChoiceOption<ProjectModuleType?>(
+                value = null,
+                title = stringResource(R.string.routine_filter_all)
+            )
+            val sectorOptions = ProjectModuleType.entries.map { mod ->
+                ChoiceOption<ProjectModuleType?>(value = mod, title = stringResource(mod.sectorLabelRes()))
+            }
+            ChoiceSheet(
+                title = stringResource(R.string.routine_select_sector_title),
+                options = listOf(allOption) + sectorOptions,
+                selectedValue = state.selectedSectorFilter,
+                onSelect = {
+                    onSelectSector(it)
+                    onDismiss()
+                },
+                onDismiss = onDismiss
+            )
+        }
+
+        RoutineSheetState.CategoryPicker -> {
+            val allOption = ChoiceOption<CareRoutineCategory?>(
+                value = null,
+                title = stringResource(R.string.routine_all_categories)
+            )
+            val cats = state.selectedSectorFilter?.let { categoriesForSector(it) } ?: CareRoutineCategory.entries
+            val catOptions = cats.map { cat ->
+                ChoiceOption<CareRoutineCategory?>(value = cat, title = stringResource(cat.labelRes()))
+            }
+            ChoiceSheet(
+                title = stringResource(R.string.routine_select_category_title),
+                options = listOf(allOption) + catOptions,
+                selectedValue = state.selectedCategoryFilter,
+                onSelect = {
+                    onSelectCategory(it)
+                    onDismiss()
+                },
+                onDismiss = onDismiss
+            )
+        }
+
+        RoutineSheetState.TemplatesCatalog -> RoutineTemplatesSheet(
+            state = state,
+            cfg = cfg,
+            onSelectTemplate = onOpenDraftForm,
+            onDismiss = onDismiss
+        )
 
         is RoutineSheetState.Form -> RoutineFormSheet(
             initialDraft = activeSheet.draft,
