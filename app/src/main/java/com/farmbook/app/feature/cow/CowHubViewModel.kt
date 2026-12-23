@@ -175,7 +175,7 @@ class CowHubViewModel @Inject constructor(
         cowCareRepository.observeProjectBreedingEvents(projectId),
         cowCareRepository.observeProjectHealthEvents(projectId),
         cowCareRepository.observeProjectFeedLogs(projectId),
-        labourInventoryRepository.observeInventoryBalances()
+        labourInventoryRepository.observeInventoryBalances(projectId)
     ) { milk, breeding, health, feed, inventory ->
         HerdCareBundle(milk, breeding, health, feed, inventory)
     }
@@ -520,6 +520,18 @@ class CowHubViewModel @Inject constructor(
                     )
                 )
             }
+        }
+    }
+
+    fun saveTargetCurve(curve: TargetCurve, targetKg: Double) {
+        if (targetKg <= 0.0) return
+        val stableId = curve.id.ifBlank {
+            "cow-curve-$projectId-${curve.breedOrMode.lowercase()}-${curve.ageMonths}"
+        }
+        viewModelScope.launch {
+            cowRepository.saveTargetCurves(
+                listOf(curve.copy(id = stableId, projectId = projectId, targetKg = targetKg))
+            )
         }
     }
 }

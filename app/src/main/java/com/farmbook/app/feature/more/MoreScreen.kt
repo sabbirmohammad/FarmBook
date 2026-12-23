@@ -13,8 +13,6 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -40,7 +38,6 @@ import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
 import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.repository.DemoSeedProvider
-import com.farmbook.app.feature.routines.RoutinesViewModel
 import com.farmbook.app.feature.update.AppUpdateFlowHost
 import com.farmbook.app.feature.update.AppUpdateViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -61,27 +58,16 @@ class MoreViewModel @Inject constructor(private val demoSeedProvider: DemoSeedPr
 fun MoreRoute(
     onOpenReports: () -> Unit,
     onOpenWorkers: () -> Unit,
-    onOpenInventory: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenDesignGallery: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenRoutines: () -> Unit = {},
     viewModel: MoreViewModel = hiltViewModel(),
-    routinesViewModel: RoutinesViewModel = hiltViewModel(),
     updateViewModel: AppUpdateViewModel = hiltViewModel()
 ) {
     val snackbar = LocalFarmSnackbar.current
-    val routineState by routinesViewModel.uiState.collectAsStateWithLifecycle()
     val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val cfg = FarmTheme.formatConfig
-    val routineActiveStr = AppFormatter.formatNumber(routineState.activeCount, decimals = 0, config = cfg)
-    val routineDueStr = AppFormatter.formatNumber(routineState.dueCount, decimals = 0, config = cfg)
-    val routineSubtitle = if (routineState.dueCount > 0) {
-        stringResource(R.string.routine_more_subtitle_due_fmt, routineActiveStr, routineDueStr)
-    } else {
-        stringResource(R.string.routine_more_subtitle_fmt, routineActiveStr)
-    }
     val demoMsg = stringResource(R.string.more_demo_loaded)
     val upToDateMsg = stringResource(R.string.update_up_to_date_snackbar, updateState.installedVersionName)
     val updateSubtitle = updateState.availableUpdate?.let {
@@ -108,18 +94,8 @@ fun MoreRoute(
             ),
             verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
         ) {
-            item {
-                MoreMenuRow(
-                    icon = Icons.Rounded.NotificationsActive,
-                    label = stringResource(R.string.routine_screen_title),
-                    subtitle = routineSubtitle,
-                    highlightSubtitle = routineState.dueCount > 0,
-                    onClick = onOpenRoutines
-                )
-            }
             item { MoreMenuRow(Icons.Rounded.Description, stringResource(R.string.more_reports), onOpenReports) }
             item { MoreMenuRow(Icons.Rounded.Badge, stringResource(R.string.more_workers), onOpenWorkers) }
-            item { MoreMenuRow(Icons.Rounded.Inventory2, stringResource(R.string.more_inventory), onOpenInventory) }
             item { MoreMenuRow(Icons.Rounded.Backup, stringResource(R.string.more_backup), onOpenBackup) }
             item { MoreMenuRow(Icons.Rounded.Settings, stringResource(R.string.more_settings), onOpenSettings) }
             item {

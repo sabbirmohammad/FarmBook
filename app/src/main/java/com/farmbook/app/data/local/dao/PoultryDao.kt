@@ -64,10 +64,20 @@ interface PoultryDao {
     @Upsert
     suspend fun upsertWeighing(weighing: BatchWeighingEntity)
 
-    @Query("SELECT * FROM standard_curves WHERE deletedAt IS NULL ORDER BY strain ASC, dayOrWeek ASC")
+    @Query(
+        "SELECT * FROM standard_curves WHERE projectId IS NULL AND deletedAt IS NULL " +
+            "ORDER BY strain ASC, dayOrWeek ASC"
+    )
     fun observeStandardCurves(): Flow<List<StandardCurveEntity>>
 
-    @Query("SELECT COUNT(*) FROM standard_curves WHERE deletedAt IS NULL")
+    @Query(
+        "SELECT * FROM standard_curves " +
+            "WHERE (projectId IS NULL OR projectId = :projectId) AND deletedAt IS NULL " +
+            "ORDER BY strain ASC, dayOrWeek ASC"
+    )
+    fun observeProjectStandardCurves(projectId: String): Flow<List<StandardCurveEntity>>
+
+    @Query("SELECT COUNT(*) FROM standard_curves WHERE projectId IS NULL AND deletedAt IS NULL")
     suspend fun countStandardCurves(): Int
 
     @Upsert

@@ -26,26 +26,24 @@ import com.farmbook.app.core.designsystem.component.CollapsingAccentTopBar
 import com.farmbook.app.core.designsystem.component.FxRateSheet
 import com.farmbook.app.core.designsystem.component.UsdRateBanner
 import com.farmbook.app.core.designsystem.theme.FarmTheme
-import com.farmbook.app.feature.inventory.InventoryTabRoute
 import com.farmbook.app.feature.labour.LabourTabRoute
 
 @Composable
 fun MoneyRoute(initialTab: Int, modifier: Modifier = Modifier, viewModel: MoneyViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cfg = FarmTheme.formatConfig
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
     var showFxSheet by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(initialTab) {
-        selectedTab = initialTab.coerceIn(0, 4)
+        selectedTab = initialTab.coerceIn(0, 3)
     }
 
     val tabLabels = listOf(
         R.string.money_tab_ledger,
         R.string.money_tab_pnl,
         R.string.money_tab_assets,
-        R.string.money_tab_labour,
-        R.string.money_tab_inventory
+        R.string.money_tab_labour
     )
 
     Column(
@@ -121,8 +119,6 @@ fun MoneyRoute(initialTab: Int, modifier: Modifier = Modifier, viewModel: MoneyV
             )
 
             3 -> LabourTabRoute()
-
-            4 -> InventoryTabRoute()
         }
     }
 

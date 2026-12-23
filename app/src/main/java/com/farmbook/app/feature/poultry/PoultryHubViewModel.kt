@@ -132,8 +132,8 @@ class PoultryHubViewModel @Inject constructor(
 
     private val opsBundleFlow: Flow<PoultryOpsBundle> = combine(
         poultryCareRepository.observeProjectHealthEvents(projectId),
-        poultryRepository.observeStandardCurves(),
-        labourInventoryRepository.observeInventoryBalances(),
+        poultryRepository.observeStandardCurvesForProject(projectId),
+        labourInventoryRepository.observeInventoryBalances(projectId),
         financeRepository.observeProjectEntries(projectId),
         financeRepository.observeProjectPnL(projectId, monthStart, today)
     ) { health, curves, inventory, entries, pnl ->
@@ -348,6 +348,16 @@ class PoultryHubViewModel @Inject constructor(
     fun toggleHealthDone(event: BatchHealthEvent) {
         viewModelScope.launch {
             poultryCareRepository.saveHealthEvents(listOf(event.copy(done = !event.done)))
+        }
+    }
+
+    fun saveProjectStandardCurve(curve: StandardCurve, targetWeightG: Double) {
+        if (targetWeightG <= 0.0) return
+        viewModelScope.launch {
+            poultryRepository.saveProjectStandardCurve(
+                projectId = projectId,
+                curve = curve.copy(targetWeightG = targetWeightG)
+            )
         }
     }
 }

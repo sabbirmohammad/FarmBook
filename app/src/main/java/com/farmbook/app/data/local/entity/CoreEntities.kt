@@ -250,7 +250,10 @@ data class WagePaymentEntity(
     val fxRateUsed: Double? = null
 )
 
-@Entity(tableName = "inventory_items", indices = [Index("farmId"), Index("deletedAt")])
+@Entity(
+    tableName = "inventory_items",
+    indices = [Index("farmId"), Index("projectId"), Index("deletedAt")]
+)
 data class InventoryItemEntity(
     @PrimaryKey val id: String,
     val farmId: String,
@@ -261,7 +264,8 @@ data class InventoryItemEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val projectId: String? = null
 )
 
 @Entity(

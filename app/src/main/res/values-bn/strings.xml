@@ -158,8 +158,17 @@
     <string name="project_tab_scouting">পর্যবেক্ষণ</string>
     <string name="project_tab_weather_soil">আবহাওয়া ও মাটি</string>
     <string name="project_tab_harvest">ফসল তোলা</string>
+    <string name="project_tab_stock">মজুদ</string>
+    <string name="project_tab_routines">টিকা ও রুটিন</string>
     <string name="project_tab_money">টাকা-পয়সা</string>
     <string name="project_tab_insights">বিশ্লেষণ</string>
+    <string name="project_stock_items_label">মজুদ পণ্য</string>
+    <string name="project_stock_empty_message">শুধুমাত্র এই প্রকল্পে ব্যবহৃত খাদ্য, ওষুধ, সার বা অন্যান্য সামগ্রী এখানে যোগ করুন।</string>
+    <string name="project_routines_empty_message">এই প্রকল্পের জন্য টিকা, কৃমিনাশক, ওষুধ, খাবার বা স্প্রে রিমাইন্ডার সেট করুন।</string>
+    <string name="cow_target_curves_section">গবাদিপশুর বয়স ও জাত অনুযায়ী লক্ষ্যমাত্রা ওজন</string>
+    <string name="cow_target_curve_row_title_fmt">%1$s · %2$s মাস</string>
+    <string name="project_breed_targets_section">প্রকল্পের জাত অনুযায়ী আদর্শ ওজন সীমা</string>
+    <string name="poultry_curve_checkpoint_fmt">%1$s · দিন %2$s</string>
     <string name="unit_animal">পশু</string>
     <string name="unit_batch">ব্যাচ</string>
     <string name="unit_pond">পুকুর</string>
@@ -1132,7 +1141,7 @@
     <string name="routine_snooze_cta">পরে</string>
     <string name="routine_snooze_1h">১ ঘণ্টা পরে মনে করান</string>
     <string name="routine_snooze_tomorrow">আগামীকাল সকালে মনে করান</string>
-    <string name="routine_manage_cta">সব রুটিন দেখুন</string>
+    <string name="routine_manage_cta">প্রকল্পে পরিচালনা করুন</string>
     <string name="routine_today_card_title">আজকের খাবার, টিকা ও স্প্রের রুটিন</string>
     <string name="routine_today_empty">এখন কোনো রুটিন বাকি নেই। খাবার, গরু-মুরগির ভ্যাকসিন বা ফসলের ঔষধের রুটিন সেট করুন।</string>
     <string name="routine_empty_title">এখনো কোনো রুটিন যোগ করা হয়নি</string>

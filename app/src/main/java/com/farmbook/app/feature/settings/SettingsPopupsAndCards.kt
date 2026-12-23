@@ -43,7 +43,6 @@ import com.farmbook.app.core.designsystem.component.FxRateSheet
 import com.farmbook.app.core.designsystem.component.NumberInputSheet
 import com.farmbook.app.core.designsystem.component.UsdRateBanner
 import com.farmbook.app.core.designsystem.theme.FarmTheme
-import com.farmbook.app.domain.model.StandardCurve
 import kotlin.math.roundToInt
 
 internal sealed interface SettingsActiveSheet {
@@ -64,7 +63,6 @@ internal sealed interface SettingsActiveSheet {
     data object EditFeedBagKg : SettingsActiveSheet
     data object EditWeighInterval : SettingsActiveSheet
     data object EditReminderHour : SettingsActiveSheet
-    data class EditStandardCurve(val curve: StandardCurve) : SettingsActiveSheet
     data object NotificationPermission : SettingsActiveSheet
 }
 
@@ -231,7 +229,6 @@ internal fun SettingsActiveSheetHost(
     cfg: FormatConfig,
     viewModel: SettingsViewModel,
     onRequestNotificationPermission: () -> Unit,
-    onCurveSaved: () -> Unit,
     onOpenFxRate: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -348,7 +345,6 @@ internal fun SettingsActiveSheetHost(
             cfg = cfg,
             viewModel = viewModel,
             onRequestNotificationPermission = onRequestNotificationPermission,
-            onCurveSaved = onCurveSaved,
             onDismiss = onDismiss
         )
     }
@@ -443,7 +439,6 @@ private fun SettingsNumberAndPermSheets(
     cfg: FormatConfig,
     viewModel: SettingsViewModel,
     onRequestNotificationPermission: () -> Unit,
-    onCurveSaved: () -> Unit,
     onDismiss: () -> Unit
 ) {
     when (activeSheet) {
@@ -519,24 +514,6 @@ private fun SettingsNumberAndPermSheets(
             onConfirm = {
                 viewModel.setNotifications(state.prefs.notificationsEnabled, it.roundToInt())
                 onDismiss()
-            },
-            onDismiss = onDismiss
-        )
-
-        is SettingsActiveSheet.EditStandardCurve -> NumberInputSheet(
-            title = stringResource(
-                R.string.settings_unit_edit_title,
-                "${activeSheet.curve.strain} · D${activeSheet.curve.dayOrWeek}"
-            ),
-            initialText = AppFormatter.formatNumber(activeSheet.curve.targetWeightG, 0, cfg),
-            unitSymbol = stringResource(R.string.unit_gram_short),
-            allowDecimal = true,
-            isValidNumber = { it > 0.0 },
-            onConfirm = { newG ->
-                viewModel.updateCurveTargetWeight(activeSheet.curve, newG) {
-                    onCurveSaved()
-                    onDismiss()
-                }
             },
             onDismiss = onDismiss
         )

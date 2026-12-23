@@ -527,7 +527,7 @@ private fun handleFishAndCropQuickAdd(
     QuickAddMode.FISH_FEED -> {
         AddFishFeedBottomSheet(
             cycles = state.fishCycles,
-            feedInventory = state.poultryFeedInventory,
+            feedInventory = state.fishFeedInventory,
             onDismiss = onDismiss,
             onSave = { log, _ -> viewModel.saveFishFeed(log) { onFeedback(messages[8]) } }
         )
@@ -558,10 +558,11 @@ private fun handleFishAndCropQuickAdd(
 
     QuickAddMode.ROUTINE -> {
         val sector = state.activeProject?.type ?: ProjectModuleType.COW
+        val defaultProjId = state.activeProject?.id ?: state.projects.firstOrNull { it.type == sector }?.id
         RoutineFormSheet(
             initialDraft = RoutineDraft(
                 sector = sector,
-                projectId = state.activeProject?.id,
+                projectId = defaultProjId,
                 category = categoriesForSector(sector).first()
             ),
             projects = state.projects,

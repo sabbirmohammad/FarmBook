@@ -82,7 +82,7 @@ class BatchDetailViewModel @Inject constructor(
 
     val uiState: StateFlow<BatchDetailUiState> = combine(
         recordsFlow,
-        poultryRepository.observeStandardCurves(),
+        poultryRepository.observeStandardCurvesForProject(projectId),
         financeRepository.observeUnitProfit(UnitType.BATCH, batchId),
         preferencesRepository.preferences
     ) { records, curves, profit, prefs ->

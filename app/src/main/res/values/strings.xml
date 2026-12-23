@@ -158,8 +158,17 @@
     <string name="project_tab_scouting">Scouting</string>
     <string name="project_tab_weather_soil">Weather &amp; soil</string>
     <string name="project_tab_harvest">Harvest</string>
+    <string name="project_tab_stock">Stock</string>
+    <string name="project_tab_routines">Care &amp; Vaccines</string>
     <string name="project_tab_money">Money</string>
     <string name="project_tab_insights">Insights</string>
+    <string name="project_stock_items_label">Stock items</string>
+    <string name="project_stock_empty_message">Add feed, medicine, fertilizer, or supplies used specifically in this project.</string>
+    <string name="project_routines_empty_message">Set vaccine, deworming, medicine, feeding, or spray reminders just for this project.</string>
+    <string name="cow_target_curves_section">Herd age &amp; breed target weights</string>
+    <string name="cow_target_curve_row_title_fmt">%1$s · %2$s mo</string>
+    <string name="project_breed_targets_section">Project breed standard curves</string>
+    <string name="poultry_curve_checkpoint_fmt">%1$s · Day %2$s</string>
     <string name="unit_animal">Animal</string>
     <string name="unit_batch">Batch</string>
     <string name="unit_pond">Pond</string>
@@ -1132,7 +1141,7 @@
     <string name="routine_snooze_cta">Snooze</string>
     <string name="routine_snooze_1h">Remind in 1 hour</string>
     <string name="routine_snooze_tomorrow">Remind tomorrow morning</string>
-    <string name="routine_manage_cta">Manage routines</string>
+    <string name="routine_manage_cta">Manage in projects</string>
     <string name="routine_today_card_title">Today\'s feeding, vaccine &amp; spray alerts</string>
     <string name="routine_today_empty">No due routines right now. Set feeding times, cow/poultry vaccines, or crop sprays.</string>
     <string name="routine_empty_title">No routines added yet</string>

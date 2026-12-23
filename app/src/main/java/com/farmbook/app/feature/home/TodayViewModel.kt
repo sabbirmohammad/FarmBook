@@ -51,7 +51,9 @@ data class TodayAlert(
     val int1: Int = 0,
     val int2: Int = 0,
     val double1: Double = 0.0,
-    val date1: LocalDate? = null
+    val date1: LocalDate? = null,
+    val projectId: String? = null,
+    val projectName: String? = null
 )
 
 enum class TodayAlertKind {
@@ -114,7 +116,9 @@ class TodayViewModel @Inject constructor(
                                         kind = TodayAlertKind.OVERDUE_WEIGHING,
                                         param1 = proj.name,
                                         int1 = overdue.size,
-                                        int2 = intervalDays
+                                        int2 = intervalDays,
+                                        projectId = proj.id,
+                                        projectName = proj.name
                                     )
                                 )
                             }
@@ -129,7 +133,9 @@ class TodayViewModel @Inject constructor(
                                             id = "withdrawal-${ev.id}",
                                             kind = TodayAlertKind.MILK_WITHDRAWAL,
                                             param1 = label,
-                                            date1 = safeDate
+                                            date1 = safeDate,
+                                            projectId = proj.id,
+                                            projectName = proj.name
                                         )
                                     )
                                 }
@@ -142,16 +148,20 @@ class TodayViewModel @Inject constructor(
         }
 
     private val allAlertsFlow: Flow<List<TodayAlert>> = combine(
+        farmRepository.observeAllProjects(),
         labourInventoryRepository.observeInventoryBalances(),
         cowAlertsFlow
-    ) { inventory, cowAlerts ->
+    ) { projects, inventory, cowAlerts ->
+        val projectNames = projects.associate { it.id to it.name }
         val stockAlerts = inventory.filter { it.isLowStock }.map { bal ->
             TodayAlert(
                 id = "stock-${bal.item.id}",
                 kind = TodayAlertKind.LOW_STOCK,
                 param1 = bal.item.name,
                 param2 = bal.item.unit,
-                double1 = bal.onHandQty
+                double1 = bal.onHandQty,
+                projectId = bal.item.projectId,
+                projectName = bal.item.projectId?.let { projectNames[it] }
             )
         }
         stockAlerts + cowAlerts

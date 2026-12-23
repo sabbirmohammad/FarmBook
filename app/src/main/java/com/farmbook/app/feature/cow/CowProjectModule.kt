@@ -22,6 +22,8 @@ class CowProjectModule @Inject constructor() : ProjectModule {
         ProjectTab("breeding", R.string.project_tab_breeding),
         ProjectTab("health", R.string.project_tab_health),
         ProjectTab("feed", R.string.project_tab_feed),
+        ProjectTab("stock", R.string.project_tab_stock),
+        ProjectTab("routines", R.string.project_tab_routines),
         ProjectTab("money", R.string.project_tab_money),
         ProjectTab("insights", R.string.project_tab_insights)
     )

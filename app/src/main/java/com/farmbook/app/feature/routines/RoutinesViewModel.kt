@@ -80,7 +80,8 @@ private data class RoutineFilterSpec(
     val sector: ProjectModuleType?,
     val projectId: String?,
     val category: CareRoutineCategory?,
-    val dueOnly: Boolean
+    val dueOnly: Boolean,
+    val strictProject: Boolean
 )
 
 @HiltViewModel
@@ -94,6 +95,7 @@ class RoutinesViewModel @Inject constructor(
     private val projectIdFilter = MutableStateFlow<String?>(null)
     private val categoryFilter = MutableStateFlow<CareRoutineCategory?>(null)
     private val dueOnlyFilter = MutableStateFlow(false)
+    private val strictProjectMode = MutableStateFlow(false)
     private val exactAlarmPermitted = MutableStateFlow(RoutineAlarmScheduler.canScheduleExactAlarms(context))
     private var appliedInitialRouteKey: String? = null
 
@@ -101,9 +103,10 @@ class RoutinesViewModel @Inject constructor(
         sectorFilter,
         projectIdFilter,
         categoryFilter,
-        dueOnlyFilter
-    ) { sector, projId, category, dueOnly ->
-        RoutineFilterSpec(sector, projId, category, dueOnly)
+        dueOnlyFilter,
+        strictProjectMode
+    ) { sector, projId, category, dueOnly, strict ->
+        RoutineFilterSpec(sector, projId, category, dueOnly, strict)
     }
 
     val uiState: StateFlow<RoutinesUiState> = combine(
@@ -113,7 +116,12 @@ class RoutinesViewModel @Inject constructor(
         exactAlarmPermitted
     ) { routines, projects, filters, exactAllowed ->
         val nowMillis = System.currentTimeMillis()
-        val filtered = routines.filter { routine ->
+        val projectScopedBase = if (filters.strictProject && filters.projectId != null) {
+            routines.filter { it.projectId == filters.projectId }
+        } else {
+            routines
+        }
+        val filtered = projectScopedBase.filter { routine ->
             (filters.sector == null || routine.sector == filters.sector) &&
                 (filters.projectId == null || routine.projectId == null || routine.projectId == filters.projectId) &&
                 (filters.category == null || routine.category == filters.category)
@@ -138,8 +146,8 @@ class RoutinesViewModel @Inject constructor(
             dueRoutines = due,
             upcomingRoutines = upcoming,
             totalRoutineCount = filtered.size,
-            activeCount = routines.count { it.active },
-            dueCount = routines.count { CareRoutineEvaluator.isDueOrOverdue(it, nowMillis) },
+            activeCount = projectScopedBase.count { it.active },
+            dueCount = projectScopedBase.count { CareRoutineEvaluator.isDueOrOverdue(it, nowMillis) },
             canScheduleExactAlarms = exactAllowed
         )
     }.stateIn(
@@ -178,9 +186,17 @@ class RoutinesViewModel @Inject constructor(
         dueOnlyFilter.value = dueOnly
     }
 
+    fun lockToProject(sector: ProjectModuleType, projectId: String) {
+        strictProjectMode.value = true
+        sectorFilter.value = sector
+        projectIdFilter.value = projectId
+    }
+
     fun clearFilters() {
-        sectorFilter.value = null
-        projectIdFilter.value = null
+        if (!strictProjectMode.value) {
+            sectorFilter.value = null
+            projectIdFilter.value = null
+        }
         categoryFilter.value = null
         dueOnlyFilter.value = false
     }

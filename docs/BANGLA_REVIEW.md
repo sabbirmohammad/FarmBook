@@ -1,7 +1,7 @@
 # FarmBook Bangla String Review (`BANGLA_REVIEW.md`)
 
 Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/values-bn/strings.xml`.
-- Total `<string>` keys reviewed: **1206** (English: **1206**, Bangla: **1206**)
+- Total `<string>` keys reviewed: **1215** (English: **1215**, Bangla: **1215**)
 - Total `<plurals>` keys reviewed: **5** (English: **5**, Bangla: **5**)
 - Format placeholder mismatches: **0**
 
@@ -1174,7 +1174,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `routine_snooze_cta` | Snooze | পরে |
 | `routine_snooze_1h` | Remind in 1 hour | ১ ঘণ্টা পরে মনে করান |
 | `routine_snooze_tomorrow` | Remind tomorrow morning | আগামীকাল সকালে মনে করান |
-| `routine_manage_cta` | Manage routines | সব রুটিন দেখুন |
+| `routine_manage_cta` | Manage in projects | প্রকল্পে পরিচালনা করুন |
 | `routine_today_card_title` | Today\'s feeding, vaccine & spray alerts | আজকের খাবার, টিকা ও স্প্রের রুটিন |
 | `routine_today_empty` | No due routines right now. Set feeding times, cow/poultry vaccines, or crop sprays. | এখন কোনো রুটিন বাকি নেই। খাবার, গরু-মুরগির ভ্যাকসিন বা ফসলের ঔষধের রুটিন সেট করুন। |
 | `routine_empty_title` | No routines added yet | এখনো কোনো রুটিন যোগ করা হয়নি |
@@ -1253,6 +1253,20 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `routine_templates_sheet_subtitle` | Tap any template to customize dose, frequency & alarm times | ডোজ, বিরতি ও অ্যালার্ম সাজাতে যেকোনো টেমপ্লেটে ট্যাপ করুন |
 | `routine_due_count_label` | Due now | এখন বাকি |
 | `routine_active_count_label` | Active routines | সক্রিয় রুটিন |
+
+## 13d. Per-Project Stock, Routines & Breed Weight Targets (9)
+
+| Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
+|---|---|---|
+| `project_tab_stock` | Stock | মজুদ |
+| `project_tab_routines` | Care & Vaccines | টিকা ও রুটিন |
+| `project_stock_items_label` | Stock items | মজুদ পণ্য |
+| `project_stock_empty_message` | Add feed, medicine, fertilizer, or supplies used specifically in this project. | শুধুমাত্র এই প্রকল্পে ব্যবহৃত খাদ্য, ওষুধ, সার বা অন্যান্য সামগ্রী এখানে যোগ করুন। |
+| `project_routines_empty_message` | Set vaccine, deworming, medicine, feeding, or spray reminders just for this project. | এই প্রকল্পের জন্য টিকা, কৃমিনাশক, ওষুধ, খাবার বা স্প্রে রিমাইন্ডার সেট করুন। |
+| `cow_target_curves_section` | Herd age & breed target weights | গবাদিপশুর বয়স ও জাত অনুযায়ী লক্ষ্যমাত্রা ওজন |
+| `cow_target_curve_row_title_fmt` | %1$s · %2$s mo | %1$s · %2$s মাস |
+| `project_breed_targets_section` | Project breed standard curves | প্রকল্পের জাত অনুযায়ী আদর্শ ওজন সীমা |
+| `poultry_curve_checkpoint_fmt` | %1$s · Day %2$s | %1$s · দিন %2$s |
 
 ## 14. Common Actions, Units & Validation (34)
 

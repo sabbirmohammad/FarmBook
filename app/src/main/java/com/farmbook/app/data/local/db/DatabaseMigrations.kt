@@ -393,6 +393,28 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `inventory_items` ADD COLUMN `projectId` TEXT")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_inventory_items_projectId` " +
+                    "ON `inventory_items` (`projectId`)"
+            )
+            db.execSQL(
+                "UPDATE `inventory_items` SET `projectId` = (" +
+                    "SELECT sm.projectId FROM `stock_movements` sm " +
+                    "WHERE sm.itemId = `inventory_items`.id AND sm.projectId IS NOT NULL AND sm.deletedAt IS NULL " +
+                    "ORDER BY sm.dateEpochDay DESC LIMIT 1" +
+                    ") WHERE `projectId` IS NULL"
+            )
+            db.execSQL("ALTER TABLE `standard_curves` ADD COLUMN `projectId` TEXT")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_standard_curves_projectId` " +
+                    "ON `standard_curves` (`projectId`)"
+            )
+        }
+    }
+
     private val MONEY_AUDIT_TABLES = listOf(
         "projects",
         "ledger_entries",

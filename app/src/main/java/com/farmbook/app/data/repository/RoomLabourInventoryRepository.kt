@@ -41,16 +41,23 @@ class RoomLabourInventoryRepository @Inject constructor(private val labourInvent
         labourInventoryDao.upsertWagePayment(payment.copy(updatedAt = System.currentTimeMillis()).toEntity())
     }
 
-    override fun observeInventoryBalances(): Flow<List<InventoryBalance>> = combine(
-        labourInventoryDao.observeInventoryItems(),
-        labourInventoryDao.observeAllStockMovements()
-    ) { items, movements ->
-        val sumByItem = movements.groupBy { it.itemId }
-            .mapValues { (_, list) -> list.sumOf { it.qtyDelta } }
-        items.map { entity ->
-            val item = entity.toDomain()
-            val onHand = sumByItem[item.id] ?: 0.0
-            InventoryBalance(item = item, onHandQty = onHand, isLowStock = onHand <= item.minStock)
+    override fun observeInventoryBalances(projectId: String?): Flow<List<InventoryBalance>> {
+        val itemsFlow = if (projectId != null) {
+            labourInventoryDao.observeProjectInventoryItems(projectId)
+        } else {
+            labourInventoryDao.observeInventoryItems()
+        }
+        return combine(
+            itemsFlow,
+            labourInventoryDao.observeAllStockMovements()
+        ) { items, movements ->
+            val sumByItem = movements.groupBy { it.itemId }
+                .mapValues { (_, list) -> list.sumOf { it.qtyDelta } }
+            items.map { entity ->
+                val item = entity.toDomain()
+                val onHand = sumByItem[item.id] ?: 0.0
+                InventoryBalance(item = item, onHandQty = onHand, isLowStock = onHand <= item.minStock)
+            }
         }
     }
 

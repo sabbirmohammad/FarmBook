@@ -16,7 +16,7 @@ interface LabourInventoryRepository {
     fun observeAllWagePayments(): Flow<List<WagePayment>>
     suspend fun saveWagePayment(payment: WagePayment)
 
-    fun observeInventoryBalances(): Flow<List<InventoryBalance>>
+    fun observeInventoryBalances(projectId: String? = null): Flow<List<InventoryBalance>>
     suspend fun saveInventoryItem(item: InventoryItem)
     fun observeItemMovements(itemId: String): Flow<List<StockMovement>>
     suspend fun saveStockMovement(movement: StockMovement)

@@ -92,7 +92,7 @@ import com.farmbook.app.domain.formulas.CareRoutineEvaluator
 import com.farmbook.app.domain.model.CareRoutine
 import com.farmbook.app.domain.model.CareRoutineCategory
 
-private sealed interface RoutineSheetState {
+sealed interface RoutineSheetState {
     data object Closed : RoutineSheetState
     data object SectorPicker : RoutineSheetState
     data object CategoryPicker : RoutineSheetState
@@ -381,7 +381,7 @@ private fun RoutinesListBody(
 }
 
 @Composable
-private fun RoutinesOverviewCard(dueCount: Int, activeCount: Int, cfg: FormatConfig, onOpenTemplates: () -> Unit) {
+fun RoutinesOverviewCard(dueCount: Int, activeCount: Int, cfg: FormatConfig, onOpenTemplates: () -> Unit) {
     FarmCard(containerColor = FarmTheme.colors.surface) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -422,12 +422,13 @@ private fun RoutinesOverviewCard(dueCount: Int, activeCount: Int, cfg: FormatCon
 }
 
 @Composable
-private fun RoutinesFilterPillStrip(
+fun RoutinesFilterPillStrip(
     state: RoutinesUiState,
     onOpenSectorPicker: () -> Unit,
     onOpenCategoryPicker: () -> Unit,
     onToggleDueOnly: () -> Unit,
-    onClearFilters: () -> Unit
+    onClearFilters: () -> Unit,
+    showSectorFilter: Boolean = true
 ) {
     val sectorLabel = state.selectedSectorFilter?.let { stringResource(it.sectorLabelRes()) }
         ?: stringResource(R.string.routine_filter_all)
@@ -435,7 +436,7 @@ private fun RoutinesFilterPillStrip(
         ?: stringResource(R.string.routine_all_categories)
     val sectorAccent = state.selectedSectorFilter?.let { FarmTheme.projectAccent(it).accentStrong }
         ?: FarmTheme.colors.brand
-    val hasActiveFilter = state.selectedSectorFilter != null ||
+    val hasActiveFilter = (showSectorFilter && state.selectedSectorFilter != null) ||
         state.selectedCategoryFilter != null ||
         state.dueOnlyFilter
 
@@ -443,16 +444,18 @@ private fun RoutinesFilterPillStrip(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
     ) {
-        item(key = "pill_sector") {
-            FilterDropdownPill(
-                label = sectorLabel,
-                active = state.selectedSectorFilter != null,
-                accentColor = sectorAccent,
-                onClick = onOpenSectorPicker,
-                leadingIcon = state.selectedSectorFilter?.let { mod ->
-                    { ProjectGlyph(type = mod, size = 16.dp) }
-                }
-            )
+        if (showSectorFilter) {
+            item(key = "pill_sector") {
+                FilterDropdownPill(
+                    label = sectorLabel,
+                    active = state.selectedSectorFilter != null,
+                    accentColor = sectorAccent,
+                    onClick = onOpenSectorPicker,
+                    leadingIcon = state.selectedSectorFilter?.let { mod ->
+                        { ProjectGlyph(type = mod, size = 16.dp) }
+                    }
+                )
+            }
         }
         item(key = "pill_category") {
             FilterDropdownPill(
@@ -495,7 +498,7 @@ private fun RoutinesFilterPillStrip(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CareRoutineCard(
+fun CareRoutineCard(
     routine: CareRoutine,
     projectName: String?,
     isDue: Boolean,
@@ -756,7 +759,7 @@ private fun RoutineTemplatesSheet(
 }
 
 @Composable
-private fun RoutineSheetsHost(
+fun RoutineSheetsHost(
     activeSheet: RoutineSheetState,
     state: RoutinesUiState,
     cfg: FormatConfig,
@@ -769,7 +772,8 @@ private fun RoutineSheetsHost(
     onEditSheet: (CareRoutine) -> Unit,
     onConfirmDeleteSheet: (CareRoutine) -> Unit,
     viewModel: RoutinesViewModel,
-    onShowSnackbar: (String, FarmSnackbarTone) -> Unit
+    onShowSnackbar: (String, FarmSnackbarTone) -> Unit,
+    lockedProject: com.farmbook.app.domain.model.Project? = null
 ) {
     val resources = LocalResources.current
     when (activeSheet) {
@@ -826,6 +830,7 @@ private fun RoutineSheetsHost(
         is RoutineSheetState.Form -> RoutineFormSheet(
             initialDraft = activeSheet.draft,
             projects = state.projects,
+            lockedProject = lockedProject,
             onDismiss = onDismiss,
             onSave = { draft ->
                 viewModel.saveRoutine(draft) {

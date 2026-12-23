@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -55,10 +54,8 @@ import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
 import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
 import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.component.PrimaryButton
-import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.component.rememberFarmSnackbarState
 import com.farmbook.app.core.designsystem.theme.FarmTheme
-import com.farmbook.app.domain.model.StandardCurve
 import com.farmbook.app.domain.repository.ThemeMode
 import com.farmbook.app.feature.update.AppUpdateFlowHost
 import com.farmbook.app.feature.update.AppUpdateSettingsCard
@@ -80,7 +77,6 @@ fun SettingsRoute(
 
     val farmSavedMsg = stringResource(R.string.settings_farm_name_saved)
     val pinSavedMsg = stringResource(R.string.settings_pin_saved)
-    val curveSavedMsg = stringResource(R.string.settings_curve_saved)
     val upToDateMsg = stringResource(R.string.update_up_to_date_snackbar, updateState.installedVersionName)
 
     val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -203,16 +199,6 @@ fun SettingsRoute(
                     }
                 )
             }
-            item(key = "settings_curves_header") {
-                Text(stringResource(R.string.settings_curves_section), style = FarmTheme.typography.sectionTitle)
-            }
-            items(state.standardCurves.take(24), key = { "curve_${it.id}" }) { curve ->
-                StandardCurveEditRow(
-                    curve = curve,
-                    cfg = cfg,
-                    onEdit = { activeSheet = SettingsActiveSheet.EditStandardCurve(curve) }
-                )
-            }
         }
     }
 
@@ -226,7 +212,6 @@ fun SettingsRoute(
                 notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         },
-        onCurveSaved = { snackbarState.show(curveSavedMsg, FarmSnackbarTone.SUCCESS) },
         onOpenFxRate = { activeSheet = SettingsActiveSheet.FxRate },
         onDismiss = { activeSheet = SettingsActiveSheet.None }
     )
@@ -368,34 +353,6 @@ private fun AppLockSettingsCard(enabled: Boolean, onSave: (Boolean, String?) -> 
                     pinText = ""
                 },
                 modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
-private fun StandardCurveEditRow(curve: StandardCurve, cfg: FormatConfig, onEdit: () -> Unit) {
-    val weightText = AppFormatter.formatNumber(curve.targetWeightG, 0, cfg)
-    val fcrText = AppFormatter.formatNumber(curve.targetFcr, 2, cfg)
-    FarmCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("${curve.strain} · D${curve.dayOrWeek}", style = FarmTheme.typography.sectionTitle)
-                Text(
-                    "${stringResource(R.string.poultry_fcr_label)} $fcrText · ${
-                        stringResource(R.string.settings_standard_target_label)
-                    } $weightText ${stringResource(R.string.unit_gram_short)}",
-                    style = FarmTheme.typography.label,
-                    color = FarmTheme.colors.inkMuted
-                )
-            }
-            SecondaryButton(
-                text = stringResource(R.string.fx_rate_edit_cta),
-                onClick = onEdit
             )
         }
     }

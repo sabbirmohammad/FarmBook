@@ -82,6 +82,7 @@ data class QuickAddUiState(
     val poultryFeedInventory: List<InventoryBalance> = emptyList(),
     val fishPonds: List<Pond> = emptyList(),
     val fishCycles: List<Cycle> = emptyList(),
+    val fishFeedInventory: List<InventoryBalance> = emptyList(),
     val fishProjectId: String? = null,
     val cropPlots: List<Plot> = emptyList(),
     val cropCycles: List<CropCycle> = emptyList(),
@@ -105,7 +106,8 @@ private data class QuickAddPoultryData(
 private data class QuickAddFishData(
     val projectId: String? = null,
     val ponds: List<Pond> = emptyList(),
-    val cycles: List<Cycle> = emptyList()
+    val cycles: List<Cycle> = emptyList(),
+    val feedInventory: List<InventoryBalance> = emptyList()
 )
 
 private data class QuickAddCropData(
@@ -167,6 +169,7 @@ class QuickAddViewModel @Inject constructor(
                 poultryFeedInventory = poultryData.feedInventory,
                 fishPonds = fishData.ponds,
                 fishCycles = fishData.cycles,
+                fishFeedInventory = fishData.feedInventory,
                 fishProjectId = fishData.projectId,
                 cropPlots = cropData.plots,
                 cropCycles = cropData.cycles,
@@ -236,7 +239,7 @@ class QuickAddViewModel @Inject constructor(
         combine(
             modules.poultry.observeBatches(projectId),
             modules.poultry.observeProjectDailies(projectId),
-            labourInventoryRepository.observeInventoryBalances()
+            labourInventoryRepository.observeInventoryBalances(projectId)
         ) { batches, dailies, inv ->
             QuickAddPoultryData(batches, dailies, inv.filter { it.item.category == InventoryCategory.FEED })
         }
@@ -247,8 +250,16 @@ class QuickAddViewModel @Inject constructor(
     } else {
         combine(
             modules.fish.observePonds(projectId),
-            modules.fish.observeProjectCycles(projectId)
-        ) { ponds, cycles -> QuickAddFishData(projectId, ponds, cycles) }
+            modules.fish.observeProjectCycles(projectId),
+            labourInventoryRepository.observeInventoryBalances(projectId)
+        ) { ponds, cycles, inv ->
+            QuickAddFishData(
+                projectId = projectId,
+                ponds = ponds,
+                cycles = cycles,
+                feedInventory = inv.filter { it.item.category == InventoryCategory.FEED }
+            )
+        }
     }
 
     private fun observeCropContext(projectId: String?) = if (projectId == null) {

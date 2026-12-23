@@ -124,7 +124,8 @@ data class StandardCurve(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val syncState: SyncState = SyncState.LOCAL
+    val syncState: SyncState = SyncState.LOCAL,
+    val projectId: String? = null
 )
 
 data class BatchSnapshot(

@@ -45,6 +45,7 @@ import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.model.BatchHealthEvent
 import com.farmbook.app.domain.model.BatchSnapshot
 import com.farmbook.app.domain.model.BatchStatus
+import com.farmbook.app.domain.model.StandardCurve
 import com.farmbook.app.feature.common.labelRes
 import java.time.YearMonth
 
@@ -59,7 +60,8 @@ data class PoultryHubActions(
     val onToggleHealthDone: (BatchHealthEvent) -> Unit,
     val onStatusFilterChange: (BatchStatus?) -> Unit,
     val onOpenTable: (String, String, String?, List<ChartTableRow>) -> Unit,
-    val onOpenRoutines: () -> Unit = {}
+    val onOpenRoutines: () -> Unit = {},
+    val onEditStandardCurve: (StandardCurve) -> Unit = {}
 )
 
 fun LazyListScope.poultryHubTabItems(tabKey: String, state: PoultryHubUiState, actions: PoultryHubActions) {
@@ -70,7 +72,7 @@ fun LazyListScope.poultryHubTabItems(tabKey: String, state: PoultryHubUiState, a
         "eggs" -> poultryEggsItems(state, actions)
         "health" -> poultryHealthItems(state, actions)
         "money" -> poultryMoneyItems(state, actions)
-        "insights" -> poultryInsightsItems(state)
+        "insights" -> poultryInsightsItems(state, actions)
     }
 }
 
@@ -526,7 +528,7 @@ private fun LazyListScope.poultryMoneyItems(state: PoultryHubUiState, actions: P
     }
 }
 
-private fun LazyListScope.poultryInsightsItems(state: PoultryHubUiState) {
+private fun LazyListScope.poultryInsightsItems(state: PoultryHubUiState, actions: PoultryHubActions) {
     item(key = "poultry_insights_curves") {
         val cfg = FarmTheme.formatConfig
         FarmCard {
@@ -561,6 +563,47 @@ private fun LazyListScope.poultryInsightsItems(state: PoultryHubUiState) {
                     text = stringResource(R.string.poultry_insights_vs_fmt, actualStr, targetStr, epefStr),
                     style = FarmTheme.typography.numericLabel,
                     color = FarmTheme.colors.inkMuted
+                )
+            }
+        }
+    }
+
+    item(key = "poultry_insights_curve_editor_header") {
+        Text(
+            text = stringResource(R.string.project_breed_targets_section),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+    }
+
+    items(state.standardCurves, key = { "poultry_curve_${it.strain}_${it.birdType}_${it.dayOrWeek}" }) { curve ->
+        val cfg = FarmTheme.formatConfig
+        val weightText = AppFormatter.formatNumber(curve.targetWeightG, 0, cfg)
+        val fcrText = AppFormatter.formatNumber(curve.targetFcr, 2, cfg)
+        val dayStr = AppFormatter.formatNumber(curve.dayOrWeek, 0, cfg, southAsianGrouping = false)
+        FarmCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.poultry_curve_checkpoint_fmt, curve.strain, dayStr),
+                        style = FarmTheme.typography.sectionTitle,
+                        color = FarmTheme.colors.ink
+                    )
+                    Text(
+                        text = "${stringResource(R.string.poultry_fcr_label)} $fcrText · ${
+                            stringResource(R.string.settings_standard_target_label)
+                        } $weightText ${stringResource(R.string.unit_gram_short)}",
+                        style = FarmTheme.typography.numericLabel,
+                        color = FarmTheme.colors.inkMuted
+                    )
+                }
+                SecondaryButton(
+                    text = stringResource(R.string.fx_rate_edit_cta),
+                    onClick = { actions.onEditStandardCurve(curve) }
                 )
             }
         }

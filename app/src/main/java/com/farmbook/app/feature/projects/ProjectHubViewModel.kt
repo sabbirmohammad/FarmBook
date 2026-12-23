@@ -70,6 +70,8 @@ class ProjectHubViewModel @Inject constructor(
     private val route = savedStateHandle.toRoute<FarmBookRoute.ProjectHub>()
     val projectId: String = route.projectId
     private val selectedTabIndex = MutableStateFlow(0)
+    private var initialTabApplied = false
+    private var latestTabs: List<ProjectTab> = emptyList()
 
     private val today = LocalDate.now()
     private val monthStart = YearMonth.from(today).atDay(1)
@@ -147,6 +149,14 @@ class ProjectHubViewModel @Inject constructor(
                         prefs = prefs,
                         metrics = metrics
                     )
+                    latestTabs = module.tabs
+                    if (!initialTabApplied) {
+                        initialTabApplied = true
+                        val requestedIdx = route.initialTabKey?.let { key ->
+                            module.tabs.indexOfFirst { it.key == key }
+                        } ?: -1
+                        if (requestedIdx >= 0) selectedTabIndex.value = requestedIdx
+                    }
                     ProjectHubUiState(
                         isLoading = false,
                         project = project,
@@ -266,5 +276,10 @@ class ProjectHubViewModel @Inject constructor(
 
     fun selectTab(index: Int) {
         selectedTabIndex.value = index
+    }
+
+    fun selectTabByKey(key: String) {
+        val idx = latestTabs.indexOfFirst { it.key == key }
+        if (idx >= 0) selectedTabIndex.value = idx
     }
 }

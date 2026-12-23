@@ -198,7 +198,7 @@ data class BatchHealthEventEntity(
 
 @Entity(
     tableName = "standard_curves",
-    indices = [Index("strain"), Index("birdType"), Index("deletedAt")]
+    indices = [Index("strain"), Index("birdType"), Index("projectId"), Index("deletedAt")]
 )
 data class StandardCurveEntity(
     @PrimaryKey val id: String,
@@ -212,7 +212,8 @@ data class StandardCurveEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-    val syncState: SyncState
+    val syncState: SyncState,
+    val projectId: String? = null
 )
 
 fun HouseEntity.toDomain() = House(
@@ -441,7 +442,8 @@ fun StandardCurveEntity.toDomain() = StandardCurve(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    projectId = projectId
 )
 
 fun StandardCurve.toEntity() = StandardCurveEntity(
@@ -456,5 +458,6 @@ fun StandardCurve.toEntity() = StandardCurveEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
-    syncState = syncState
+    syncState = syncState,
+    projectId = projectId
 )

@@ -57,14 +57,33 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 fun defaultCowTargetCurves(curves: List<TargetCurve>, projectId: String): List<TargetCurve> {
-    if (curves.isNotEmpty()) return curves
     val dairyPoints = listOf(0 to 38.0, 3 to 95.0, 6 to 155.0, 12 to 260.0, 18 to 360.0, 24 to 450.0, 36 to 520.0)
     val beefPoints = listOf(0 to 40.0, 6 to 165.0, 12 to 290.0, 18 to 410.0, 24 to 490.0)
-    return dairyPoints.map { (m, kg) ->
-        TargetCurve(projectId = projectId, breedOrMode = "DAIRY", ageMonths = m, targetKg = kg)
+    val defaults = dairyPoints.map { (m, kg) ->
+        TargetCurve(
+            id = "cow-curve-$projectId-dairy-$m",
+            projectId = projectId,
+            breedOrMode = "DAIRY",
+            ageMonths = m,
+            targetKg = kg
+        )
     } + beefPoints.map { (m, kg) ->
-        TargetCurve(projectId = projectId, breedOrMode = "BEEF", ageMonths = m, targetKg = kg)
+        TargetCurve(
+            id = "cow-curve-$projectId-beef-$m",
+            projectId = projectId,
+            breedOrMode = "BEEF",
+            ageMonths = m,
+            targetKg = kg
+        )
     }
+    if (curves.isEmpty()) return defaults
+    val overridesByKey = curves.associateBy { it.breedOrMode.uppercase() to it.ageMonths }
+    val merged = defaults.map { base ->
+        overridesByKey[base.breedOrMode.uppercase() to base.ageMonths] ?: base
+    }
+    val baseKeys = merged.map { it.breedOrMode.uppercase() to it.ageMonths }.toSet()
+    val extras = curves.filter { (it.breedOrMode.uppercase() to it.ageMonths) !in baseKeys }
+    return (merged + extras).sortedWith(compareBy({ it.breedOrMode }, { it.ageMonths }))
 }
 
 fun filterWeightsForPeriod(

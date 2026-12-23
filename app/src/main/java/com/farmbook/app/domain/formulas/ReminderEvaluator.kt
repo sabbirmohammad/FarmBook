@@ -239,7 +239,8 @@ object ReminderEvaluator {
                     key = "low_stock_${bal.item.id}",
                     title = labels.lowStockTitle(bal.item.name),
                     body = labels.lowStockBody(qtyStr, bal.item.unit),
-                    target = ReminderTarget.INVENTORY
+                    target = ReminderTarget.INVENTORY,
+                    projectId = bal.item.projectId
                 )
             )
         }

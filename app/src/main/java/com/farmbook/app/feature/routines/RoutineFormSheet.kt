@@ -82,11 +82,16 @@ fun RoutineFormSheet(
     initialDraft: RoutineDraft,
     projects: List<Project>,
     onDismiss: () -> Unit,
-    onSave: (RoutineDraft) -> Unit
+    onSave: (RoutineDraft) -> Unit,
+    lockedProject: Project? = null
 ) {
     val cfg = FarmTheme.formatConfig
-    var sector by remember(initialDraft) { mutableStateOf(initialDraft.sector) }
-    var projectId by remember(initialDraft) { mutableStateOf(initialDraft.projectId) }
+    var sector by remember(initialDraft, lockedProject) {
+        mutableStateOf(lockedProject?.type ?: initialDraft.sector)
+    }
+    var projectId by remember(initialDraft, lockedProject) {
+        mutableStateOf(lockedProject?.id ?: initialDraft.projectId)
+    }
     var category by remember(initialDraft) { mutableStateOf(initialDraft.category) }
     var title by remember(initialDraft) { mutableStateOf(initialDraft.title) }
     var doseOrQty by remember(initialDraft) { mutableStateOf(initialDraft.doseOrQty) }
@@ -145,31 +150,23 @@ fun RoutineFormSheet(
         onDismissRequest = onDismiss
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)) {
-            RoutineSectorStrip(
-                selectedSector = sector,
-                onSelect = { mod ->
+            RoutineScopeSelectors(
+                lockedProject = lockedProject,
+                sector = sector,
+                category = category,
+                hasProjects = sectorProjects.isNotEmpty(),
+                selectedProjectName = selectedProjectName,
+                onSelectSector = { mod ->
                     sector = mod
                     if (projects.firstOrNull { it.id == projectId }?.type != mod) {
                         projectId = projects.firstOrNull { it.type == mod }?.id
                     }
                     val modCats = categoriesForSector(mod)
                     if (category !in modCats) category = modCats.first()
-                }
+                },
+                onOpenCategoryPicker = { activePicker = RoutineFormPicker.CATEGORY },
+                onOpenProjectPicker = { activePicker = RoutineFormPicker.PROJECT }
             )
-            RoutinePickerFieldRow(
-                label = stringResource(R.string.routine_field_category),
-                value = stringResource(category.labelRes()),
-                icon = Icons.Rounded.Category,
-                onClick = { activePicker = RoutineFormPicker.CATEGORY }
-            )
-            if (sectorProjects.isNotEmpty()) {
-                RoutinePickerFieldRow(
-                    label = stringResource(R.string.routine_field_project),
-                    value = selectedProjectName ?: stringResource(R.string.routine_project_all),
-                    icon = Icons.Rounded.Folder,
-                    onClick = { activePicker = RoutineFormPicker.PROJECT }
-                )
-            }
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
@@ -266,6 +263,36 @@ fun RoutineFormSheet(
             editingTimeIndex = null
         }
     )
+}
+
+@Composable
+private fun RoutineScopeSelectors(
+    lockedProject: Project?,
+    sector: ProjectModuleType,
+    category: CareRoutineCategory,
+    hasProjects: Boolean,
+    selectedProjectName: String?,
+    onSelectSector: (ProjectModuleType) -> Unit,
+    onOpenCategoryPicker: () -> Unit,
+    onOpenProjectPicker: () -> Unit
+) {
+    if (lockedProject == null) {
+        RoutineSectorStrip(selectedSector = sector, onSelect = onSelectSector)
+    }
+    RoutinePickerFieldRow(
+        label = stringResource(R.string.routine_field_category),
+        value = stringResource(category.labelRes()),
+        icon = Icons.Rounded.Category,
+        onClick = onOpenCategoryPicker
+    )
+    if (lockedProject == null && hasProjects) {
+        RoutinePickerFieldRow(
+            label = stringResource(R.string.routine_field_project),
+            value = selectedProjectName ?: stringResource(R.string.routine_project_all),
+            icon = Icons.Rounded.Folder,
+            onClick = onOpenProjectPicker
+        )
+    }
 }
 
 @Composable

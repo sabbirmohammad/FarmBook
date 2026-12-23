@@ -109,7 +109,7 @@ import com.farmbook.app.data.local.entity.WorkerEntity
         CropHarvestEntity::class,
         CareRoutineEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(
@@ -138,6 +138,6 @@ abstract class FarmBookDatabase : RoomDatabase() {
 
     companion object {
         const val DB_NAME = "farmbook.db"
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 7
     }
 }

@@ -50,6 +50,7 @@ import com.farmbook.app.domain.formulas.BreedingStage
 import com.farmbook.app.domain.formulas.CowFormulas
 import com.farmbook.app.domain.model.AnimalMode
 import com.farmbook.app.domain.model.LedgerKind
+import com.farmbook.app.domain.model.TargetCurve
 import com.farmbook.app.feature.common.labelRes
 import com.farmbook.app.feature.common.resolveBreedLabel
 import java.time.LocalDate
@@ -67,7 +68,8 @@ data class CowHubActions(
     val onMilkPeriodSelected: (ChartPeriod) -> Unit,
     val onOpenMilkTable: (List<ChartTableRow>) -> Unit,
     val onOpenMoneyTable: (List<ChartTableRow>) -> Unit,
-    val onOpenRoutines: () -> Unit = {}
+    val onOpenRoutines: () -> Unit = {},
+    val onEditTargetCurve: (TargetCurve) -> Unit = {}
 )
 
 fun LazyListScope.cowHubTabItems(
@@ -83,7 +85,7 @@ fun LazyListScope.cowHubTabItems(
         "health" -> cowHealthItems(state, actions)
         "feed" -> cowFeedItems(state, actions)
         "money" -> cowMoneyItems(state, actions)
-        "insights" -> cowInsightsItems(state)
+        "insights" -> cowInsightsItems(state, actions)
     }
 }
 
@@ -738,7 +740,7 @@ private fun LazyListScope.cowMoneyItems(state: CowHubUiState, actions: CowHubAct
     }
 }
 
-private fun LazyListScope.cowInsightsItems(state: CowHubUiState) {
+private fun LazyListScope.cowInsightsItems(state: CowHubUiState, actions: CowHubActions) {
     item(key = "cow_insights_card") {
         val cfg = FarmTheme.formatConfig
         FarmCard {
@@ -772,6 +774,49 @@ private fun LazyListScope.cowInsightsItems(state: CowHubUiState) {
                         Triple(label, grams, valueStr)
                     },
                     barColor = FarmTheme.projectAccent(ProjectModuleType.COW).accent
+                )
+            }
+        }
+    }
+
+    item(key = "cow_insights_target_curves_header") {
+        Text(
+            text = stringResource(R.string.cow_target_curves_section),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+    }
+
+    items(state.targetCurves, key = { "cow_curve_${it.breedOrMode}_${it.ageMonths}" }) { curve ->
+        val cfg = FarmTheme.formatConfig
+        val modeLabel = if (curve.breedOrMode.equals("BEEF", ignoreCase = true)) {
+            stringResource(AnimalMode.BEEF.labelRes())
+        } else {
+            stringResource(AnimalMode.DAIRY.labelRes())
+        }
+        val ageStr = AppFormatter.formatNumber(curve.ageMonths, 0, cfg, southAsianGrouping = false)
+        val weightStr = AppFormatter.formatWeight(curve.targetKg, state.weightUnit, cfg)
+        FarmCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.cow_target_curve_row_title_fmt, modeLabel, ageStr),
+                        style = FarmTheme.typography.sectionTitle,
+                        color = FarmTheme.colors.ink
+                    )
+                    Text(
+                        text = "${stringResource(R.string.settings_standard_target_label)} $weightStr",
+                        style = FarmTheme.typography.numericLabel,
+                        color = FarmTheme.colors.inkMuted
+                    )
+                }
+                SecondaryButton(
+                    text = stringResource(R.string.fx_rate_edit_cta),
+                    onClick = { actions.onEditTargetCurve(curve) }
                 )
             }
         }

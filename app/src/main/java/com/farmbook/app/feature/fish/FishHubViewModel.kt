@@ -133,7 +133,7 @@ class FishHubViewModel @Inject constructor(
         fishCareRepository.observeProjectFeedLogs(projectId),
         fishCareRepository.observeProjectEvents(projectId),
         fishCareRepository.observeProjectHarvests(projectId),
-        labourInventoryRepository.observeInventoryBalances()
+        labourInventoryRepository.observeInventoryBalances(projectId)
     ) { water, feed, events, harvests, inv ->
         FishCareBundle(water, feed, events, harvests, inv)
     }

@@ -49,6 +49,7 @@ import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.model.InventoryBalance
 import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.InventoryItem
+import com.farmbook.app.domain.model.Project
 import com.farmbook.app.domain.model.StockReason
 import com.farmbook.app.feature.common.labelRes
 
@@ -137,7 +138,7 @@ fun InventoryTabContent(
         StockMovementSheet(
             item = item,
             reason = reason,
-            state = state,
+            projects = state.projects,
             cfg = cfg,
             onDismiss = { movementTarget = null },
             onSave = { projId, qty, cost ->
@@ -149,12 +150,7 @@ fun InventoryTabContent(
 }
 
 @Composable
-private fun InventoryItemCard(
-    balance: InventoryBalance,
-    cfg: FormatConfig,
-    onAddStock: () -> Unit,
-    onUseStock: () -> Unit
-) {
+fun InventoryItemCard(balance: InventoryBalance, cfg: FormatConfig, onAddStock: () -> Unit, onUseStock: () -> Unit) {
     val item = balance.item
     val targetScale = (item.minStock * 2.0).coerceAtLeast(balance.onHandQty).coerceAtLeast(1.0)
     val fillRatio = (balance.onHandQty / targetScale).toFloat().coerceIn(0.03f, 1f)
@@ -228,16 +224,19 @@ private fun InventoryItemCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddInventoryItemSheet(
+fun AddInventoryItemSheet(
     cfg: FormatConfig,
     onDismiss: () -> Unit,
-    onSave: (String, InventoryCategory, String, String) -> Unit
+    onSave: (String, InventoryCategory, String, String) -> Unit,
+    allowedCategories: List<InventoryCategory> = InventoryCategory.entries
 ) {
     val defaultUnit = stringResource(R.string.unit_weight_kg)
     val defaultMinStock = remember(cfg) { AppFormatter.formatNumber(50, 0, cfg) }
 
     var name by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(InventoryCategory.FEED) }
+    var category by remember(allowedCategories) {
+        mutableStateOf(allowedCategories.firstOrNull() ?: InventoryCategory.FEED)
+    }
     var unit by remember(defaultUnit) { mutableStateOf(defaultUnit) }
     var minStock by remember(defaultMinStock) { mutableStateOf(defaultMinStock) }
 
@@ -260,7 +259,7 @@ private fun AddInventoryItemSheet(
             modifier = Modifier.fillMaxWidth()
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-            InventoryCategory.entries.forEach { cat ->
+            allowedCategories.forEach { cat ->
                 FilterChip(
                     selected = category == cat,
                     onClick = { category = cat },
@@ -290,15 +289,18 @@ private fun AddInventoryItemSheet(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StockMovementSheet(
+fun StockMovementSheet(
     item: InventoryItem,
     reason: StockReason,
-    state: InventoryUiState,
+    projects: List<Project>,
     cfg: FormatConfig,
     onDismiss: () -> Unit,
-    onSave: (String?, String, String) -> Unit
+    onSave: (String?, String, String) -> Unit,
+    lockedProjectId: String? = null
 ) {
-    var projectId by remember(state.projects) { mutableStateOf(state.projects.firstOrNull()?.id) }
+    var projectId by remember(projects, lockedProjectId) {
+        mutableStateOf(lockedProjectId ?: projects.firstOrNull()?.id)
+    }
     var qty by remember { mutableStateOf("") }
     var unitCost by remember { mutableStateOf("") }
     val titleRes = if (reason == StockReason.PURCHASE) R.string.inv_add_stock else R.string.inv_use_stock
@@ -310,14 +312,14 @@ private fun StockMovementSheet(
         isDirty = qty.isNotBlank() || unitCost.isNotBlank(),
         primaryLabel = stringResource(R.string.qa_save),
         primaryEnabled = parsedQty != null && parsedQty > 0.0,
-        onPrimaryClick = { onSave(projectId, qty, unitCost) },
+        onPrimaryClick = { onSave(lockedProjectId ?: projectId, qty, unitCost) },
         secondaryLabel = stringResource(R.string.action_cancel),
         onSecondaryClick = onDismiss,
         onDismissRequest = onDismiss
     ) {
-        if (state.projects.isNotEmpty()) {
+        if (lockedProjectId == null && projects.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-                state.projects.forEach { proj ->
+                projects.forEach { proj ->
                     FilterChip(
                         selected = projectId == proj.id,
                         onClick = { projectId = proj.id },

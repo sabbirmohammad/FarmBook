@@ -158,6 +158,9 @@ interface LabourInventoryDao {
     @Query("SELECT * FROM inventory_items WHERE deletedAt IS NULL ORDER BY name ASC")
     fun observeInventoryItems(): Flow<List<InventoryItemEntity>>
 
+    @Query("SELECT * FROM inventory_items WHERE projectId = :projectId AND deletedAt IS NULL ORDER BY name ASC")
+    fun observeProjectInventoryItems(projectId: String): Flow<List<InventoryItemEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertStockMovement(movement: StockMovementEntity)
 

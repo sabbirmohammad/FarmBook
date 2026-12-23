@@ -45,11 +45,11 @@ fun WagePayment.toEntity() = WagePaymentEntity(
 )
 
 fun InventoryItemEntity.toDomain() = InventoryItem(
-    id, farmId, name, category, unit, minStock, createdAt, updatedAt, deletedAt, syncState
+    id, farmId, name, category, unit, minStock, createdAt, updatedAt, deletedAt, syncState, projectId
 )
 
 fun InventoryItem.toEntity() = InventoryItemEntity(
-    id, farmId, name, category, unit, minStock, createdAt, updatedAt, deletedAt, syncState
+    id, farmId, name, category, unit, minStock, createdAt, updatedAt, deletedAt, syncState, projectId
 )
 
 fun StockMovementEntity.toDomain() = StockMovement(

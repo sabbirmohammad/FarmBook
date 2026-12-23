@@ -26,6 +26,8 @@ interface PoultryRepository {
     suspend fun saveWeighing(weighing: BatchWeighing)
 
     fun observeStandardCurves(): Flow<List<StandardCurve>>
+    fun observeStandardCurvesForProject(projectId: String): Flow<List<StandardCurve>>
     suspend fun saveStandardCurves(curves: List<StandardCurve>)
+    suspend fun saveProjectStandardCurve(projectId: String, curve: StandardCurve)
     suspend fun ensureDefaultStandardCurves()
 }

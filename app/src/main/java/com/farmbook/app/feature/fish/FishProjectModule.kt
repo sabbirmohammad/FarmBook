@@ -22,6 +22,8 @@ class FishProjectModule @Inject constructor() : ProjectModule {
         ProjectTab("growth", R.string.project_tab_growth),
         ProjectTab("feeding", R.string.project_tab_feeding),
         ProjectTab("events", R.string.project_tab_events),
+        ProjectTab("stock", R.string.project_tab_stock),
+        ProjectTab("routines", R.string.project_tab_routines),
         ProjectTab("money", R.string.project_tab_money),
         ProjectTab("insights", R.string.project_tab_insights)
     )

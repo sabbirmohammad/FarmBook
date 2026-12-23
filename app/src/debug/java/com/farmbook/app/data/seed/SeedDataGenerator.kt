@@ -342,26 +342,83 @@ class SeedDataGenerator @Inject constructor(private val db: FarmBookDatabase) : 
             ).toEntity()
         )
 
-        val feedItem = InventoryItem(
+        val cowFeed = InventoryItem(
             id = "seed-inv-1",
             farmId = farmId,
             name = "Dairy Concentrate 18%",
             category = InventoryCategory.FEED,
             unit = "kg",
-            minStock = 100.0
+            minStock = 100.0,
+            projectId = "seed-proj-cow"
         )
-        db.labourInventoryDao().upsertInventoryItem(feedItem.toEntity())
-        db.labourInventoryDao().upsertStockMovement(
+        val poultryFeed = InventoryItem(
+            id = "seed-inv-poultry",
+            farmId = farmId,
+            name = "Broiler Grower Mash",
+            category = InventoryCategory.FEED,
+            unit = "kg",
+            minStock = 80.0,
+            projectId = "seed-proj-poultry"
+        )
+        val fishFeed = InventoryItem(
+            id = "seed-inv-fish",
+            farmId = farmId,
+            name = "Floating Pelleted Feed 28%",
+            category = InventoryCategory.FEED,
+            unit = "kg",
+            minStock = 60.0,
+            projectId = "seed-proj-fish"
+        )
+        val cropUrea = InventoryItem(
+            id = "seed-inv-crop",
+            farmId = farmId,
+            name = "Urea Fertilizer",
+            category = InventoryCategory.FERTILIZER,
+            unit = "kg",
+            minStock = 50.0,
+            projectId = "seed-proj-crop"
+        )
+        listOf(cowFeed, poultryFeed, fishFeed, cropUrea).forEach {
+            db.labourInventoryDao().upsertInventoryItem(it.toEntity())
+        }
+        listOf(
             StockMovement(
                 id = "seed-mov-1",
-                itemId = feedItem.id,
+                itemId = cowFeed.id,
                 projectId = "seed-proj-cow",
                 qtyDelta = 85.0,
                 unitCostMinor = 5_800L,
                 date = today.minusDays(2),
                 reason = StockReason.PURCHASE
-            ).toEntity()
-        )
+            ),
+            StockMovement(
+                id = "seed-mov-poultry",
+                itemId = poultryFeed.id,
+                projectId = "seed-proj-poultry",
+                qtyDelta = 240.0,
+                unitCostMinor = 6_400L,
+                date = today.minusDays(1),
+                reason = StockReason.PURCHASE
+            ),
+            StockMovement(
+                id = "seed-mov-fish",
+                itemId = fishFeed.id,
+                projectId = "seed-proj-fish",
+                qtyDelta = 150.0,
+                unitCostMinor = 7_200L,
+                date = today.minusDays(1),
+                reason = StockReason.PURCHASE
+            ),
+            StockMovement(
+                id = "seed-mov-crop",
+                itemId = cropUrea.id,
+                projectId = "seed-proj-crop",
+                qtyDelta = 120.0,
+                unitCostMinor = 2_700L,
+                date = today.minusDays(4),
+                reason = StockReason.PURCHASE
+            )
+        ).forEach { db.labourInventoryDao().upsertStockMovement(it.toEntity()) }
 
         db.taskNoteDao().upsertTasks(
             listOf(

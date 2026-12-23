@@ -24,6 +24,8 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,11 +33,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
+import com.farmbook.app.core.common.format.AppFormatter
+import com.farmbook.app.core.common.format.DateStyle
+import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.component.ChartTableBottomSheet
 import com.farmbook.app.core.designsystem.component.ChartTableRow
@@ -50,8 +59,12 @@ import com.farmbook.app.core.designsystem.component.rememberFarmSnackbarState
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectAccent
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+import com.farmbook.app.domain.model.InventoryItem
 import com.farmbook.app.domain.model.Project
 import com.farmbook.app.domain.model.ProjectStatus
+import com.farmbook.app.domain.model.StandardCurve
+import com.farmbook.app.domain.model.StockReason
+import com.farmbook.app.domain.model.TargetCurve
 import com.farmbook.app.domain.module.ProjectTab
 import com.farmbook.app.feature.cow.AddAnimalBottomSheet
 import com.farmbook.app.feature.cow.AddBreedingBottomSheet
@@ -95,6 +108,13 @@ import com.farmbook.app.feature.poultry.PoultryHubViewModel
 import com.farmbook.app.feature.poultry.SampleWeighBottomSheet
 import com.farmbook.app.feature.poultry.StartBatchBottomSheet
 import com.farmbook.app.feature.poultry.poultryHubTabItems
+import com.farmbook.app.feature.routines.RoutineDraft
+import com.farmbook.app.feature.routines.RoutineSheetState
+import com.farmbook.app.feature.routines.RoutineSheetsHost
+import com.farmbook.app.feature.routines.RoutinesUiState
+import com.farmbook.app.feature.routines.RoutinesViewModel
+import com.farmbook.app.feature.routines.categoriesForSector
+import com.farmbook.app.feature.routines.toDraft
 
 private enum class PoultryHubSheet {
     NONE,
@@ -157,7 +177,9 @@ data class HubModuleViewModels(
     val cow: CowHubViewModel? = null,
     val poultry: PoultryHubViewModel? = null,
     val fish: FishHubViewModel? = null,
-    val crop: CropHubViewModel? = null
+    val crop: CropHubViewModel? = null,
+    val stock: ProjectStockViewModel? = null,
+    val routines: RoutinesViewModel? = null
 )
 
 @Composable
@@ -169,18 +191,43 @@ fun ProjectHubRoute(
     onPondClick: (String, String) -> Unit,
     onPlotClick: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    initialTabKey: String? = null,
     onOpenRoutines: (ProjectModuleType, String) -> Unit = { _, _ -> },
     viewModel: ProjectHubViewModel = hiltViewModel(),
     cowViewModel: CowHubViewModel = hiltViewModel(),
     poultryViewModel: PoultryHubViewModel = hiltViewModel(),
     fishViewModel: FishHubViewModel = hiltViewModel(),
-    cropViewModel: CropHubViewModel = hiltViewModel()
+    cropViewModel: CropHubViewModel = hiltViewModel(),
+    stockViewModel: ProjectStockViewModel = hiltViewModel(),
+    routinesViewModel: RoutinesViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cowState by cowViewModel.uiState.collectAsStateWithLifecycle()
     val poultryState by poultryViewModel.uiState.collectAsStateWithLifecycle()
     val fishState by fishViewModel.uiState.collectAsStateWithLifecycle()
     val cropState by cropViewModel.uiState.collectAsStateWithLifecycle()
+    val stockState by stockViewModel.uiState.collectAsStateWithLifecycle()
+    val routinesState by routinesViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialTabKey) {
+        if (!initialTabKey.isNullOrBlank()) viewModel.selectTabByKey(initialTabKey)
+    }
+
+    LaunchedEffect(state.project?.id, state.project?.type) {
+        state.project?.let { proj -> routinesViewModel.lockToProject(proj.type, proj.id) }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                routinesViewModel.refreshExactAlarmPermission()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val callbacks = remember(
         viewModel.projectId,
         onBackClick,
@@ -200,20 +247,28 @@ fun ProjectHubRoute(
             onBatchClick = { batchId -> onBatchClick(viewModel.projectId, batchId) },
             onPondClick = { pondId -> onPondClick(viewModel.projectId, pondId) },
             onPlotClick = { plotId -> onPlotClick(viewModel.projectId, plotId) },
-            onOpenRoutines = {
-                val sector = state.project?.type ?: ProjectModuleType.COW
-                onOpenRoutines(sector, viewModel.projectId)
-            }
+            onOpenRoutines = { viewModel.selectTabByKey("routines") }
         )
     }
     ProjectHubScreen(
         state = state,
-        cowState = cowState,
-        poultryState = poultryState,
-        fishState = fishState,
-        cropState = cropState,
+        extraStates = HubModuleStates(
+            cow = cowState,
+            poultry = poultryState,
+            fish = fishState,
+            crop = cropState,
+            stock = stockState,
+            routines = routinesState
+        ),
         callbacks = callbacks,
-        moduleViewModels = HubModuleViewModels(cowViewModel, poultryViewModel, fishViewModel, cropViewModel),
+        moduleViewModels = HubModuleViewModels(
+            cowViewModel,
+            poultryViewModel,
+            fishViewModel,
+            cropViewModel,
+            stockViewModel,
+            routinesViewModel
+        ),
         modifier = modifier
     )
 }
@@ -225,6 +280,23 @@ fun ProjectHubScreen(
     poultryState: PoultryHubUiState,
     fishState: FishHubUiState,
     cropState: CropHubUiState,
+    callbacks: HubNavCallbacks,
+    moduleViewModels: HubModuleViewModels,
+    modifier: Modifier = Modifier
+) {
+    ProjectHubScreen(
+        state = state,
+        extraStates = HubModuleStates(cowState, poultryState, fishState, cropState),
+        callbacks = callbacks,
+        moduleViewModels = moduleViewModels,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun ProjectHubScreen(
+    state: ProjectHubUiState,
+    extraStates: HubModuleStates,
     callbacks: HubNavCallbacks,
     moduleViewModels: HubModuleViewModels,
     modifier: Modifier = Modifier
@@ -253,10 +325,7 @@ fun ProjectHubScreen(
         else -> ProjectHubScaffold(
             project = project,
             state = state,
-            cowState = cowState,
-            poultryState = poultryState,
-            fishState = fishState,
-            cropState = cropState,
+            extraStates = extraStates,
             callbacks = callbacks,
             moduleViewModels = moduleViewModels,
             modifier = modifier
@@ -268,21 +337,29 @@ fun ProjectHubScreen(
 private fun ProjectHubScaffold(
     project: Project,
     state: ProjectHubUiState,
-    cowState: CowHubUiState,
-    poultryState: PoultryHubUiState,
-    fishState: FishHubUiState,
-    cropState: CropHubUiState,
+    extraStates: HubModuleStates,
     callbacks: HubNavCallbacks,
     moduleViewModels: HubModuleViewModels,
     modifier: Modifier = Modifier
 ) {
+    val cowState = extraStates.cow
+    val poultryState = extraStates.poultry
+    val fishState = extraStates.fish
+    val cropState = extraStates.crop
     val accent = FarmTheme.projectAccent(project.type)
+    val cfg = FarmTheme.formatConfig
+    val resources = LocalResources.current
     val listState = rememberLazyListState()
     val snackbarState = rememberFarmSnackbarState()
     var cowSheet by remember { mutableStateOf(CowHubSheet.NONE) }
     var poultrySheet by remember { mutableStateOf(PoultryHubSheet.NONE) }
     var fishSheet by remember { mutableStateOf(FishHubSheet.NONE) }
     var cropSheet by remember { mutableStateOf(CropHubSheet.NONE) }
+    var showAddStockSheet by remember { mutableStateOf(false) }
+    var stockMovementTarget by remember { mutableStateOf<Pair<InventoryItem, StockReason>?>(null) }
+    var routineSheetState by remember { mutableStateOf<RoutineSheetState>(RoutineSheetState.Closed) }
+    var editingCowCurve by remember { mutableStateOf<TargetCurve?>(null) }
+    var editingPoultryCurve by remember { mutableStateOf<StandardCurve?>(null) }
     var milkPeriod by remember { mutableStateOf(ChartPeriod.D30) }
     var waterMetric by remember { mutableStateOf(WaterMetric.DO) }
     var tableRows by remember { mutableStateOf<List<ChartTableRow>>(emptyList()) }
@@ -302,6 +379,10 @@ private fun ProjectHubScaffold(
     val weighSavedMsg = stringResource(R.string.poultry_weigh_saved)
     val eggsSavedMsg = stringResource(R.string.poultry_eggs_saved)
     val pHealthSavedMsg = stringResource(R.string.poultry_health_saved)
+    val stockSavedMsg = stringResource(R.string.inv_saved_msg)
+    val routineSavedMsg = stringResource(R.string.routine_saved_msg)
+    val routineDeletedMsg = stringResource(R.string.routine_deleted_msg)
+    val curveSavedMsg = stringResource(R.string.settings_curve_saved)
 
     val cowActions = remember(moduleViewModels.cow, callbacks.onAnimalClick, callbacks.onOpenRoutines) {
         CowHubActions(
@@ -324,7 +405,8 @@ private fun ProjectHubScaffold(
                 tableRows = rows
                 cowSheet = CowHubSheet.MONEY_TABLE
             },
-            onOpenRoutines = callbacks.onOpenRoutines
+            onOpenRoutines = callbacks.onOpenRoutines,
+            onEditTargetCurve = { curve -> editingCowCurve = curve }
         )
     }
 
@@ -344,7 +426,8 @@ private fun ProjectHubScaffold(
                 tableRows = rows
                 poultrySheet = PoultryHubSheet.TABLE
             },
-            onOpenRoutines = callbacks.onOpenRoutines
+            onOpenRoutines = callbacks.onOpenRoutines,
+            onEditStandardCurve = { curve -> editingPoultryCurve = curve }
         )
     }
 
@@ -407,6 +490,46 @@ private fun ProjectHubScaffold(
         }
     ) { innerPadding ->
         val activeTab = state.tabs.getOrNull(state.selectedTabIndex)
+        val stockActions = ProjectStockTabActions(
+            onOpenAddItem = { showAddStockSheet = true },
+            onAddStock = { item -> stockMovementTarget = item to StockReason.PURCHASE },
+            onUseStock = { item -> stockMovementTarget = item to StockReason.USAGE }
+        )
+        val routinesVm = moduleViewModels.routines
+        val routineActions = ProjectRoutinesTabActions(
+            onOpenCategoryPicker = { routineSheetState = RoutineSheetState.CategoryPicker },
+            onToggleDueOnly = { routinesVm?.setDueOnlyFilter(!extraStates.routines.dueOnlyFilter) },
+            onOpenTemplates = { routineSheetState = RoutineSheetState.TemplatesCatalog },
+            onClearFilters = { routinesVm?.clearFilters() },
+            onOpenCreate = {
+                val cats = categoriesForSector(project.type)
+                routineSheetState = RoutineSheetState.Form(
+                    RoutineDraft(
+                        sector = project.type,
+                        projectId = project.id,
+                        category = extraStates.routines.selectedCategoryFilter ?: cats.first()
+                    )
+                )
+            },
+            onOpenExactAlarmRationale = { routineSheetState = RoutineSheetState.ExactAlarmRationale },
+            onMarkDone = { routine ->
+                routinesVm?.markDone(routine.id) { updated ->
+                    val nextText = AppFormatter.formatDateMillis(
+                        updated?.nextDueAtMillis,
+                        cfg,
+                        DateStyle.SHORT,
+                        includeTime = true
+                    )
+                    snackbarState.show(
+                        resources.getString(R.string.routine_done_msg_fmt, nextText),
+                        FarmSnackbarTone.SUCCESS
+                    )
+                }
+            },
+            onOpenSnooze = { routine -> routineSheetState = RoutineSheetState.SnoozeChoice(routine) },
+            onOpenRowActions = { routine -> routineSheetState = RoutineSheetState.RowActions(routine) },
+            onToggleActive = { id, active -> routinesVm?.toggleActive(id, active) }
+        )
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -418,10 +541,18 @@ private fun ProjectHubScaffold(
             renderHubTabItems(
                 project = project,
                 activeTab = activeTab,
-                states = HubModuleStates(cowState, poultryState, fishState, cropState),
-                actions = HubModuleActions(cowActions, poultryActions, fishActions, cropActions),
+                states = extraStates,
+                actions = HubModuleActions(
+                    cowActions,
+                    poultryActions,
+                    fishActions,
+                    cropActions,
+                    stockActions,
+                    routineActions
+                ),
                 milkPeriod = milkPeriod,
-                waterMetric = waterMetric
+                waterMetric = waterMetric,
+                cfg = cfg
             )
         }
     }
@@ -457,6 +588,66 @@ private fun ProjectHubScaffold(
             eggsSaved = eggsSavedMsg,
             pHealthSaved = pHealthSavedMsg
         )
+    )
+
+    moduleViewModels.stock?.let { stockVm ->
+        ProjectStockSheetsHost(
+            project = project,
+            stockState = extraStates.stock,
+            showAddItem = showAddStockSheet,
+            movementTarget = stockMovementTarget,
+            cfg = cfg,
+            onDismissAddItem = { showAddStockSheet = false },
+            onDismissMovement = { stockMovementTarget = null },
+            onAddItem = { name, cat, unit, min ->
+                stockVm.addItem(name, cat, unit, min)
+                snackbarState.show(stockSavedMsg, FarmSnackbarTone.SUCCESS)
+            },
+            onRecordMovement = { item, qty, cost, reason ->
+                stockVm.recordMovement(item, qty, cost, reason, cfg)
+                snackbarState.show(stockSavedMsg, FarmSnackbarTone.SUCCESS)
+            }
+        )
+    }
+
+    moduleViewModels.routines?.let { routinesVm ->
+        RoutineSheetsHost(
+            activeSheet = routineSheetState,
+            state = extraStates.routines,
+            cfg = cfg,
+            savedMsg = routineSavedMsg,
+            deletedMsg = routineDeletedMsg,
+            onDismiss = { routineSheetState = RoutineSheetState.Closed },
+            onSelectSector = routinesVm::setSectorFilter,
+            onSelectCategory = routinesVm::setCategoryFilter,
+            onOpenDraftForm = { draft ->
+                routineSheetState = RoutineSheetState.Form(
+                    draft.copy(sector = project.type, projectId = project.id)
+                )
+            },
+            onEditSheet = { r -> routineSheetState = RoutineSheetState.Form(r.toDraft()) },
+            onConfirmDeleteSheet = { r -> routineSheetState = RoutineSheetState.ConfirmDelete(r) },
+            viewModel = routinesVm,
+            onShowSnackbar = { msg, tone -> snackbarState.show(msg, tone) },
+            lockedProject = project
+        )
+    }
+
+    ProjectTargetCurveSheetsHost(
+        editingCowCurve = editingCowCurve,
+        cowWeightUnit = cowState.weightUnit,
+        editingPoultryCurve = editingPoultryCurve,
+        cfg = cfg,
+        onDismissCow = { editingCowCurve = null },
+        onSaveCowCurve = { curve, newKg ->
+            moduleViewModels.cow?.saveTargetCurve(curve, newKg)
+            snackbarState.show(curveSavedMsg, FarmSnackbarTone.SUCCESS)
+        },
+        onDismissPoultry = { editingPoultryCurve = null },
+        onSavePoultryCurve = { curve, newG ->
+            moduleViewModels.poultry?.saveProjectStandardCurve(curve, newG)
+            snackbarState.show(curveSavedMsg, FarmSnackbarTone.SUCCESS)
+        }
     )
 }
 
@@ -499,14 +690,18 @@ private data class HubModuleStates(
     val cow: CowHubUiState,
     val poultry: PoultryHubUiState,
     val fish: FishHubUiState,
-    val crop: CropHubUiState
+    val crop: CropHubUiState,
+    val stock: ProjectStockUiState = ProjectStockUiState(),
+    val routines: RoutinesUiState = RoutinesUiState()
 )
 
 private data class HubModuleActions(
     val cow: CowHubActions,
     val poultry: PoultryHubActions,
     val fish: FishHubActions,
-    val crop: CropHubActions
+    val crop: CropHubActions,
+    val stock: ProjectStockTabActions = ProjectStockTabActions(),
+    val routines: ProjectRoutinesTabActions = ProjectRoutinesTabActions()
 )
 
 private fun androidx.compose.foundation.lazy.LazyListScope.renderHubTabItems(
@@ -515,9 +710,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHubTabItems(
     states: HubModuleStates,
     actions: HubModuleActions,
     milkPeriod: ChartPeriod,
-    waterMetric: WaterMetric
+    waterMetric: WaterMetric,
+    cfg: FormatConfig
 ) {
     if (activeTab == null) return
+    when (activeTab.key) {
+        "stock" -> {
+            projectStockTabItems(state = states.stock, cfg = cfg, actions = actions.stock)
+            return
+        }
+
+        "routines" -> {
+            projectRoutinesTabItems(project = project, state = states.routines, cfg = cfg, actions = actions.routines)
+            return
+        }
+    }
     when (project.type) {
         ProjectModuleType.COW -> cowHubTabItems(
             tabKey = activeTab.key,

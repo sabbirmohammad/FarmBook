@@ -16,9 +16,7 @@ import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.data.backup.FarmbookCrypto
 import com.farmbook.app.data.worker.WorkScheduler
 import com.farmbook.app.domain.model.Farm
-import com.farmbook.app.domain.model.StandardCurve
 import com.farmbook.app.domain.repository.FarmRepository
-import com.farmbook.app.domain.repository.PoultryRepository
 import com.farmbook.app.domain.repository.ThemeMode
 import com.farmbook.app.domain.repository.UserPreferences
 import com.farmbook.app.domain.repository.UserPreferencesRepository
@@ -34,28 +32,21 @@ import kotlinx.coroutines.launch
 data class SettingsUiState(
     val isLoading: Boolean = true,
     val farm: Farm? = null,
-    val prefs: UserPreferences = UserPreferences(),
-    val standardCurves: List<StandardCurve> = emptyList()
+    val prefs: UserPreferences = UserPreferences()
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val farmRepository: FarmRepository,
-    private val poultryRepository: PoultryRepository,
     private val preferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
-    init {
-        viewModelScope.launch { poultryRepository.ensureDefaultStandardCurves() }
-    }
-
     val uiState: StateFlow<SettingsUiState> = combine(
         farmRepository.observePrimaryFarm(),
-        preferencesRepository.preferences,
-        poultryRepository.observeStandardCurves()
-    ) { farm, prefs, curves ->
-        SettingsUiState(isLoading = false, farm = farm, prefs = prefs, standardCurves = curves)
+        preferencesRepository.preferences
+    ) { farm, prefs ->
+        SettingsUiState(isLoading = false, farm = farm, prefs = prefs)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -167,14 +158,6 @@ class SettingsViewModel @Inject constructor(
             }
             val effectiveEnabled = enabled && !hash.isNullOrBlank()
             preferencesRepository.setAppLock(effectiveEnabled, hash)
-            onDone()
-        }
-    }
-
-    fun updateCurveTargetWeight(curve: StandardCurve, newWeightG: Double, onDone: () -> Unit) {
-        if (newWeightG <= 0.0) return
-        viewModelScope.launch {
-            poultryRepository.saveStandardCurves(listOf(curve.copy(targetWeightG = newWeightG)))
             onDone()
         }
     }

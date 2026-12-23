@@ -1,6 +1,7 @@
 package com.farmbook.app.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +75,7 @@ fun TodayRoute(
     onCreateProjectClick: () -> Unit,
     onQuickAddClick: () -> Unit,
     onChecklistWorkersClick: () -> Unit,
+    onProjectTabClick: (String, String) -> Unit = { id, _ -> onProjectClick(id) },
     onOpenRoutines: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: TodayViewModel = hiltViewModel()
@@ -88,6 +90,7 @@ fun TodayRoute(
     TodayScreen(
         state = state,
         onProjectClick = onProjectClick,
+        onProjectTabClick = onProjectTabClick,
         onCreateProjectClick = onCreateProjectClick,
         onCompleteTask = { taskId ->
             viewModel.completeTask(taskId)
@@ -128,6 +131,7 @@ fun TodayScreen(
     onQuickAddClick: () -> Unit,
     onChecklistWorkersClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onProjectTabClick: (String, String) -> Unit = { id, _ -> onProjectClick(id) },
     onOpenRoutines: () -> Unit = {},
     onCompleteRoutine: (String) -> Unit = {}
 ) {
@@ -214,9 +218,12 @@ fun TodayScreen(
         }
 
         item(key = "care_routines") {
+            val projectNames = state.projects.associate { it.id to it.name }
             CareRoutinesTodayCard(
                 routines = state.dueRoutines,
+                projectNames = projectNames,
                 onCompleteRoutine = onCompleteRoutine,
+                onOpenRoutineProject = { projId -> onProjectTabClick(projId, "routines") },
                 onOpenRoutines = onOpenRoutines,
                 modifier = Modifier.padding(horizontal = FarmTheme.spacing.screenPadding)
             )
@@ -233,6 +240,11 @@ fun TodayScreen(
         item(key = "alerts") {
             AlertsSection(
                 alerts = state.alerts,
+                onAlertClick = { alert ->
+                    val projId = alert.projectId ?: return@AlertsSection
+                    val tabKey = if (alert.kind == TodayAlertKind.LOW_STOCK) "stock" else "overview"
+                    onProjectTabClick(projId, tabKey)
+                },
                 modifier = Modifier.padding(horizontal = FarmTheme.spacing.screenPadding)
             )
         }
@@ -486,7 +498,7 @@ private fun DueTasksSection(tasks: List<TaskItem>, onCompleteTask: (String) -> U
 }
 
 @Composable
-private fun AlertsSection(alerts: List<TodayAlert>, modifier: Modifier = Modifier) {
+private fun AlertsSection(alerts: List<TodayAlert>, onAlertClick: (TodayAlert) -> Unit, modifier: Modifier = Modifier) {
     val cfg = FarmTheme.formatConfig
     FarmCard(modifier = modifier.fillMaxWidth()) {
         Text(
@@ -523,9 +535,15 @@ private fun AlertsSection(alerts: List<TodayAlert>, modifier: Modifier = Modifie
                         AppFormatter.formatDate(alert.date1, cfg, DateStyle.SHORT)
                     )
                 }
+                val clickModifier = if (alert.projectId != null) {
+                    Modifier.clickable { onAlertClick(alert) }
+                } else {
+                    Modifier
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(clickModifier)
                         .padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
@@ -536,7 +554,17 @@ private fun AlertsSection(alerts: List<TodayAlert>, modifier: Modifier = Modifie
                         tint = FarmTheme.colors.warn,
                         modifier = Modifier.size(18.dp)
                     )
-                    Text(text = text.trim(), style = FarmTheme.typography.body, color = FarmTheme.colors.ink)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = text.trim(), style = FarmTheme.typography.body, color = FarmTheme.colors.ink)
+                        val projName = alert.projectName
+                        if (!projName.isNullOrBlank()) {
+                            Text(
+                                text = projName,
+                                style = FarmTheme.typography.caption,
+                                color = FarmTheme.colors.inkMuted
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -583,7 +611,9 @@ private fun InsightCard(projectName: String?, netMinor: Long?, modifier: Modifie
 @Composable
 private fun CareRoutinesTodayCard(
     routines: List<CareRoutine>,
+    projectNames: Map<String, String>,
     onCompleteRoutine: (String) -> Unit,
+    onOpenRoutineProject: (String) -> Unit,
     onOpenRoutines: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -617,9 +647,16 @@ private fun CareRoutinesTodayCard(
         } else {
             routines.take(4).forEach { routine ->
                 val isOverdue = CareRoutineEvaluator.isDueOrOverdue(routine, nowMillis)
+                val projName = routine.projectId?.let { projectNames[it] }
+                val rowClickModifier = if (routine.projectId != null) {
+                    Modifier.clickable { onOpenRoutineProject(routine.projectId) }
+                } else {
+                    Modifier
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(rowClickModifier)
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
@@ -631,7 +668,7 @@ private fun CareRoutinesTodayCard(
                             style = FarmTheme.typography.body,
                             color = FarmTheme.colors.ink
                         )
-                        val meta = "${stringResource(routine.category.labelRes())} · ${
+                        val baseMeta = "${stringResource(routine.category.labelRes())} · ${
                             AppFormatter.formatDateMillis(
                                 routine.nextDueAtMillis,
                                 cfg,
@@ -639,6 +676,7 @@ private fun CareRoutinesTodayCard(
                                 includeTime = true
                             )
                         }"
+                        val meta = if (!projName.isNullOrBlank()) "$projName · $baseMeta" else baseMeta
                         Text(
                             text = meta,
                             style = FarmTheme.typography.caption,
