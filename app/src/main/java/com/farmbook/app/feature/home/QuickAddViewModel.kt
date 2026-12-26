@@ -50,6 +50,7 @@ import com.farmbook.app.domain.repository.LabourInventoryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import com.farmbook.app.feature.common.labelRes
 import com.farmbook.app.feature.cow.AnimalSummaryRow
+import com.farmbook.app.feature.crop.CropStockCoordinator
 import com.farmbook.app.feature.routines.RoutineDraft
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -86,6 +87,7 @@ data class QuickAddUiState(
     val fishProjectId: String? = null,
     val cropPlots: List<Plot> = emptyList(),
     val cropCycles: List<CropCycle> = emptyList(),
+    val cropStockInventory: List<InventoryBalance> = emptyList(),
     val cropProjectId: String? = null,
     val prioritizedActions: List<QuickAction> = emptyList()
 )
@@ -113,7 +115,8 @@ private data class QuickAddFishData(
 private data class QuickAddCropData(
     val projectId: String? = null,
     val plots: List<Plot> = emptyList(),
-    val cycles: List<CropCycle> = emptyList()
+    val cycles: List<CropCycle> = emptyList(),
+    val stockInventory: List<InventoryBalance> = emptyList()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -124,6 +127,7 @@ class QuickAddViewModel @Inject constructor(
     private val modules: FarmModuleRepositories,
     private val labourInventoryRepository: LabourInventoryRepository,
     private val careRoutineRepository: CareRoutineRepository,
+    private val cropStockCoordinator: CropStockCoordinator,
     private val moduleRegistry: ProjectModuleRegistry,
     preferencesRepository: UserPreferencesRepository,
     @ApplicationContext private val appContext: Context
@@ -173,6 +177,7 @@ class QuickAddViewModel @Inject constructor(
                 fishProjectId = fishData.projectId,
                 cropPlots = cropData.plots,
                 cropCycles = cropData.cycles,
+                cropStockInventory = cropData.stockInventory,
                 cropProjectId = cropData.projectId,
                 prioritizedActions = actions
             )
@@ -267,8 +272,9 @@ class QuickAddViewModel @Inject constructor(
     } else {
         combine(
             modules.crop.observePlots(projectId),
-            modules.crop.observeProjectCycles(projectId)
-        ) { plots, cycles -> QuickAddCropData(projectId, plots, cycles) }
+            modules.crop.observeProjectCycles(projectId),
+            labourInventoryRepository.observeInventoryBalances(projectId)
+        ) { plots, cycles, inv -> QuickAddCropData(projectId, plots, cycles, inv) }
     }
 
     fun setContextProject(projectId: String?) {
@@ -348,10 +354,21 @@ class QuickAddViewModel @Inject constructor(
         }
     }
 
-    fun savePoultryDaily(daily: BatchDaily, onSaved: () -> Unit) {
+    fun savePoultryDaily(daily: BatchDaily, feedItemId: String? = null, onSaved: () -> Unit) {
         viewModelScope.launch {
             val existing = modules.poultry.getDailyForDate(daily.batchId, daily.date)
-            modules.poultry.saveDaily(if (existing != null) daily.copy(id = existing.id) else daily)
+            val merged = if (existing != null) daily.copy(id = existing.id) else daily
+            modules.poultry.saveDaily(merged)
+            if (feedItemId != null && daily.feedKg > 0.0) {
+                val projId = uiState.value.poultryBatches.firstOrNull { it.id == daily.batchId }?.projectId
+                labourInventoryRepository.syncUsageMovementForLog(
+                    itemId = feedItemId,
+                    projectId = projId,
+                    linkedLogId = merged.id,
+                    newQty = daily.feedKg,
+                    date = daily.date
+                )
+            }
             onSaved()
         }
     }
@@ -461,47 +478,64 @@ class QuickAddViewModel @Inject constructor(
         }
     }
 
-    fun saveFishFeed(log: FishFeedLog, onSaved: () -> Unit) {
+    fun saveFishFeed(log: FishFeedLog, createExpenseIfCustom: Boolean = true, onSaved: () -> Unit) {
         viewModelScope.launch {
-            modules.fishCare.saveFeedLog(log)
             val projId = uiState.value.fishProjectId
-            if (log.costMinor > 0L && projId != null) {
-                financeRepository.saveEntry(
-                    LedgerEntry(
-                        projectId = projId,
-                        kind = LedgerKind.EXPENSE,
-                        category = appContext.getString(R.string.fish_cat_feed),
-                        amountMinor = log.costMinor,
-                        date = log.date,
-                        enteredCurrency = log.enteredCurrency,
-                        enteredAmountMinor = log.enteredAmountMinor,
-                        fxRateUsed = log.fxRateUsed
-                    )
+            val usedCost = if (log.itemId != null && log.qtyKg > 0.0) {
+                labourInventoryRepository.consumeStockForActivity(
+                    itemId = log.itemId,
+                    projectId = projId,
+                    qty = log.qtyKg,
+                    date = log.date,
+                    linkedLogId = log.id
                 )
+            } else {
+                0L
             }
+            val resolvedCost = if (log.itemId != null && log.costMinor <= 0L && usedCost > 0L) {
+                usedCost
+            } else {
+                log.costMinor
+            }
+            val finalLog = log.copy(costMinor = resolvedCost)
+            modules.fishCare.saveFeedLog(finalLog)
+            recordCustomFishFeedExpense(finalLog, createExpenseIfCustom, projId)
             onSaved()
         }
     }
 
-    fun saveCropActivity(activity: CropActivity, onSaved: () -> Unit) {
+    private suspend fun recordCustomFishFeedExpense(
+        log: FishFeedLog,
+        createExpenseIfCustom: Boolean,
+        projectId: String?
+    ) {
+        if (log.itemId != null || !createExpenseIfCustom || log.costMinor <= 0L) return
+        val projId = projectId ?: return
+        financeRepository.saveEntry(
+            LedgerEntry(
+                projectId = projId,
+                kind = LedgerKind.EXPENSE,
+                category = appContext.getString(R.string.fish_cat_feed),
+                amountMinor = log.costMinor,
+                date = log.date,
+                qty = log.qtyKg,
+                unitName = appContext.getString(R.string.unit_weight_kg),
+                note = log.feedName,
+                enteredCurrency = log.enteredCurrency,
+                enteredAmountMinor = log.enteredAmountMinor,
+                fxRateUsed = log.fxRateUsed
+            )
+        )
+    }
+
+    fun saveCropActivity(activity: CropActivity, stockItemId: String? = null, onSaved: () -> Unit) {
+        val projId = uiState.value.cropProjectId
+        val plotId = uiState.value.cropCycles.firstOrNull { it.id == activity.cycleId }?.plotId
         viewModelScope.launch {
-            modules.crop.saveActivity(activity)
-            val projId = uiState.value.cropProjectId
-            val cost = activity.costMinor ?: 0L
-            if (cost > 0L && projId != null) {
-                financeRepository.saveEntry(
-                    LedgerEntry(
-                        projectId = projId,
-                        kind = LedgerKind.EXPENSE,
-                        category = appContext.getString(activity.type.labelRes()),
-                        amountMinor = cost,
-                        date = activity.date,
-                        note = activity.product,
-                        enteredCurrency = activity.enteredCurrency,
-                        enteredAmountMinor = activity.enteredAmountMinor,
-                        fxRateUsed = activity.fxRateUsed
-                    )
-                )
+            if (projId != null) {
+                cropStockCoordinator.saveActivity(projId, plotId, activity, stockItemId)
+            } else {
+                modules.crop.saveActivity(activity)
             }
             onSaved()
         }

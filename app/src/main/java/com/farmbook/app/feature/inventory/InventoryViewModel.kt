@@ -95,6 +95,17 @@ class InventoryViewModel @Inject constructor(
         val purchaseNote = appContext.getString(R.string.inv_stock_purchase_note_fmt, item.name)
 
         viewModelScope.launch {
+            if (reason == StockReason.USAGE || reason == StockReason.WASTE) {
+                labourRepository.consumeStockForActivity(
+                    itemId = item.id,
+                    projectId = projectId,
+                    qty = qty,
+                    date = today,
+                    linkedLogId = null,
+                    reason = reason
+                )
+                return@launch
+            }
             labourRepository.saveStockMovement(
                 StockMovement(
                     itemId = item.id,

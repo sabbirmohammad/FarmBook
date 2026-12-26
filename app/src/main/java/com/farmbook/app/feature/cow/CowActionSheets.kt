@@ -822,14 +822,30 @@ fun AddFeedLogBottomSheet(
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
-                value = costText,
-                onValueChange = { costText = filterDecimalInput(it) },
-                label = { Text(stringResource(R.string.cow_feed_cost_label)) },
-                suffix = { Text(cfg.displayCurrency.symbol) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier.weight(1f)
+            if (selectedItemId == null) {
+                OutlinedTextField(
+                    value = costText,
+                    onValueChange = { costText = filterDecimalInput(it) },
+                    label = { Text(stringResource(R.string.cow_feed_cost_label)) },
+                    suffix = { Text(cfg.displayCurrency.symbol) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        val selectedBalance = feedInventory.firstOrNull { it.item.id == selectedItemId }
+        if (selectedBalance != null) {
+            val estMinor = qtyKg?.let { (it * selectedBalance.avgUnitCostMinor).toLong() } ?: 0L
+            val estText = if (estMinor > 0L) {
+                AppFormatter.formatMoney(estMinor, cfg)
+            } else {
+                AppFormatter.formatMoney(selectedBalance.avgUnitCostMinor.takeIf { it > 0L }, cfg)
+            }
+            Text(
+                text = stringResource(R.string.stock_usage_est_cost_fmt, estText),
+                style = FarmTheme.typography.numericLabel,
+                color = FarmTheme.colors.brand
             )
         }
     }

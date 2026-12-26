@@ -43,7 +43,9 @@ import com.farmbook.app.domain.model.PondEventType
 import com.farmbook.app.domain.model.Stocking
 import com.farmbook.app.domain.model.WaterQuality
 import com.farmbook.app.domain.model.WaterSourceType
+import com.farmbook.app.feature.common.EstimatedStockCostText
 import com.farmbook.app.feature.common.FISH_SPECIES_PRESETS
+import com.farmbook.app.feature.common.StockSourceChipRow
 import com.farmbook.app.feature.common.labelRes
 import java.time.LocalDate
 
@@ -494,23 +496,14 @@ fun AddFishFeedBottomSheet(
         if (cycles.isNotEmpty()) {
             CycleChipRow(cycles = cycles, selectedCycleId = selectedCycleId) { selectedCycleId = it }
         }
-        if (feedInventory.isNotEmpty()) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-            ) {
-                feedInventory.forEach { bal ->
-                    FilterChip(
-                        selected = selectedItemId == bal.item.id,
-                        onClick = {
-                            selectedItemId = if (selectedItemId == bal.item.id) null else bal.item.id
-                            if (selectedItemId != null) feedName = bal.item.name
-                        },
-                        label = { Text(bal.item.name) }
-                    )
-                }
+        StockSourceChipRow(
+            stockItems = feedInventory,
+            selectedItemId = selectedItemId,
+            onToggleItem = { bal ->
+                selectedItemId = if (selectedItemId == bal.item.id) null else bal.item.id
+                if (selectedItemId != null) feedName = bal.item.name
             }
-        }
+        )
         OutlinedTextField(
             value = feedName,
             onValueChange = { feedName = it },
@@ -536,14 +529,19 @@ fun AddFishFeedBottomSheet(
                 modifier = Modifier.weight(1f)
             )
         }
-        OutlinedTextField(
-            value = costText,
-            onValueChange = { costText = filterDecimalInput(it) },
-            label = { Text(stringResource(R.string.cow_feed_cost_label)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        val selectedBalance = feedInventory.firstOrNull { it.item.id == selectedItemId }
+        if (selectedBalance == null) {
+            OutlinedTextField(
+                value = costText,
+                onValueChange = { costText = filterDecimalInput(it) },
+                label = { Text(stringResource(R.string.cow_feed_cost_label)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            EstimatedStockCostText(selectedBalance = selectedBalance, qty = qty)
+        }
     }
 }
 

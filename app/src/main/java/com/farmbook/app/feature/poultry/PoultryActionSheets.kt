@@ -53,6 +53,7 @@ import com.farmbook.app.domain.model.EggRecord
 import com.farmbook.app.domain.model.InventoryBalance
 import com.farmbook.app.domain.model.PoultryBatchType
 import com.farmbook.app.domain.model.StandardCurve
+import com.farmbook.app.feature.common.EstimatedStockCostText
 import com.farmbook.app.feature.common.labelRes
 import java.time.LocalDate
 
@@ -298,6 +299,11 @@ private fun FastDailyLogBody(
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
+    val selectedBalance = feedInventory.firstOrNull { it.item.id == selectedFeedItemId }
+    EstimatedStockCostText(
+        selectedBalance = selectedBalance,
+        qty = AppFormatter.parseNumber(feedText)
+    )
     StepperRow(
         label = stringResource(R.string.poultry_daily_mortality),
         value = mortality,
@@ -326,12 +332,19 @@ private fun FeedInventoryChips(
     onSelectFeedItem: (String) -> Unit
 ) {
     if (feedInventory.isEmpty()) return
+    val cfg = FarmTheme.formatConfig
     FlowRow(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
         feedInventory.forEach { bal ->
+            val qtyStr = AppFormatter.formatNumber(bal.onHandQty, 0, cfg)
+            val labelText = if (bal.avgUnitCostMinor > 0L) {
+                "${bal.item.name} ($qtyStr ${bal.item.unit})"
+            } else {
+                bal.item.name
+            }
             FilterChip(
                 selected = selectedFeedItemId == bal.item.id,
                 onClick = { onSelectFeedItem(bal.item.id) },
-                label = { Text(bal.item.name) }
+                label = { Text(labelText) }
             )
         }
     }

@@ -3,6 +3,7 @@ package com.farmbook.app.feature.projects
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
@@ -53,7 +54,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class ProjectStockUiState(val project: Project? = null, val balances: List<InventoryBalance> = emptyList()) {
+data class ProjectStockUiState(
+    val project: Project? = null,
+    val balances: List<InventoryBalance> = emptyList(),
+    val totalStockValueMinor: Long = 0L
+) {
     val allowedCategories: List<InventoryCategory>
         get() = when (project?.type) {
             ProjectModuleType.CROP -> listOf(
@@ -86,7 +91,11 @@ class ProjectStockViewModel @Inject constructor(
         farmRepository.observeProject(projectId),
         labourRepository.observeInventoryBalances(projectId)
     ) { project, balances ->
-        ProjectStockUiState(project = project, balances = balances)
+        ProjectStockUiState(
+            project = project,
+            balances = balances,
+            totalStockValueMinor = balances.sumOf { it.stockValueMinor }
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -132,6 +141,17 @@ class ProjectStockViewModel @Inject constructor(
         val purchaseNote = appContext.getString(R.string.inv_stock_purchase_note_fmt, item.name)
 
         viewModelScope.launch {
+            if (reason == StockReason.USAGE || reason == StockReason.WASTE) {
+                labourRepository.consumeStockForActivity(
+                    itemId = item.id,
+                    projectId = projectId,
+                    qty = qty,
+                    date = today,
+                    linkedLogId = null,
+                    reason = reason
+                )
+                return@launch
+            }
             labourRepository.saveStockMovement(
                 StockMovement(
                     itemId = item.id,
@@ -183,20 +203,28 @@ internal fun LazyListScope.projectStockTabItems(
 ) {
     item(key = "proj_stock_summary") {
         val lowCount = state.balances.count { it.isLowStock }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+            ) {
+                KpiTile(
+                    label = stringResource(R.string.project_stock_items_label),
+                    value = AppFormatter.formatNumber(state.balances.size, 0, cfg),
+                    modifier = Modifier.weight(1f)
+                )
+                KpiTile(
+                    label = stringResource(R.string.inv_low_stock_badge),
+                    value = AppFormatter.formatNumber(lowCount, 0, cfg),
+                    accentColor = if (lowCount > 0) FarmTheme.colors.warn else FarmTheme.colors.gain,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             KpiTile(
-                label = stringResource(R.string.project_stock_items_label),
-                value = AppFormatter.formatNumber(state.balances.size, 0, cfg),
-                modifier = Modifier.weight(1f)
-            )
-            KpiTile(
-                label = stringResource(R.string.inv_low_stock_badge),
-                value = AppFormatter.formatNumber(lowCount, 0, cfg),
-                accentColor = if (lowCount > 0) FarmTheme.colors.warn else FarmTheme.colors.gain,
-                modifier = Modifier.weight(1f)
+                label = stringResource(R.string.project_stock_value_label),
+                value = AppFormatter.formatMoney(state.totalStockValueMinor, cfg),
+                accentColor = FarmTheme.colors.brand,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

@@ -15,6 +15,7 @@ import com.farmbook.app.domain.model.CropCycleStatus
 import com.farmbook.app.domain.model.CropHarvest
 import com.farmbook.app.domain.model.CropStage
 import com.farmbook.app.domain.model.CycleSummary
+import com.farmbook.app.domain.model.InventoryBalance
 import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.Plot
@@ -29,6 +30,7 @@ import com.farmbook.app.domain.repository.CropCareRepository
 import com.farmbook.app.domain.repository.CropRepository
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
+import com.farmbook.app.domain.repository.LabourInventoryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import com.farmbook.app.feature.common.labelRes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -54,6 +56,7 @@ data class PlotDetailUiState(
     val soilTests: List<SoilTest> = emptyList(),
     val rainfalls: List<Rainfall> = emptyList(),
     val harvests: List<CropHarvest> = emptyList(),
+    val stockBalances: List<InventoryBalance> = emptyList(),
     val areaUnit: AreaUnit = AreaUnit.DECIMAL,
     val currencyCode: String = "USD"
 )
@@ -73,6 +76,8 @@ class PlotDetailViewModel @Inject constructor(
     private val cropCareRepository: CropCareRepository,
     private val financeRepository: FinanceRepository,
     private val farmRepository: FarmRepository,
+    private val cropStockCoordinator: CropStockCoordinator,
+    labourInventoryRepository: LabourInventoryRepository,
     preferencesRepository: UserPreferencesRepository,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
@@ -96,9 +101,10 @@ class PlotDetailViewModel @Inject constructor(
         recordsFlow,
         cropCareRepository.observePlotSoilTests(plotId),
         cropCareRepository.observeProjectRainfalls(projectId),
+        labourInventoryRepository.observeInventoryBalances(projectId),
         preferencesRepository.preferences
-    ) { rec, soils, rains, prefs ->
-        buildState(rec, soils, rains, prefs.areaUnit, prefs.bighaDecimals, prefs.currencyCode)
+    ) { rec, soils, rains, stock, prefs ->
+        buildState(rec, soils, rains, stock, prefs.areaUnit, prefs.bighaDecimals, prefs.currencyCode)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -110,6 +116,7 @@ class PlotDetailViewModel @Inject constructor(
         rec: PlotDetailRecordsBundle,
         soils: List<SoilTest>,
         rains: List<Rainfall>,
+        stockBalances: List<InventoryBalance>,
         areaUnit: AreaUnit,
         bighaDecimals: Double,
         currencyCode: String
@@ -158,6 +165,7 @@ class PlotDetailViewModel @Inject constructor(
             soilTests = soils,
             rainfalls = rains.filter { it.plotId == null || it.plotId == plotId },
             harvests = active?.let { c -> harvests.filter { it.cycleId == c.id } }.orEmpty(),
+            stockBalances = stockBalances,
             areaUnit = areaUnit,
             currencyCode = currencyCode
         )
@@ -168,69 +176,15 @@ class PlotDetailViewModel @Inject constructor(
         viewModelScope.launch { cropRepository.saveCycle(active.copy(stage = stage)) }
     }
 
-    fun saveCycle(cycle: CropCycle) {
+    fun saveCycle(cycle: CropCycle, seedItemId: String? = null) {
         viewModelScope.launch {
-            cropRepository.saveCycle(cycle)
-            val seedCost = cycle.seedCostMinor ?: 0L
-            if (seedCost > 0L) {
-                financeRepository.saveEntry(
-                    LedgerEntry(
-                        projectId = projectId,
-                        unitType = UnitType.PLOT,
-                        unitId = plotId,
-                        kind = LedgerKind.EXPENSE,
-                        category = appContext.getString(R.string.crop_cat_seed),
-                        amountMinor = seedCost,
-                        date = cycle.sowDate ?: today,
-                        qty = cycle.seedQtyKg,
-                        unitName = appContext.getString(R.string.unit_weight_kg),
-                        note = "${cycle.crop} · ${cycle.season}",
-                        enteredCurrency = cycle.enteredCurrency,
-                        enteredAmountMinor = cycle.enteredAmountMinor,
-                        fxRateUsed = cycle.fxRateUsed
-                    )
-                )
-            }
+            cropStockCoordinator.saveCycle(projectId, cycle, seedItemId, today)
         }
     }
 
-    fun saveActivity(activity: CropActivity) {
+    fun saveActivity(activity: CropActivity, stockItemId: String? = null) {
         viewModelScope.launch {
-            cropRepository.saveActivity(activity)
-            val cost = activity.costMinor ?: 0L
-            val actTypeLabel = appContext.getString(activity.type.labelRes())
-            if (cost > 0L) {
-                financeRepository.saveEntry(
-                    LedgerEntry(
-                        projectId = projectId,
-                        unitType = UnitType.PLOT,
-                        unitId = plotId,
-                        kind = LedgerKind.EXPENSE,
-                        category = actTypeLabel,
-                        amountMinor = cost,
-                        date = activity.date,
-                        qty = activity.qty,
-                        unitName = activity.unit,
-                        note = activity.product ?: activity.note,
-                        enteredCurrency = activity.enteredCurrency,
-                        enteredAmountMinor = activity.enteredAmountMinor,
-                        fxRateUsed = activity.fxRateUsed
-                    )
-                )
-            }
-            val phi = activity.phiDays ?: 0
-            if (phi > 0) {
-                val productName = activity.product?.takeIf { it.isNotBlank() } ?: actTypeLabel
-                farmRepository.saveTask(
-                    TaskItem(
-                        projectId = projectId,
-                        title = appContext.getString(R.string.crop_phi_task_fmt, productName),
-                        dueAt = activity.date.plusDays(phi.toLong()),
-                        source = TaskSource.AUTO,
-                        ruleKey = "crop_phi_${activity.id}"
-                    )
-                )
-            }
+            cropStockCoordinator.saveActivity(projectId, plotId, activity, stockItemId)
         }
     }
 

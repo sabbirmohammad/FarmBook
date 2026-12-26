@@ -243,4 +243,13 @@ data class UnitProfit(
     val netMinor: Long
 )
 
-data class InventoryBalance(val item: InventoryItem, val onHandQty: Double, val isLowStock: Boolean)
+data class InventoryBalance(
+    val item: InventoryItem,
+    val onHandQty: Double,
+    val isLowStock: Boolean,
+    val avgUnitCostMinor: Long = 0L,
+    val stockValueMinor: Long = 0L,
+    val consumedCostTotalMinor: Long = 0L,
+    val avgDailyUsageQty: Double? = null,
+    val estimatedDaysLeft: Int? = null
+)

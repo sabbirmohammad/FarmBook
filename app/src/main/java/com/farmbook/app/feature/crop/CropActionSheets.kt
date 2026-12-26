@@ -41,6 +41,8 @@ import com.farmbook.app.domain.model.CropCycle
 import com.farmbook.app.domain.model.CropCycleStatus
 import com.farmbook.app.domain.model.CropHarvest
 import com.farmbook.app.domain.model.CropStage
+import com.farmbook.app.domain.model.InventoryBalance
+import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.Plot
 import com.farmbook.app.domain.model.PlotOwnership
 import com.farmbook.app.domain.model.Rainfall
@@ -48,6 +50,8 @@ import com.farmbook.app.domain.model.Scouting
 import com.farmbook.app.domain.model.ScoutingKind
 import com.farmbook.app.domain.model.SoilTest
 import com.farmbook.app.feature.common.CROP_SEASON_PRESETS
+import com.farmbook.app.feature.common.EstimatedStockCostText
+import com.farmbook.app.feature.common.StockSourceChipRow
 import com.farmbook.app.feature.common.labelRes
 import java.time.LocalDate
 
@@ -56,6 +60,40 @@ private val PHI_ACTIVITY_TYPES = setOf(
     CropActivityType.FUNGICIDE,
     CropActivityType.HERBICIDE
 )
+
+private val STOCK_ACTIVITY_TYPES = setOf(
+    CropActivityType.SOWING,
+    CropActivityType.FERTILIZER,
+    CropActivityType.PESTICIDE,
+    CropActivityType.FUNGICIDE,
+    CropActivityType.HERBICIDE,
+    CropActivityType.OTHER
+)
+
+private fun filterCropStockForType(type: CropActivityType, stock: List<InventoryBalance>): List<InventoryBalance> =
+    when (type) {
+        CropActivityType.FERTILIZER ->
+            stock.filter {
+                it.item.category == InventoryCategory.FERTILIZER ||
+                    it.item.category == InventoryCategory.OTHER
+            }
+
+        CropActivityType.PESTICIDE,
+        CropActivityType.FUNGICIDE,
+        CropActivityType.HERBICIDE ->
+            stock.filter {
+                it.item.category == InventoryCategory.PESTICIDE ||
+                    it.item.category == InventoryCategory.OTHER
+            }
+
+        CropActivityType.SOWING ->
+            stock.filter {
+                it.item.category == InventoryCategory.SEED ||
+                    it.item.category == InventoryCategory.OTHER
+            }
+
+        else -> emptyList()
+    }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -228,7 +266,8 @@ fun NewCropCycleBottomSheet(
     plots: List<Plot>,
     preselectedPlotId: String?,
     onDismiss: () -> Unit,
-    onSave: (CropCycle) -> Unit
+    onSave: (CropCycle, String?) -> Unit,
+    seedInventory: List<InventoryBalance> = emptyList()
 ) {
     val cfg = FarmTheme.formatConfig
     val defaultYear = remember(cfg) {
@@ -238,11 +277,20 @@ fun NewCropCycleBottomSheet(
     var selectedPlotId by remember(preselectedPlotId, plots) {
         mutableStateOf(preselectedPlotId ?: plots.firstOrNull()?.id)
     }
+    var selectedSeedItemId by remember { mutableStateOf<String?>(null) }
     var crop by remember { mutableStateOf("") }
     var variety by remember { mutableStateOf("") }
     var season by remember(defaultSeason) { mutableStateOf(defaultSeason) }
     var seedQtyText by remember { mutableStateOf("") }
     var seedCostText by remember { mutableStateOf("") }
+
+    val matchingSeeds = remember(seedInventory) {
+        seedInventory.filter {
+            it.item.category == InventoryCategory.SEED || it.item.category == InventoryCategory.OTHER
+        }
+    }
+    val selectedSeedBalance = matchingSeeds.firstOrNull { it.item.id == selectedSeedItemId }
+    val seedQtyVal = AppFormatter.parseNumber(seedQtyText)
 
     FarmSheet(
         title = stringResource(R.string.crop_new_cycle),
@@ -260,14 +308,15 @@ fun NewCropCycleBottomSheet(
                     variety = variety.trim().ifBlank { null },
                     season = season.trim(),
                     sowDate = LocalDate.now(),
-                    seedQtyKg = AppFormatter.parseNumber(seedQtyText),
+                    seedQtyKg = seedQtyVal,
                     seedCostMinor = seedCostParsed?.first?.poisha,
                     stage = CropStage.GERMINATION,
                     status = CropCycleStatus.GROWING,
                     enteredCurrency = seedCostParsed?.second?.enteredCurrency,
                     enteredAmountMinor = seedCostParsed?.second?.enteredAmountMinor,
                     fxRateUsed = seedCostParsed?.second?.fxRateUsed
-                )
+                ),
+                selectedSeedItemId
             )
             onDismiss()
         },
@@ -312,18 +361,47 @@ fun NewCropCycleBottomSheet(
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-            OutlinedTextField(
-                value = seedQtyText,
-                onValueChange = { seedQtyText = filterDecimalInput(it) },
-                label = { Text(stringResource(R.string.crop_seed_qty_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
+        CropSeedInputsRow(
+            seedQtyText = seedQtyText,
+            seedCostText = seedCostText,
+            matchingSeeds = matchingSeeds,
+            selectedSeedItemId = selectedSeedItemId,
+            selectedSeedBalance = selectedSeedBalance,
+            seedQtyVal = seedQtyVal,
+            onSeedQtyChange = { seedQtyText = it },
+            onSeedCostChange = { seedCostText = it },
+            onToggleSeedItem = { bal ->
+                selectedSeedItemId = if (selectedSeedItemId == bal.item.id) null else bal.item.id
+            }
+        )
+    }
+}
+
+@Composable
+private fun CropSeedInputsRow(
+    seedQtyText: String,
+    seedCostText: String,
+    matchingSeeds: List<InventoryBalance>,
+    selectedSeedItemId: String?,
+    selectedSeedBalance: InventoryBalance?,
+    seedQtyVal: Double?,
+    onSeedQtyChange: (String) -> Unit,
+    onSeedCostChange: (String) -> Unit,
+    onToggleSeedItem: (InventoryBalance) -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+        OutlinedTextField(
+            value = seedQtyText,
+            onValueChange = { onSeedQtyChange(filterDecimalInput(it)) },
+            label = { Text(stringResource(R.string.crop_seed_qty_label)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        if (selectedSeedItemId == null) {
             OutlinedTextField(
                 value = seedCostText,
-                onValueChange = { seedCostText = filterDecimalInput(it) },
+                onValueChange = { onSeedCostChange(filterDecimalInput(it)) },
                 label = { Text(stringResource(R.string.crop_seed_cost_label)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
@@ -331,6 +409,12 @@ fun NewCropCycleBottomSheet(
             )
         }
     }
+    StockSourceChipRow(
+        stockItems = matchingSeeds,
+        selectedItemId = selectedSeedItemId,
+        onToggleItem = onToggleSeedItem
+    )
+    EstimatedStockCostText(selectedBalance = selectedSeedBalance, qty = seedQtyVal)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -340,7 +424,8 @@ fun AddCropActivityBottomSheet(
     plots: List<Plot>,
     preselectedCycleId: String?,
     onDismiss: () -> Unit,
-    onSave: (CropActivity) -> Unit
+    onSave: (CropActivity, String?) -> Unit,
+    stockInventory: List<InventoryBalance> = emptyList()
 ) {
     val cfg = FarmTheme.formatConfig
     val defaultUnit = stringResource(R.string.unit_weight_kg)
@@ -348,6 +433,7 @@ fun AddCropActivityBottomSheet(
         mutableStateOf(preselectedCycleId ?: cycles.firstOrNull()?.id)
     }
     var type by remember { mutableStateOf(CropActivityType.IRRIGATION) }
+    var selectedStockItemId by remember { mutableStateOf<String?>(null) }
     var product by remember { mutableStateOf("") }
     var qtyText by remember { mutableStateOf("") }
     var unit by remember(defaultUnit) { mutableStateOf(defaultUnit) }
@@ -358,6 +444,12 @@ fun AddCropActivityBottomSheet(
     var hoursText by remember { mutableStateOf("") }
     var costText by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+
+    val matchingStock = remember(type, stockInventory) {
+        if (type in STOCK_ACTIVITY_TYPES) filterCropStockForType(type, stockInventory) else emptyList()
+    }
+    val selectedStockBalance = matchingStock.firstOrNull { it.item.id == selectedStockItemId }
+    val parsedQty = AppFormatter.parseNumber(qtyText)
 
     FarmSheet(
         title = stringResource(R.string.crop_log_activity),
@@ -374,7 +466,7 @@ fun AddCropActivityBottomSheet(
                     date = LocalDate.now(),
                     type = type,
                     product = product.trim().ifBlank { null },
-                    qty = AppFormatter.parseNumber(qtyText),
+                    qty = parsedQty,
                     unit = unit.trim().ifBlank { null },
                     nPct = if (type == CropActivityType.FERTILIZER) AppFormatter.parseNumber(nText) else null,
                     pPct = if (type == CropActivityType.FERTILIZER) AppFormatter.parseNumber(pText) else null,
@@ -386,7 +478,8 @@ fun AddCropActivityBottomSheet(
                     enteredCurrency = costParsed?.second?.enteredCurrency,
                     enteredAmountMinor = costParsed?.second?.enteredAmountMinor,
                     fxRateUsed = costParsed?.second?.fxRateUsed
-                )
+                ),
+                selectedStockItemId
             )
             onDismiss()
         },
@@ -397,18 +490,26 @@ fun AddCropActivityBottomSheet(
         if (preselectedCycleId == null && cycles.isNotEmpty()) {
             CropCycleChipRow(cycles, plots, cycleId) { cycleId = it }
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-        ) {
-            CropActivityType.entries.forEach { t ->
-                FilterChip(
-                    selected = type == t,
-                    onClick = { type = t },
-                    label = { Text(stringResource(t.labelRes())) }
-                )
+        CropActivityTypeRow(
+            selectedType = type,
+            onSelectType = {
+                type = it
+                selectedStockItemId = null
             }
-        }
+        )
+        StockSourceChipRow(
+            stockItems = matchingStock,
+            selectedItemId = selectedStockItemId,
+            onToggleItem = { bal ->
+                if (selectedStockItemId == bal.item.id) {
+                    selectedStockItemId = null
+                } else {
+                    selectedStockItemId = bal.item.id
+                    product = bal.item.name
+                    unit = bal.item.unit
+                }
+            }
+        )
         OutlinedTextField(
             value = product,
             onValueChange = { product = it },
@@ -448,24 +549,14 @@ fun AddCropActivityBottomSheet(
         if (type in PHI_ACTIVITY_TYPES) {
             PhiDaysInput(phiText = phiText, onPhiChange = { phiText = filterIntInput(it) }, cfg = cfg)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
-            OutlinedTextField(
-                value = hoursText,
-                onValueChange = { hoursText = filterDecimalInput(it) },
-                label = { Text(stringResource(R.string.crop_activity_hours_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
-            OutlinedTextField(
-                value = costText,
-                onValueChange = { costText = filterDecimalInput(it) },
-                label = { Text(stringResource(R.string.crop_activity_cost_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
-        }
+        CropActivityHoursCostRow(
+            hoursText = hoursText,
+            costText = costText,
+            selectedStockBalance = selectedStockBalance,
+            parsedQty = parsedQty,
+            onHoursChange = { hoursText = it },
+            onCostChange = { costText = it }
+        )
         OutlinedTextField(
             value = note,
             onValueChange = { note = it },
@@ -474,6 +565,55 @@ fun AddCropActivityBottomSheet(
             modifier = Modifier.fillMaxWidth()
         )
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CropActivityTypeRow(selectedType: CropActivityType, onSelectType: (CropActivityType) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+    ) {
+        CropActivityType.entries.forEach { t ->
+            FilterChip(
+                selected = selectedType == t,
+                onClick = { onSelectType(t) },
+                label = { Text(stringResource(t.labelRes())) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun CropActivityHoursCostRow(
+    hoursText: String,
+    costText: String,
+    selectedStockBalance: InventoryBalance?,
+    parsedQty: Double?,
+    onHoursChange: (String) -> Unit,
+    onCostChange: (String) -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+        OutlinedTextField(
+            value = hoursText,
+            onValueChange = { onHoursChange(filterDecimalInput(it)) },
+            label = { Text(stringResource(R.string.crop_activity_hours_label)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        if (selectedStockBalance == null) {
+            OutlinedTextField(
+                value = costText,
+                onValueChange = { onCostChange(filterDecimalInput(it)) },
+                label = { Text(stringResource(R.string.crop_activity_cost_label)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+    EstimatedStockCostText(selectedBalance = selectedStockBalance, qty = parsedQty)
 }
 
 @Composable

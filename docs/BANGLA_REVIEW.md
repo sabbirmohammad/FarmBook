@@ -1,7 +1,7 @@
 # FarmBook Bangla String Review (`BANGLA_REVIEW.md`)
 
 Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/values-bn/strings.xml`.
-- Total `<string>` keys reviewed: **1215** (English: **1215**, Bangla: **1215**)
+- Total `<string>` keys reviewed: **1224** (English: **1224**, Bangla: **1224**)
 - Total `<plurals>` keys reviewed: **5** (English: **5**, Bangla: **5**)
 - Format placeholder mismatches: **0**
 
@@ -1267,6 +1267,20 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `cow_target_curve_row_title_fmt` | %1$s · %2$s mo | %1$s · %2$s মাস |
 | `project_breed_targets_section` | Project breed standard curves | প্রকল্পের জাত অনুযায়ী আদর্শ ওজন সীমা |
 | `poultry_curve_checkpoint_fmt` | %1$s · Day %2$s | %1$s · দিন %2$s |
+
+## 13e. Stock Valuation & Economic P&L Sync (9)
+
+| Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
+|---|---|---|
+| `stock_usage_est_cost_fmt` | Est. stock cost: %1$s | আনুমানিক মজুদ খরচ: %1$s |
+| `poultry_feed_cost_summary_fmt` | Feed cost (stock avg): %1$s | খাবারের খরচ (গড় মজুদ): %1$s |
+| `stock_avg_cost_value_fmt` | Avg %1$s/%2$s · Value %3$s | গড় %1$s/%2$s · মূল্য %3$s |
+| `stock_days_left_fmt` | ~%1$s d left | ~%1$s দিন চলবে |
+| `project_stock_value_label` | Unsold stock value | অব্যবহৃত মজুদের মূল্য |
+| `pnl_stock_adjustment_title` | Stock-adjusted profit | মজুদ সমন্বয়কৃত লাভ |
+| `pnl_unused_stock_value` | Unsold stock on hand | হাতে থাকা অব্যবহৃত মজুদ |
+| `pnl_adjusted_profit_incl_stock` | Adjusted profit (incl. stock) | সমন্বিত নিট লাভ (মজুদসহ) |
+| `pnl_stock_adjustment_hint` | Bought feed, seed & fertilizer held in stock are cash outflows now; add unsold stock back to see true farm profit. | মজুদে থাকা কেনা খাবার, বীজ ও সার এখন নগদ খরচ হিসেবে দেখানো হয়; আসল লাভ বুঝতে অব্যবহৃত মজুদ যোগ করা হয়েছে। |
 
 ## 14. Common Actions, Units & Validation (34)
 

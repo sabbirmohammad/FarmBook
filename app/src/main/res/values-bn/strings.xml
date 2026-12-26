@@ -1215,6 +1215,15 @@
     <string name="routine_templates_sheet_subtitle">ডোজ, বিরতি ও অ্যালার্ম সাজাতে যেকোনো টেমপ্লেটে ট্যাপ করুন</string>
     <string name="routine_due_count_label">এখন বাকি</string>
     <string name="routine_active_count_label">সক্রিয় রুটিন</string>
+    <string name="stock_usage_est_cost_fmt">আনুমানিক মজুদ খরচ: %1$s</string>
+    <string name="poultry_feed_cost_summary_fmt">খাবারের খরচ (গড় মজুদ): %1$s</string>
+    <string name="stock_avg_cost_value_fmt">গড় %1$s/%2$s · মূল্য %3$s</string>
+    <string name="stock_days_left_fmt">~%1$s দিন চলবে</string>
+    <string name="project_stock_value_label">অব্যবহৃত মজুদের মূল্য</string>
+    <string name="pnl_stock_adjustment_title">মজুদ সমন্বয়কৃত লাভ</string>
+    <string name="pnl_unused_stock_value">হাতে থাকা অব্যবহৃত মজুদ</string>
+    <string name="pnl_adjusted_profit_incl_stock">সমন্বিত নিট লাভ (মজুদসহ)</string>
+    <string name="pnl_stock_adjustment_hint">মজুদে থাকা কেনা খাবার, বীজ ও সার এখন নগদ খরচ হিসেবে দেখানো হয়; আসল লাভ বুঝতে অব্যবহৃত মজুদ যোগ করা হয়েছে।</string>
     <plurals name="plural_tasks_due_today">
         <item quantity="one">আজ %1$sটি খামারের কাজ বাকি</item>
         <item quantity="other">আজ %1$sটি খামারের কাজ বাকি</item>

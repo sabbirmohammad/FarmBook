@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.farmbook.app.R
@@ -288,10 +289,19 @@ private fun LazyListScope.fishFeedingItems(state: FishHubUiState, actions: FishH
                         color = FarmTheme.colors.inkMuted
                     )
                 }
-                Text(
-                    AppFormatter.formatWeight(log.qtyKg, WeightUnit.KG, cfg),
-                    style = FarmTheme.typography.numericBody
-                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        AppFormatter.formatWeight(log.qtyKg, WeightUnit.KG, cfg),
+                        style = FarmTheme.typography.numericBody
+                    )
+                    if (log.costMinor > 0L) {
+                        Text(
+                            AppFormatter.formatMoney(log.costMinor, cfg),
+                            style = FarmTheme.typography.caption,
+                            color = FarmTheme.colors.inkMuted
+                        )
+                    }
+                }
             }
         }
     }

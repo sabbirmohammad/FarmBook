@@ -80,6 +80,29 @@ object FinanceEngineFormulas {
         return (asset.costMinor - dep).coerceAtLeast(asset.salvageValueMinor)
     }
 
+    fun assetPeriodDepreciationMinor(asset: CapitalAsset, from: LocalDate, to: LocalDate): Long {
+        if (asset.lifeMonths <= 0 || asset.purchaseDate.isAfter(to) || to.isBefore(from)) return 0L
+        val monthly = FarmFormulas.monthlyDepreciation(
+            cost = asset.costMinor.toDouble(),
+            salvage = asset.salvageValueMinor.toDouble(),
+            lifeMonths = asset.lifeMonths
+        ) ?: return 0L
+
+        val startMonth = YearMonth.from(if (from.isAfter(asset.purchaseDate)) from else asset.purchaseDate)
+        val lifeEndMonth = YearMonth.from(asset.purchaseDate).plusMonths(asset.lifeMonths.toLong() - 1L)
+        val requestedEndMonth = YearMonth.from(to)
+        val effectiveEnd = if (requestedEndMonth.isBefore(lifeEndMonth)) requestedEndMonth else lifeEndMonth
+        if (effectiveEnd.isBefore(startMonth)) return 0L
+
+        val spanDays = (ChronoUnit.DAYS.between(from, to).toInt() + 1).coerceAtLeast(1)
+        val monthsActive = if (spanDays <= 31) {
+            1
+        } else {
+            ChronoUnit.MONTHS.between(startMonth, effectiveEnd).toInt() + 1
+        }
+        return (monthly * monthsActive.coerceAtMost(asset.lifeMonths)).roundToLong().coerceAtLeast(0L)
+    }
+
     fun topCostDrivers(categories: List<CategoryTotal>, limit: Int = 5): List<CategoryTotal> =
         categories.sortedByDescending { it.totalMinor }.take(limit)
 }

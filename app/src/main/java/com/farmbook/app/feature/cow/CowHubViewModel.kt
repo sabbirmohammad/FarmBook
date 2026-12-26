@@ -32,8 +32,6 @@ import com.farmbook.app.domain.model.MilkRecord
 import com.farmbook.app.domain.model.MonthlyCashPoint
 import com.farmbook.app.domain.model.OverdueAnimal
 import com.farmbook.app.domain.model.ProjectPnL
-import com.farmbook.app.domain.model.StockMovement
-import com.farmbook.app.domain.model.StockReason
 import com.farmbook.app.domain.model.TargetCurve
 import com.farmbook.app.domain.model.TaskItem
 import com.farmbook.app.domain.model.TaskSource
@@ -488,35 +486,39 @@ class CowHubViewModel @Inject constructor(
 
     fun saveFeedLog(log: FeedLog, createExpenseIfCustom: Boolean) {
         viewModelScope.launch {
-            cowCareRepository.saveFeedLog(log)
-            if (log.itemId != null && log.qtyKg > 0.0) {
-                labourInventoryRepository.saveStockMovement(
-                    StockMovement(
-                        itemId = log.itemId,
-                        projectId = projectId,
-                        qtyDelta = -log.qtyKg,
-                        unitCostMinor = 0L,
-                        date = log.date,
-                        reason = StockReason.USAGE,
-                        linkedLogId = log.id
-                    )
+            val usedCostMinor = if (log.itemId != null && log.qtyKg > 0.0) {
+                labourInventoryRepository.consumeStockForActivity(
+                    itemId = log.itemId,
+                    projectId = projectId,
+                    qty = log.qtyKg,
+                    date = log.date,
+                    linkedLogId = log.id
                 )
-            } else if (createExpenseIfCustom && log.costMinor > 0L) {
+            } else {
+                0L
+            }
+            val finalLog = if (log.itemId != null && log.costMinor <= 0L && usedCostMinor > 0L) {
+                log.copy(costMinor = usedCostMinor)
+            } else {
+                log
+            }
+            cowCareRepository.saveFeedLog(finalLog)
+            if (log.itemId == null && createExpenseIfCustom && finalLog.costMinor > 0L) {
                 financeRepository.saveEntry(
                     LedgerEntry(
                         projectId = projectId,
-                        unitType = log.animalId?.let { UnitType.ANIMAL },
-                        unitId = log.animalId,
+                        unitType = finalLog.animalId?.let { UnitType.ANIMAL },
+                        unitId = finalLog.animalId,
                         kind = LedgerKind.EXPENSE,
                         category = appContext.getString(R.string.cow_feed_category),
-                        amountMinor = log.costMinor,
-                        date = log.date,
-                        qty = log.qtyKg,
+                        amountMinor = finalLog.costMinor,
+                        date = finalLog.date,
+                        qty = finalLog.qtyKg,
                         unitName = appContext.getString(R.string.unit_weight_kg),
-                        note = log.feedName,
-                        enteredCurrency = log.enteredCurrency,
-                        enteredAmountMinor = log.enteredAmountMinor,
-                        fxRateUsed = log.fxRateUsed
+                        note = finalLog.feedName,
+                        enteredCurrency = finalLog.enteredCurrency,
+                        enteredAmountMinor = finalLog.enteredAmountMinor,
+                        fxRateUsed = finalLog.fxRateUsed
                     )
                 )
             }

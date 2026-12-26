@@ -535,7 +535,12 @@ private fun ProjectHubScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(FarmTheme.spacing.screenPadding),
+            contentPadding = PaddingValues(
+                start = FarmTheme.spacing.screenPadding,
+                top = FarmTheme.spacing.screenPadding,
+                end = FarmTheme.spacing.screenPadding,
+                bottom = 96.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.md)
         ) {
             renderHubTabItems(
@@ -900,9 +905,10 @@ private fun CropHubSheetsHost(
         CropHubSheet.NEW_CYCLE -> NewCropCycleBottomSheet(
             plots = cropState.plots,
             preselectedPlotId = null,
+            seedInventory = cropState.stockBalances,
             onDismiss = onDismiss,
-            onSave = { cy ->
-                cropViewModel.saveCycle(cy)
+            onSave = { cy, seedItemId ->
+                cropViewModel.saveCycle(cy, seedItemId)
                 snackbarState.show(cycleSaved, FarmSnackbarTone.SUCCESS)
             }
         )
@@ -911,9 +917,10 @@ private fun CropHubSheetsHost(
             cycles = cropState.cycles,
             plots = cropState.plots,
             preselectedCycleId = null,
+            stockInventory = cropState.stockBalances,
             onDismiss = onDismiss,
-            onSave = { act ->
-                cropViewModel.saveActivity(act)
+            onSave = { act, stockItemId ->
+                cropViewModel.saveActivity(act, stockItemId)
                 snackbarState.show(actSaved, FarmSnackbarTone.SUCCESS)
             }
         )

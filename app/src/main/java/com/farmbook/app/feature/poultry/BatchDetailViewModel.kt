@@ -8,6 +8,7 @@ import com.farmbook.app.core.common.units.FeedUnit
 import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.domain.formulas.BatchClosingReport
+import com.farmbook.app.domain.formulas.InventoryValuationFormulas
 import com.farmbook.app.domain.formulas.PoultryFormulas
 import com.farmbook.app.domain.model.Batch
 import com.farmbook.app.domain.model.BatchDaily
@@ -16,10 +17,14 @@ import com.farmbook.app.domain.model.BatchSnapshot
 import com.farmbook.app.domain.model.BatchStatus
 import com.farmbook.app.domain.model.BatchWeighing
 import com.farmbook.app.domain.model.EggRecord
+import com.farmbook.app.domain.model.InventoryBalance
+import com.farmbook.app.domain.model.InventoryCategory
 import com.farmbook.app.domain.model.StandardCurve
+import com.farmbook.app.domain.model.StockMovement
 import com.farmbook.app.domain.model.UnitProfit
 import com.farmbook.app.domain.model.UnitType
 import com.farmbook.app.domain.repository.FinanceRepository
+import com.farmbook.app.domain.repository.LabourInventoryRepository
 import com.farmbook.app.domain.repository.PoultryCareRepository
 import com.farmbook.app.domain.repository.PoultryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
@@ -43,6 +48,9 @@ data class BatchDetailUiState(
     val eggRecords: List<EggRecord> = emptyList(),
     val healthEvents: List<BatchHealthEvent> = emptyList(),
     val strainCurves: List<StandardCurve> = emptyList(),
+    val feedInventory: List<InventoryBalance> = emptyList(),
+    val consumedFeedCostMinor: Long = 0L,
+    val totalBatchCostMinor: Long = 0L,
     val closingReport: BatchClosingReport? = null,
     val unitProfit: UnitProfit? = null,
     val feedUnit: FeedUnit = FeedUnit.KG,
@@ -57,12 +65,20 @@ private data class BatchRecordsBundle(
     val health: List<BatchHealthEvent>
 )
 
+private data class BatchOpsBundle(
+    val curves: List<StandardCurve>,
+    val profit: UnitProfit,
+    val feedInventory: List<InventoryBalance>,
+    val movements: List<StockMovement>
+)
+
 @HiltViewModel
 class BatchDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val poultryRepository: PoultryRepository,
     private val poultryCareRepository: PoultryCareRepository,
     private val financeRepository: FinanceRepository,
+    private val labourInventoryRepository: LabourInventoryRepository,
     preferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
@@ -80,12 +96,25 @@ class BatchDetailViewModel @Inject constructor(
         BatchRecordsBundle(batch, dailies, weighings, eggs, health)
     }
 
-    val uiState: StateFlow<BatchDetailUiState> = combine(
-        recordsFlow,
+    private val opsFlow: Flow<BatchOpsBundle> = combine(
         poultryRepository.observeStandardCurvesForProject(projectId),
         financeRepository.observeUnitProfit(UnitType.BATCH, batchId),
+        labourInventoryRepository.observeInventoryBalances(projectId),
+        labourInventoryRepository.observeProjectStockMovements(projectId)
+    ) { curves, profit, inventory, movements ->
+        BatchOpsBundle(
+            curves = curves,
+            profit = profit,
+            feedInventory = inventory.filter { it.item.category == InventoryCategory.FEED },
+            movements = movements
+        )
+    }
+
+    val uiState: StateFlow<BatchDetailUiState> = combine(
+        recordsFlow,
+        opsFlow,
         preferencesRepository.preferences
-    ) { records, curves, profit, prefs ->
+    ) { records, ops, prefs ->
         val today = LocalDate.now()
         val batch = records.batch
         if (batch == null) {
@@ -98,12 +127,19 @@ class BatchDetailViewModel @Inject constructor(
                 eggs = records.eggs,
                 today = today
             )
-            val allCurves = curves.ifEmpty { PoultryFormulas.defaultStandardCurves() }
+            val allCurves = ops.curves.ifEmpty { PoultryFormulas.defaultStandardCurves() }
             val matchingCurves = allCurves.filter {
                 it.strain.equals(batch.strain, ignoreCase = true) ||
                     it.birdType == batch.batchType
             }
-            val totalCost = maxOf(profit.costMinor, batch.chickCostMinor)
+            val dailyIds = records.dailies.map { it.id }.toSet()
+            val feedCostMinor = InventoryValuationFormulas.linkedConsumptionCostMinor(dailyIds, ops.movements)
+            val directCost = maxOf(ops.profit.costMinor, batch.chickCostMinor)
+            val totalCost = directCost + feedCostMinor
+            val effectiveUnitProfit = ops.profit.copy(
+                costMinor = totalCost,
+                netMinor = ops.profit.incomeMinor - totalCost
+            )
             BatchDetailUiState(
                 isLoading = false,
                 projectId = projectId,
@@ -113,8 +149,11 @@ class BatchDetailViewModel @Inject constructor(
                 eggRecords = records.eggs.sortedBy { it.date },
                 healthEvents = records.health.sortedBy { it.date },
                 strainCurves = matchingCurves.ifEmpty { allCurves }.sortedBy { it.dayOrWeek },
+                feedInventory = ops.feedInventory,
+                consumedFeedCostMinor = feedCostMinor,
+                totalBatchCostMinor = totalCost,
                 closingReport = PoultryFormulas.computeClosingReport(snap, totalCost),
-                unitProfit = profit,
+                unitProfit = effectiveUnitProfit,
                 feedUnit = prefs.feedUnit,
                 temperatureUnit = prefs.temperatureUnit
             )
@@ -125,10 +164,20 @@ class BatchDetailViewModel @Inject constructor(
         initialValue = BatchDetailUiState(projectId = projectId)
     )
 
-    fun saveDaily(daily: BatchDaily) {
+    fun saveDaily(daily: BatchDaily, feedItemId: String? = null) {
         viewModelScope.launch {
             val existing = poultryRepository.getDailyForDate(daily.batchId, daily.date)
-            poultryRepository.saveDaily(if (existing != null) daily.copy(id = existing.id) else daily)
+            val merged = if (existing != null) daily.copy(id = existing.id) else daily
+            poultryRepository.saveDaily(merged)
+            if (feedItemId != null && daily.feedKg > 0.0) {
+                labourInventoryRepository.syncUsageMovementForLog(
+                    itemId = feedItemId,
+                    projectId = projectId,
+                    linkedLogId = merged.id,
+                    newQty = daily.feedKg,
+                    date = daily.date
+                )
+            }
         }
     }
 

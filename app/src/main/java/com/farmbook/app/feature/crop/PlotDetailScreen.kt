@@ -279,9 +279,10 @@ private fun PlotDetailSheetsHost(
         PlotDetailSheet.CYCLE -> NewCropCycleBottomSheet(
             plots = listOf(plot),
             preselectedPlotId = plot.id,
+            seedInventory = state.stockBalances,
             onDismiss = onDismiss,
-            onSave = { cy ->
-                viewModel.saveCycle(cy)
+            onSave = { cy, seedItemId ->
+                viewModel.saveCycle(cy, seedItemId)
                 scope.launch { snackbarState.show(cycleSaved, FarmSnackbarTone.SUCCESS) }
             }
         )
@@ -290,9 +291,10 @@ private fun PlotDetailSheetsHost(
             cycles = listOfNotNull(state.activeCycle),
             plots = listOf(plot),
             preselectedCycleId = state.activeCycle?.id,
+            stockInventory = state.stockBalances,
             onDismiss = onDismiss,
-            onSave = { act ->
-                viewModel.saveActivity(act)
+            onSave = { act, stockItemId ->
+                viewModel.saveActivity(act, stockItemId)
                 scope.launch { snackbarState.show(actSaved, FarmSnackbarTone.SUCCESS) }
             }
         )

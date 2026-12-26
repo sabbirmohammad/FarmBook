@@ -27,8 +27,6 @@ import com.farmbook.app.domain.model.PondEvent
 import com.farmbook.app.domain.model.PondSnapshot
 import com.farmbook.app.domain.model.ProjectPnL
 import com.farmbook.app.domain.model.SafeRange
-import com.farmbook.app.domain.model.StockMovement
-import com.farmbook.app.domain.model.StockReason
 import com.farmbook.app.domain.model.Stocking
 import com.farmbook.app.domain.model.TaskItem
 import com.farmbook.app.domain.model.TaskSource
@@ -295,21 +293,25 @@ class FishHubViewModel @Inject constructor(
             val ratePct = snap?.biomassKg?.takeIf { it > 0.0 }?.let {
                 FarmFormulas.feedRatePctOfBiomass(log.qtyKg, it)
             }
-            val finalLog = log.copy(feedingRatePctBiomass = ratePct)
-            fishCareRepository.saveFeedLog(finalLog)
-            if (log.itemId != null && log.qtyKg > 0.0) {
-                labourInventoryRepository.saveStockMovement(
-                    StockMovement(
-                        itemId = log.itemId,
-                        projectId = projectId,
-                        qtyDelta = -log.qtyKg,
-                        unitCostMinor = 0L,
-                        date = log.date,
-                        reason = StockReason.USAGE,
-                        linkedLogId = log.id
-                    )
+            val usedCost = if (log.itemId != null && log.qtyKg > 0.0) {
+                labourInventoryRepository.consumeStockForActivity(
+                    itemId = log.itemId,
+                    projectId = projectId,
+                    qty = log.qtyKg,
+                    date = log.date,
+                    linkedLogId = log.id
                 )
-            } else if (createExpenseIfCustom && log.costMinor > 0L) {
+            } else {
+                0L
+            }
+            val resolvedCost = if (log.itemId != null && log.costMinor <= 0L && usedCost > 0L) {
+                usedCost
+            } else {
+                log.costMinor
+            }
+            val finalLog = log.copy(feedingRatePctBiomass = ratePct, costMinor = resolvedCost)
+            fishCareRepository.saveFeedLog(finalLog)
+            if (log.itemId == null && createExpenseIfCustom && finalLog.costMinor > 0L) {
                 financeRepository.saveEntry(
                     LedgerEntry(
                         projectId = projectId,
@@ -317,14 +319,14 @@ class FishHubViewModel @Inject constructor(
                         unitId = snap?.pond?.id,
                         kind = LedgerKind.EXPENSE,
                         category = appContext.getString(R.string.fish_cat_feed),
-                        amountMinor = log.costMinor,
-                        date = log.date,
-                        qty = log.qtyKg,
+                        amountMinor = finalLog.costMinor,
+                        date = finalLog.date,
+                        qty = finalLog.qtyKg,
                         unitName = appContext.getString(R.string.unit_weight_kg),
-                        note = log.feedName,
-                        enteredCurrency = log.enteredCurrency,
-                        enteredAmountMinor = log.enteredAmountMinor,
-                        fxRateUsed = log.fxRateUsed
+                        note = finalLog.feedName,
+                        enteredCurrency = finalLog.enteredCurrency,
+                        enteredAmountMinor = finalLog.enteredAmountMinor,
+                        fxRateUsed = finalLog.fxRateUsed
                     )
                 )
             }

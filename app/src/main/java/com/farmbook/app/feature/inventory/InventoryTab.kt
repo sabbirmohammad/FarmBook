@@ -172,19 +172,53 @@ fun InventoryItemCard(balance: InventoryBalance, cfg: FormatConfig, onAddStock: 
                     style = FarmTheme.typography.numericLabel,
                     color = FarmTheme.colors.inkMuted
                 )
-            }
-            if (balance.isLowStock) {
-                Box(
-                    modifier = Modifier
-                        .clip(FarmTheme.shapes.chip)
-                        .background(FarmTheme.colors.warnSoft)
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
+                if (balance.avgUnitCostMinor > 0L) {
                     Text(
-                        text = stringResource(R.string.inv_low_stock_badge),
+                        text = stringResource(
+                            R.string.stock_avg_cost_value_fmt,
+                            AppFormatter.formatMoney(balance.avgUnitCostMinor, cfg),
+                            item.unit,
+                            AppFormatter.formatMoney(balance.stockValueMinor, cfg)
+                        ),
                         style = FarmTheme.typography.caption,
-                        color = FarmTheme.colors.warn
+                        color = FarmTheme.colors.brand
                     )
+                }
+            }
+            androidx.compose.foundation.layout.Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (balance.isLowStock) {
+                    Box(
+                        modifier = Modifier
+                            .clip(FarmTheme.shapes.chip)
+                            .background(FarmTheme.colors.warnSoft)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.inv_low_stock_badge),
+                            style = FarmTheme.typography.caption,
+                            color = FarmTheme.colors.warn
+                        )
+                    }
+                }
+                balance.estimatedDaysLeft?.takeIf { balance.onHandQty > 0.0 }?.let { days ->
+                    Box(
+                        modifier = Modifier
+                            .clip(FarmTheme.shapes.chip)
+                            .background(FarmTheme.colors.surfaceAlt)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.stock_days_left_fmt,
+                                AppFormatter.formatNumber(days, 0, cfg)
+                            ),
+                            style = FarmTheme.typography.caption,
+                            color = FarmTheme.colors.inkMuted
+                        )
+                    }
                 }
             }
         }

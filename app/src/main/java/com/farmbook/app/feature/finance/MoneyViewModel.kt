@@ -19,6 +19,7 @@ import com.farmbook.app.domain.model.MonthlyCashPoint
 import com.farmbook.app.domain.model.Project
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
+import com.farmbook.app.domain.repository.LabourInventoryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -80,13 +81,15 @@ data class MoneyUiState(
     val budgetProgress: List<BudgetProgressItem> = emptyList(),
     val assets: List<CapitalAssetRow> = emptyList(),
     val totalInvestedMinor: Long = 0L,
-    val totalBookValueMinor: Long = 0L
+    val totalBookValueMinor: Long = 0L,
+    val stockOnHandValueMinor: Long = 0L
 )
 
 @HiltViewModel
 class MoneyViewModel @Inject constructor(
     farmRepository: FarmRepository,
     private val financeRepository: FinanceRepository,
+    private val labourInventoryRepository: LabourInventoryRepository,
     private val preferencesRepository: UserPreferencesRepository,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
@@ -106,14 +109,20 @@ class MoneyViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<MoneyUiState> = combine(
-        farmRepository.observeAllProjects(),
+        combine(
+            farmRepository.observeAllProjects(),
+            labourInventoryRepository.observeInventoryBalances()
+        ) { projects, balances -> projects to balances },
         financeRepository.observeAllEntries(),
         financeRepository.observeAllAssets(),
         preferencesRepository.preferences,
         filtersFlow
-    ) { projects, entries, assets, prefs, filters ->
+    ) { (projects, balances), entries, assets, prefs, filters ->
         val today = LocalDate.now()
         val fromDate = periodStartDate(filters.period, today)
+        val scopedStockValueMinor = balances
+            .filter { filters.projectId == null || it.item.projectId == filters.projectId }
+            .sumOf { it.stockValueMinor }
 
         val scopedEntries = entries.filter { entry ->
             val matchProj = filters.projectId == null || entry.projectId == filters.projectId
@@ -192,7 +201,8 @@ class MoneyViewModel @Inject constructor(
             budgetProgress = budgets,
             assets = assetRows,
             totalInvestedMinor = pnl.investedMinor,
-            totalBookValueMinor = assetRows.sumOf { it.bookValueMinor }
+            totalBookValueMinor = assetRows.sumOf { it.bookValueMinor },
+            stockOnHandValueMinor = scopedStockValueMinor
         )
     }.stateIn(
         scope = viewModelScope,
@@ -286,20 +296,7 @@ class MoneyViewModel @Inject constructor(
         val labour = entries.filter { it.kind == LedgerKind.LABOUR }.sumOf { it.amountMinor }
         val inv = entries.filter { it.kind == LedgerKind.INVESTMENT }.sumOf { it.amountMinor }
         val dep = assets.sumOf { asset ->
-            val monthly = FarmFormulas.monthlyDepreciation(
-                asset.costMinor.toDouble(),
-                asset.salvageValueMinor.toDouble(),
-                asset.lifeMonths
-            ) ?: 0.0
-            val startM = YearMonth.from(if (from.isAfter(asset.purchaseDate)) from else asset.purchaseDate)
-            val endM = YearMonth.from(to)
-            val months = if (endM.isBefore(startM)) {
-                0
-            } else {
-                (ChronoUnit.MONTHS.between(startM, endM).toInt() + 1)
-                    .coerceAtMost(asset.lifeMonths)
-            }
-            (monthly * months).roundToLong()
+            FinanceEngineFormulas.assetPeriodDepreciationMinor(asset, from, to)
         }
         val net = income - (expense + labour + dep)
         val totalInvested = inv + assets.sumOf { it.costMinor }

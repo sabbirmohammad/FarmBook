@@ -218,11 +218,11 @@ fun BatchDetailRoute(
         BatchDetailSheet.DAILY -> FastDailyLogBottomSheet(
             batches = listOf(snap.batch),
             existingDailies = state.dailies,
-            feedInventory = emptyList(),
+            feedInventory = state.feedInventory,
             preselectedBatchId = snap.batch.id,
             onDismiss = { sheet = BatchDetailSheet.NONE },
-            onSave = { daily, _ ->
-                viewModel.saveDaily(daily)
+            onSave = { daily, feedItemId ->
+                viewModel.saveDaily(daily, feedItemId)
                 snackbar.show(dailySavedMsg, FarmSnackbarTone.SUCCESS)
             }
         )
@@ -337,6 +337,18 @@ private fun BatchClosingCard(state: BatchDetailUiState, onOpenCloseDialog: () ->
                 label = stringResource(R.string.pnl_net_profit),
                 value = AppFormatter.formatMoney(state.unitProfit?.netMinor, cfg),
                 modifier = Modifier.weight(1f)
+            )
+        }
+        if (state.consumedFeedCostMinor > 0L) {
+            Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+            Text(
+                text = stringResource(
+                    R.string.poultry_feed_cost_summary_fmt,
+                    AppFormatter.formatMoney(state.consumedFeedCostMinor, cfg),
+                    AppFormatter.formatMoney(state.totalBatchCostMinor, cfg)
+                ),
+                style = FarmTheme.typography.numericLabel,
+                color = FarmTheme.colors.inkMuted
             )
         }
         Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))

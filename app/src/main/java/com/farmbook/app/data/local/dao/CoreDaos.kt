@@ -167,8 +167,26 @@ interface LabourInventoryDao {
     @Query("SELECT * FROM stock_movements WHERE deletedAt IS NULL ORDER BY dateEpochDay DESC, createdAt DESC")
     fun observeAllStockMovements(): Flow<List<StockMovementEntity>>
 
+    @Query(
+        "SELECT * FROM stock_movements WHERE projectId = :projectId AND deletedAt IS NULL " +
+            "ORDER BY dateEpochDay DESC, createdAt DESC"
+    )
+    fun observeProjectStockMovements(projectId: String): Flow<List<StockMovementEntity>>
+
     @Query("SELECT * FROM stock_movements WHERE itemId = :itemId AND deletedAt IS NULL ORDER BY dateEpochDay DESC")
     fun observeItemMovements(itemId: String): Flow<List<StockMovementEntity>>
+
+    @Query(
+        "SELECT * FROM stock_movements WHERE itemId = :itemId AND deletedAt IS NULL " +
+            "ORDER BY dateEpochDay ASC, createdAt ASC"
+    )
+    suspend fun getItemMovementsOnce(itemId: String): List<StockMovementEntity>
+
+    @Query(
+        "SELECT * FROM stock_movements WHERE itemId = :itemId AND linkedLogId = :linkedLogId " +
+            "AND deletedAt IS NULL LIMIT 1"
+    )
+    suspend fun findLinkedMovement(itemId: String, linkedLogId: String): StockMovementEntity?
 }
 
 @Dao

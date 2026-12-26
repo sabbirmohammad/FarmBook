@@ -4,6 +4,7 @@ import com.farmbook.app.data.local.dao.LedgerDao
 import com.farmbook.app.data.local.entity.toDomain
 import com.farmbook.app.data.local.entity.toEntity
 import com.farmbook.app.domain.formulas.FarmFormulas
+import com.farmbook.app.domain.formulas.FinanceEngineFormulas
 import com.farmbook.app.domain.model.CapitalAsset
 import com.farmbook.app.domain.model.Category
 import com.farmbook.app.domain.model.CategoryTotal
@@ -16,10 +17,8 @@ import com.farmbook.app.domain.model.UnitType
 import com.farmbook.app.domain.repository.FinanceRepository
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.roundToLong
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -54,7 +53,9 @@ class RoomFinanceRepository @Inject constructor(private val ledgerDao: LedgerDao
             val expense = byKind[LedgerKind.EXPENSE] ?: 0L
             val labour = byKind[LedgerKind.LABOUR] ?: 0L
             val investment = byKind[LedgerKind.INVESTMENT] ?: 0L
-            val depreciation = assets.sumOf { computeAssetDepreciationMinor(it.toDomain(), from, to) }
+            val depreciation = assets.sumOf {
+                FinanceEngineFormulas.assetPeriodDepreciationMinor(it.toDomain(), from, to)
+            }
             val netProfit = income - (expense + labour + depreciation)
             val totalInvested = investment + assets.sumOf { it.costMinor }
             val roi = FarmFormulas.roiPct(netProfit.toDouble(), totalInvested.toDouble())
@@ -122,23 +123,5 @@ class RoomFinanceRepository @Inject constructor(private val ledgerDao: LedgerDao
 
     override suspend fun deleteAsset(assetId: String) {
         ledgerDao.softDeleteAsset(assetId, System.currentTimeMillis())
-    }
-
-    private fun computeAssetDepreciationMinor(asset: CapitalAsset, from: LocalDate, to: LocalDate): Long {
-        if (asset.lifeMonths <= 0 || asset.purchaseDate.isAfter(to)) return 0L
-        val monthly = FarmFormulas.monthlyDepreciation(
-            cost = asset.costMinor.toDouble(),
-            salvage = asset.salvageValueMinor.toDouble(),
-            lifeMonths = asset.lifeMonths
-        ) ?: return 0L
-
-        val startMonth = YearMonth.from(if (from.isAfter(asset.purchaseDate)) from else asset.purchaseDate)
-        val lifeEndMonth = YearMonth.from(asset.purchaseDate).plusMonths(asset.lifeMonths.toLong() - 1L)
-        val requestedEndMonth = YearMonth.from(to)
-        val effectiveEnd = if (requestedEndMonth.isBefore(lifeEndMonth)) requestedEndMonth else lifeEndMonth
-        if (effectiveEnd.isBefore(startMonth)) return 0L
-
-        val monthsActive = ChronoUnit.MONTHS.between(startMonth, effectiveEnd).toInt() + 1
-        return (monthly * monthsActive).roundToLong().coerceAtLeast(0L)
     }
 }

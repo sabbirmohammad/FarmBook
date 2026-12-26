@@ -887,6 +887,40 @@ fun PnlTabContent(state: MoneyUiState, onPeriodSelected: (ChartPeriod) -> Unit) 
             }
         }
 
+        if (state.stockOnHandValueMinor > 0L) {
+            item(key = "pnl_stock_valuation") {
+                FarmCard {
+                    Text(
+                        stringResource(R.string.pnl_stock_adjustment_title),
+                        style = FarmTheme.typography.sectionTitle,
+                        color = FarmTheme.colors.ink
+                    )
+                    Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
+                    StatementLine(
+                        stringResource(R.string.pnl_unused_stock_value),
+                        AppFormatter.formatMoney(state.stockOnHandValueMinor, cfg, showSign = true),
+                        FarmTheme.colors.brand
+                    )
+                    val adjustedNet = state.pnl.netProfitMinor + state.stockOnHandValueMinor
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = FarmTheme.spacing.xs),
+                        color = FarmTheme.colors.line
+                    )
+                    StatementLine(
+                        stringResource(R.string.pnl_adjusted_profit_incl_stock),
+                        AppFormatter.formatMoney(adjustedNet, cfg, showSign = true),
+                        if (adjustedNet >= 0L) FarmTheme.colors.gain else FarmTheme.colors.loss
+                    )
+                    Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+                    Text(
+                        text = stringResource(R.string.pnl_stock_adjustment_hint),
+                        style = FarmTheme.typography.caption,
+                        color = FarmTheme.colors.inkMuted
+                    )
+                }
+            }
+        }
+
         item(key = "pnl_kpis") {
             Row(
                 modifier = Modifier.fillMaxWidth(),

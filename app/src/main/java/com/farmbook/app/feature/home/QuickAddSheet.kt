@@ -464,7 +464,7 @@ private fun handleDirectModuleQuickAdd(
             feedInventory = state.poultryFeedInventory,
             preselectedBatchId = null,
             onDismiss = onDismiss,
-            onSave = { daily, _ -> viewModel.savePoultryDaily(daily) { onFeedback(messages[3]) } }
+            onSave = { daily, feedItemId -> viewModel.savePoultryDaily(daily, feedItemId) { onFeedback(messages[3]) } }
         )
         true
     }
@@ -529,7 +529,9 @@ private fun handleFishAndCropQuickAdd(
             cycles = state.fishCycles,
             feedInventory = state.fishFeedInventory,
             onDismiss = onDismiss,
-            onSave = { log, _ -> viewModel.saveFishFeed(log) { onFeedback(messages[8]) } }
+            onSave = { log, createExp ->
+                viewModel.saveFishFeed(log, createExp) { onFeedback(messages[8]) }
+            }
         )
         true
     }
@@ -539,8 +541,11 @@ private fun handleFishAndCropQuickAdd(
             cycles = state.cropCycles,
             plots = state.cropPlots,
             preselectedCycleId = null,
+            stockInventory = state.cropStockInventory,
             onDismiss = onDismiss,
-            onSave = { act -> viewModel.saveCropActivity(act) { onFeedback(messages[9]) } }
+            onSave = { act, stockItemId ->
+                viewModel.saveCropActivity(act, stockItemId) { onFeedback(messages[9]) }
+            }
         )
         true
     }

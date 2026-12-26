@@ -28,8 +28,6 @@ import com.farmbook.app.domain.model.MonthlyCashPoint
 import com.farmbook.app.domain.model.PoultryBatchType
 import com.farmbook.app.domain.model.ProjectPnL
 import com.farmbook.app.domain.model.StandardCurve
-import com.farmbook.app.domain.model.StockMovement
-import com.farmbook.app.domain.model.StockReason
 import com.farmbook.app.domain.model.UnitType
 import com.farmbook.app.domain.repository.FinanceRepository
 import com.farmbook.app.domain.repository.LabourInventoryRepository
@@ -245,20 +243,13 @@ class PoultryHubViewModel @Inject constructor(
             val merged = if (existing != null) daily.copy(id = existing.id) else daily
             poultryRepository.saveDaily(merged)
             if (feedItemId != null && daily.feedKg > 0.0) {
-                val delta = existing?.let { existing.feedKg - daily.feedKg } ?: -daily.feedKg
-                if (delta != 0.0) {
-                    labourInventoryRepository.saveStockMovement(
-                        StockMovement(
-                            itemId = feedItemId,
-                            projectId = projectId,
-                            qtyDelta = delta,
-                            unitCostMinor = 0L,
-                            date = daily.date,
-                            reason = StockReason.USAGE,
-                            linkedLogId = merged.id
-                        )
-                    )
-                }
+                labourInventoryRepository.syncUsageMovementForLog(
+                    itemId = feedItemId,
+                    projectId = projectId,
+                    linkedLogId = merged.id,
+                    newQty = daily.feedKg,
+                    date = daily.date
+                )
             }
         }
     }

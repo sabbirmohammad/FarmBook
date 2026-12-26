@@ -1215,6 +1215,15 @@
     <string name="routine_templates_sheet_subtitle">Tap any template to customize dose, frequency &amp; alarm times</string>
     <string name="routine_due_count_label">Due now</string>
     <string name="routine_active_count_label">Active routines</string>
+    <string name="stock_usage_est_cost_fmt">Est. stock cost: %1$s</string>
+    <string name="poultry_feed_cost_summary_fmt">Feed cost (stock avg): %1$s</string>
+    <string name="stock_avg_cost_value_fmt">Avg %1$s/%2$s · Value %3$s</string>
+    <string name="stock_days_left_fmt">~%1$s d left</string>
+    <string name="project_stock_value_label">Unsold stock value</string>
+    <string name="pnl_stock_adjustment_title">Stock-adjusted profit</string>
+    <string name="pnl_unused_stock_value">Unsold stock on hand</string>
+    <string name="pnl_adjusted_profit_incl_stock">Adjusted profit (incl. stock)</string>
+    <string name="pnl_stock_adjustment_hint">Bought feed, seed &amp; fertilizer held in stock are cash outflows now; add unsold stock back to see true farm profit.</string>
     <plurals name="plural_tasks_due_today">
         <item quantity="one">%1$s farm task due today</item>
         <item quantity="other">%1$s farm tasks due today</item>
