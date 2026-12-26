@@ -4,6 +4,7 @@ import com.farmbook.app.domain.model.Attendance
 import com.farmbook.app.domain.model.AttendanceStatus
 import com.farmbook.app.domain.model.CapitalAsset
 import com.farmbook.app.domain.model.CategoryTotal
+import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.PayType
 import java.time.LocalDate
@@ -60,5 +61,69 @@ class FinanceEngineFormulasTest {
         }
         val top = FinanceEngineFormulas.topCostDrivers(list)
         assertEquals(listOf("Cat-7", "Cat-6", "Cat-5", "Cat-4", "Cat-3"), top.map { it.category })
+    }
+
+    @Test
+    fun dueSummaryComputesReceivablesPayablesAndSettlingClampsToAmount() {
+        val d = LocalDate.of(2026, 4, 10)
+        val salePartial = LedgerEntry(
+            id = "e1",
+            projectId = "p1",
+            kind = LedgerKind.INCOME,
+            category = "Batch sale",
+            amountMinor = 50_000_00L,
+            paidAmountMinor = 20_000_00L,
+            date = d,
+            partyName = "karim traders"
+        )
+        val feedCredit = LedgerEntry(
+            id = "e2",
+            projectId = "p1",
+            kind = LedgerKind.EXPENSE,
+            category = "Feed",
+            amountMinor = 15_000_00L,
+            paidAmountMinor = 5_000_00L,
+            date = d,
+            partyName = "Karim Traders"
+        )
+        val unnamedExpense = LedgerEntry(
+            id = "e3",
+            projectId = "p1",
+            kind = LedgerKind.EXPENSE,
+            category = "Medicine",
+            amountMinor = 2_000_00L,
+            paidAmountMinor = 0L,
+            date = d,
+            partyName = null
+        )
+        val equity = LedgerEntry(
+            id = "e4",
+            projectId = "p1",
+            kind = LedgerKind.INVESTMENT,
+            category = "Owner capital",
+            amountMinor = 100_000_00L,
+            paidAmountMinor = 0L,
+            date = d
+        )
+
+        val summary = FinanceEngineFormulas.computeDueSummary(
+            listOf(salePartial, feedCredit, unnamedExpense, equity),
+            unnamedPartyLabel = "Unnamed"
+        )
+        assertEquals(30_000_00L, summary.totalReceivableMinor)
+        assertEquals(12_000_00L, summary.totalPayableMinor)
+        assertEquals(3, summary.openEntryCount)
+        assertEquals(2, summary.partySummaries.size)
+        assertEquals("karim traders", summary.partySummaries.first().partyName)
+        assertEquals(30_000_00L, summary.partySummaries.first().receivableMinor)
+        assertEquals(10_000_00L, summary.partySummaries.first().payableMinor)
+        assertEquals(2, summary.partySummaries.first().openEntryCount)
+        assertEquals("Unnamed", summary.partySummaries[1].partyName)
+
+        val settledPartial = FinanceEngineFormulas.applyDuePayment(salePartial, 12_000_00L)
+        assertEquals(18_000_00L, FinanceEngineFormulas.entryDueMinor(settledPartial))
+        val settledFull = FinanceEngineFormulas.applyDuePayment(settledPartial, 99_000_00L)
+        assertEquals(0L, FinanceEngineFormulas.entryDueMinor(settledFull))
+        assertEquals(50_000_00L, settledFull.paidAmountMinor)
     }
 }

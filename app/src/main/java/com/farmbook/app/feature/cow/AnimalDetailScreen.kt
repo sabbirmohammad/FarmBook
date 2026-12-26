@@ -89,12 +89,14 @@ import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.formulas.WeightComparison
 import com.farmbook.app.domain.model.Animal
 import com.farmbook.app.domain.model.AnimalSex
+import com.farmbook.app.domain.model.AnimalStatus
 import com.farmbook.app.domain.model.AnimalWeight
 import com.farmbook.app.domain.model.BreedingEvent
 import com.farmbook.app.domain.model.HealthEvent
 import com.farmbook.app.domain.model.WeightMethod
 import com.farmbook.app.feature.common.labelRes
 import com.farmbook.app.feature.common.resolveBreedLabel
+import java.time.LocalDate
 import kotlin.math.abs
 
 private enum class AnimalDetailSheet {
@@ -104,6 +106,8 @@ private enum class AnimalDetailSheet {
     BREEDING,
     HEALTH,
     EXPENSE,
+    SELL,
+    STATUS,
     WEIGHT_TABLE
 }
 
@@ -125,6 +129,8 @@ fun AnimalDetailRoute(
     val weightDeletedMsg = stringResource(R.string.cow_weight_deleted)
     val undoLabel = stringResource(R.string.action_undo)
     val milkSavedMsg = stringResource(R.string.cow_milk_saved_batch)
+    val saleSavedMsg = stringResource(R.string.cow_sale_saved_msg)
+    val statusSavedMsg = stringResource(R.string.cow_status_saved_msg)
 
     val animal = state.animal
     if (state.isLoading) {
@@ -210,12 +216,15 @@ fun AnimalDetailRoute(
         ) {
             item(key = "quick_actions") {
                 AnimalQuickActionRow(
+                    isActiveAnimal = animal.status == AnimalStatus.ACTIVE,
                     onRecordWeight = { activeSheet = AnimalDetailSheet.WEIGHT },
                     onLogMilk = { activeSheet = AnimalDetailSheet.MILK },
                     onAddEvent = {
                         activeSheet = if (selectedTab == 2) AnimalDetailSheet.BREEDING else AnimalDetailSheet.HEALTH
                     },
-                    onAddExpense = { activeSheet = AnimalDetailSheet.EXPENSE }
+                    onAddExpense = { activeSheet = AnimalDetailSheet.EXPENSE },
+                    onSellAnimal = { activeSheet = AnimalDetailSheet.SELL },
+                    onUpdateStatus = { activeSheet = AnimalDetailSheet.STATUS }
                 )
             }
             when (selectedTab) {
@@ -270,7 +279,15 @@ fun AnimalDetailRoute(
             )
         },
         onSaveHealth = { ev -> viewModel.saveHealthOrBreeding(healthEvent = ev) },
-        onSaveExpense = viewModel::saveAnimalExpense
+        onSaveExpense = viewModel::saveAnimalExpense,
+        onSellAnimal = { req ->
+            viewModel.sellAnimal(req)
+            snackbar.show(saleSavedMsg, FarmSnackbarTone.SUCCESS)
+        },
+        onUpdateStatus = { st, dt ->
+            viewModel.updateAnimalStatus(st, dt)
+            snackbar.show(statusSavedMsg, FarmSnackbarTone.SUCCESS)
+        }
     )
 }
 
@@ -344,10 +361,13 @@ private fun AnimalHeroBanner(animal: Animal, dam: Animal?, sire: Animal?, onNavi
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AnimalQuickActionRow(
+    isActiveAnimal: Boolean,
     onRecordWeight: () -> Unit,
     onLogMilk: () -> Unit,
     onAddEvent: () -> Unit,
-    onAddExpense: () -> Unit
+    onAddExpense: () -> Unit,
+    onSellAnimal: () -> Unit,
+    onUpdateStatus: () -> Unit
 ) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
@@ -358,6 +378,10 @@ private fun AnimalQuickActionRow(
         SecondaryButton(text = stringResource(R.string.qa_log_milk), onClick = onLogMilk)
         SecondaryButton(text = stringResource(R.string.animal_action_add_event), onClick = onAddEvent)
         SecondaryButton(text = stringResource(R.string.animal_action_add_expense), onClick = onAddExpense)
+        if (isActiveAnimal) {
+            SecondaryButton(text = stringResource(R.string.cow_action_sell), onClick = onSellAnimal)
+        }
+        SecondaryButton(text = stringResource(R.string.cow_action_status), onClick = onUpdateStatus)
     }
 }
 
@@ -1000,7 +1024,9 @@ private fun AnimalDetailSheetsHost(
     onSaveMilk: (Double, Double) -> Unit,
     onSaveBreeding: (BreedingEvent, String?, String?, AnimalSex) -> Unit,
     onSaveHealth: (HealthEvent) -> Unit,
-    onSaveExpense: (String, Long, String, MoneyAudit?) -> Unit
+    onSaveExpense: (String, Long, String, MoneyAudit?) -> Unit,
+    onSellAnimal: (AnimalSaleRequest) -> Unit,
+    onUpdateStatus: (AnimalStatus, LocalDate) -> Unit
 ) {
     val cfg = FarmTheme.formatConfig
     when (activeSheet) {
@@ -1053,6 +1079,21 @@ private fun AnimalDetailSheetsHost(
             cfg = cfg,
             onDismiss = onDismiss,
             onSave = onSaveExpense
+        )
+
+        AnimalDetailSheet.SELL -> SellAnimalSheet(
+            animal = animal,
+            unitProfit = state.unitProfit,
+            cfg = cfg,
+            onDismiss = onDismiss,
+            onConfirmSell = onSellAnimal
+        )
+
+        AnimalDetailSheet.STATUS -> AnimalStatusSheet(
+            animal = animal,
+            cfg = cfg,
+            onDismiss = onDismiss,
+            onConfirmStatus = onUpdateStatus
         )
 
         AnimalDetailSheet.WEIGHT_TABLE -> ChartTableBottomSheet(

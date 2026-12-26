@@ -13,6 +13,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,6 +26,7 @@ import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.theme.FarmBookTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+import com.farmbook.app.domain.formulas.FinanceEngineFormulas
 import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.Project
@@ -118,5 +122,86 @@ class LedgerUiTest {
         composeRule.onNodeWithTag("ledger_filter_pills").performScrollToNode(hasText(resetLabel))
         composeRule.onNodeWithText(resetLabel).assertIsDisplayed().performClick()
         assertEquals(null, pickedKind)
+    }
+
+    @Test
+    fun ledgerDueSummaryReportAndSettleSheetWorkInBangla() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val bnCfg = Configuration(ctx.resources.configuration).apply { setLocale(Locale.forLanguageTag("bn")) }
+        val bnRes = ctx.createConfigurationContext(bnCfg).resources
+
+        val proj = Project(
+            id = "p1",
+            farmId = "f1",
+            type = ProjectModuleType.POULTRY,
+            name = "পোল্ট্রি ঘর",
+            startDate = LocalDate.now()
+        )
+        val openCredit = LedgerEntry(
+            id = "e-credit",
+            projectId = "p1",
+            kind = LedgerKind.INCOME,
+            category = "ব্যাচ বিক্রি",
+            amountMinor = 5_000_00L,
+            paidAmountMinor = 2_000_00L,
+            partyName = "সাত্তার ব্যাপারী",
+            date = LocalDate.now()
+        )
+        var settledMinor = 0L
+
+        composeRule.setContent {
+            val baseCtx = LocalContext.current
+            val baseCfg = LocalConfiguration.current
+            val localBnCfg = remember { Configuration(baseCfg).apply { setLocale(Locale.forLanguageTag("bn")) } }
+            val bnCtx = remember { baseCtx.createConfigurationContext(localBnCfg) }
+            val cfg = FormatConfig(isBangla = true, useBengaliDigits = true)
+            val entriesState = remember { mutableStateOf(listOf(openCredit)) }
+            val dues = FinanceEngineFormulas.computeDueSummary(
+                entriesState.value,
+                bnRes.getString(R.string.money_due_unnamed_party)
+            )
+
+            CompositionLocalProvider(
+                LocalContext provides bnCtx,
+                LocalConfiguration provides localBnCfg,
+                LocalResources provides bnCtx.resources
+            ) {
+                FarmBookTheme(isBangla = true, formatConfig = cfg) {
+                    LedgerTabContent(
+                        state = MoneyUiState(
+                            projects = listOf(proj),
+                            selectedPeriod = ChartPeriod.D30,
+                            allEntries = entriesState.value,
+                            filteredEntries = entriesState.value,
+                            dueTotals = dues
+                        ),
+                        onProjectFilter = {},
+                        onKindFilter = {},
+                        onPeriodFilter = {},
+                        onSearchQuery = {},
+                        onSaveEntry = {},
+                        onDeleteEntry = {},
+                        onRestoreEntry = {},
+                        onSettleDue = { entry, paid ->
+                            settledMinor = paid
+                            entriesState.value = listOf(FinanceEngineFormulas.applyDuePayment(entry, paid))
+                        }
+                    )
+                }
+            }
+        }
+
+        val partyDuesBtn = bnRes.getString(R.string.money_due_report_btn)
+        val reportTitle = bnRes.getString(R.string.money_due_report_title)
+        val settleBtn = bnRes.getString(R.string.money_settle_btn)
+        val confirmPayBtn = bnRes.getString(R.string.money_settle_confirm_btn)
+
+        composeRule.onNodeWithText(partyDuesBtn).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(reportTitle).assertIsDisplayed()
+        composeRule.onAllNodesWithText("সাত্তার ব্যাপারী").onFirst().assertIsDisplayed()
+
+        composeRule.onAllNodesWithText(settleBtn).onLast().performClick()
+        composeRule.onNodeWithText(confirmPayBtn).performClick()
+        assertEquals(3_000_00L, settledMinor)
     }
 }

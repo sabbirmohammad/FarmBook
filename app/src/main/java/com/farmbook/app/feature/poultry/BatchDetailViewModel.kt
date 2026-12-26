@@ -1,9 +1,12 @@
 package com.farmbook.app.feature.poultry
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.farmbook.app.R
+import com.farmbook.app.core.common.format.MoneyAudit
 import com.farmbook.app.core.common.units.FeedUnit
 import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
@@ -19,6 +22,8 @@ import com.farmbook.app.domain.model.BatchWeighing
 import com.farmbook.app.domain.model.EggRecord
 import com.farmbook.app.domain.model.InventoryBalance
 import com.farmbook.app.domain.model.InventoryCategory
+import com.farmbook.app.domain.model.LedgerEntry
+import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.StandardCurve
 import com.farmbook.app.domain.model.StockMovement
 import com.farmbook.app.domain.model.UnitProfit
@@ -29,6 +34,7 @@ import com.farmbook.app.domain.repository.PoultryCareRepository
 import com.farmbook.app.domain.repository.PoultryRepository
 import com.farmbook.app.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -57,6 +63,18 @@ data class BatchDetailUiState(
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS
 )
 
+data class BatchCloseSaleRequest(
+    val closedDate: LocalDate = LocalDate.now(),
+    val soldBirdsCount: Int? = null,
+    val soldWeightKg: Double? = null,
+    val revenueMinor: Long = 0L,
+    val paidMinor: Long = 0L,
+    val buyerName: String = "",
+    val paymentMethod: String = "Cash",
+    val note: String = "",
+    val audit: MoneyAudit? = null
+)
+
 private data class BatchRecordsBundle(
     val batch: Batch?,
     val dailies: List<BatchDaily>,
@@ -79,7 +97,8 @@ class BatchDetailViewModel @Inject constructor(
     private val poultryCareRepository: PoultryCareRepository,
     private val financeRepository: FinanceRepository,
     private val labourInventoryRepository: LabourInventoryRepository,
-    preferencesRepository: UserPreferencesRepository
+    preferencesRepository: UserPreferencesRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<FarmBookRoute.BatchDetail>()
@@ -220,10 +239,40 @@ class BatchDetailViewModel @Inject constructor(
         }
     }
 
-    fun closeBatch() {
+    fun closeBatch(request: BatchCloseSaleRequest = BatchCloseSaleRequest()) {
         val batch = uiState.value.snapshot?.batch ?: return
         viewModelScope.launch {
-            poultryRepository.saveBatch(batch.copy(status = BatchStatus.CLOSED, closedDate = LocalDate.now()))
+            poultryRepository.saveBatch(batch.copy(status = BatchStatus.CLOSED, closedDate = request.closedDate))
+            if (request.revenueMinor > 0L) {
+                val soldQty = request.soldWeightKg ?: request.soldBirdsCount?.toDouble()
+                val unitRes = if (request.soldWeightKg != null) {
+                    R.string.unit_weight_kg
+                } else {
+                    R.string.poultry_unit_bird
+                }
+                val rateMinor = soldQty?.takeIf { it > 0.0 }?.let { (request.revenueMinor / it).toLong() }
+                financeRepository.saveEntry(
+                    LedgerEntry(
+                        projectId = projectId,
+                        unitType = UnitType.BATCH,
+                        unitId = batchId,
+                        kind = LedgerKind.INCOME,
+                        category = appContext.getString(R.string.poultry_cat_batch_sale),
+                        amountMinor = request.revenueMinor,
+                        paidAmountMinor = request.paidMinor.coerceIn(0L, request.revenueMinor),
+                        paymentMethod = request.paymentMethod,
+                        date = request.closedDate,
+                        qty = soldQty,
+                        unitName = appContext.getString(unitRes),
+                        ratePerUnitMinor = rateMinor,
+                        partyName = request.buyerName.trim().ifBlank { null },
+                        note = request.note.trim().ifBlank { batch.batchCode },
+                        enteredCurrency = request.audit?.enteredCurrency,
+                        enteredAmountMinor = request.audit?.enteredAmountMinor,
+                        fxRateUsed = request.audit?.fxRateUsed
+                    )
+                )
+            }
         }
     }
 }

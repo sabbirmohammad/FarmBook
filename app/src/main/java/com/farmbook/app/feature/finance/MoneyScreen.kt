@@ -102,7 +102,9 @@ fun MoneyRoute(initialTab: Int, modifier: Modifier = Modifier, viewModel: MoneyV
                 onSearchQuery = viewModel::setSearchQuery,
                 onSaveEntry = viewModel::saveEntry,
                 onDeleteEntry = viewModel::deleteEntry,
-                onRestoreEntry = viewModel::restoreEntry
+                onRestoreEntry = viewModel::restoreEntry,
+                onDueOnlyFilter = viewModel::setDueOnlyFilter,
+                onSettleDue = viewModel::settleDue
             )
 
             1 -> PnlTabContent(

@@ -1,7 +1,7 @@
 # FarmBook Bangla String Review (`BANGLA_REVIEW.md`)
 
 Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/values-bn/strings.xml`.
-- Total `<string>` keys reviewed: **1224** (English: **1224**, Bangla: **1224**)
+- Total `<string>` keys reviewed: **1270** (English: **1270**, Bangla: **1270**)
 - Total `<plurals>` keys reviewed: **5** (English: **5**, Bangla: **5**)
 - Format placeholder mismatches: **0**
 
@@ -1281,6 +1281,57 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `pnl_unused_stock_value` | Unsold stock on hand | হাতে থাকা অব্যবহৃত মজুদ |
 | `pnl_adjusted_profit_incl_stock` | Adjusted profit (incl. stock) | সমন্বিত নিট লাভ (মজুদসহ) |
 | `pnl_stock_adjustment_hint` | Bought feed, seed & fertilizer held in stock are cash outflows now; add unsold stock back to see true farm profit. | মজুদে থাকা কেনা খাবার, বীজ ও সার এখন নগদ খরচ হিসেবে দেখানো হয়; আসল লাভ বুঝতে অব্যবহৃত মজুদ যোগ করা হয়েছে। |
+
+## 13f. Due/Credit Ledger & Closing Sales (46)
+
+| Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
+|---|---|---|
+| `payment_method_cash` | Cash | নগদ |
+| `payment_method_mfs` | bKash / Nagad | বিকাশ / নগদ |
+| `payment_method_bank` | Bank | ব্যাংক |
+| `payment_status_full_paid` | Full paid | পুরো পরিশোধিত |
+| `payment_status_due_partial` | Due / partial | বাকি / আংশিক |
+| `payment_paid_now_label` | Paid / received now | এখন পরিশোধ / আদায় |
+| `payment_remaining_due_fmt` | Remaining due: %1$s | বাকি আছে: %1$s |
+| `money_due_unnamed_party` | Other / Walk-in | অন্যান্য / সাধারণ ক্রেতা |
+| `money_due_receivable_label` | Receivable (due in) | পাওনা (আদায়যোগ্য) |
+| `money_due_payable_label` | Payable (due out) | দেনা (পরিশোধযোগ্য) |
+| `money_due_filter_count_fmt` | Due (%1$s) | বাকি (%1$s) |
+| `money_due_report_btn` | Party dues | বাকি তালিকা |
+| `money_due_only_chip` | Due only | শুধু বাকি |
+| `money_due_report_title` | Receivables & Payables | পাওনা ও দেনার খাতা |
+| `money_due_by_party_heading` | By supplier / buyer | ক্রেতা ও সাপ্লায়ার অনুযায়ী |
+| `money_due_open_bills_fmt` | %1$s open | %1$sটি বাকি |
+| `money_due_receivable_amt_fmt` | Due in %1$s | পাওনা %1$s |
+| `money_due_payable_amt_fmt` | Due out %1$s | দেনা %1$s |
+| `money_due_open_entries_heading` | Open bills | অপরিশোধিত হিসাব |
+| `money_settle_btn` | Settle | পরিশোধ |
+| `money_settle_collect_title` | Collect receivable | পাওনা আদায় |
+| `money_settle_pay_title` | Pay supplier due | দেনা পরিশোধ |
+| `money_settle_confirm_btn` | Record payment | জমা দিন |
+| `money_total_amount_label` | Bill total | মোট বিল |
+| `money_remaining_due_label` | Remaining due | অবশিষ্ট বাকি |
+| `money_settle_amount_input` | Amount paid / collected now | পরিশোধ / আদায়কৃত টাকা |
+| `money_entry_due_badge_fmt` | Due %1$s | বাকি %1$s |
+| `money_settle_saved_msg` | Due payment recorded | বকেয়া সমন্বয় হয়েছে |
+| `poultry_cat_batch_sale` | Batch sale | ব্যাচ বিক্রি |
+| `poultry_unit_bird` | birds | টি মুরগি |
+| `poultry_batch_closed_msg` | Batch closed | ব্যাচ ক্লোজ করা হয়েছে |
+| `poultry_close_total_cost_fmt` | Total cost so far: %1$s | এ পর্যন্ত মোট খরচ: %1$s |
+| `poultry_close_birds_sold_label` | Birds sold | বিক্রিত মুরগি সংখ্যা |
+| `poultry_close_weight_kg_label` | Total weight (kg) | মোট ওজন (কেজি) |
+| `poultry_close_revenue_label` | Total sale revenue (optional) | মোট বিক্রয় আয় (ঐচ্ছিক) |
+| `cow_cat_animal_sale` | Animal sale | গরু বিক্রি |
+| `cow_action_sell` | Sell cow | গরু বিক্রি |
+| `cow_action_status` | Status | অবস্থা |
+| `cow_sale_saved_msg` | Sale recorded & cow marked sold | বিক্রয় হিসাব যুক্ত ও গরু বিক্রি মার্ক হয়েছে |
+| `cow_status_saved_msg` | Animal status updated | গরুর অবস্থা হালনাগাদ হয়েছে |
+| `cow_sell_cost_context_fmt` | Purchase + logged care cost: %1$s | ক্রয় + চিকিৎসা/খরচ: %1$s |
+| `cow_sell_price_label` | Sale price | বিক্রয়মূল্য |
+| `cow_sell_confirm_btn` | Record sale | বিক্রি নিশ্চিত করুন |
+| `cow_status_sheet_hint` | Update whether this animal is active, sold, dead, or transferred. | গরুটি বর্তমানে সক্রিয়, বিক্রি, মৃত নাকি স্থানান্তরিত হয়েছে তা বেছে নিন। |
+| `cow_filter_status_fmt` | Status: %1$s | অবস্থা: %1$s |
+| `cow_select_status_title` | Filter by status | অবস্থা অনুযায়ী ফিল্টার |
 
 ## 14. Common Actions, Units & Validation (34)
 

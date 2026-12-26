@@ -9,6 +9,7 @@ import com.farmbook.app.core.common.format.DisplayCurrency
 import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.format.Money
 import com.farmbook.app.core.designsystem.component.ChartPeriod
+import com.farmbook.app.domain.formulas.DueTotalsSummary
 import com.farmbook.app.domain.formulas.FarmFormulas
 import com.farmbook.app.domain.formulas.FinanceEngineFormulas
 import com.farmbook.app.domain.model.CapitalAsset
@@ -69,11 +70,14 @@ data class MoneyUiState(
     val selectedProjectId: String? = null,
     val selectedKind: LedgerKind? = null,
     val selectedPeriod: ChartPeriod = ChartPeriod.D30,
+    val dueOnly: Boolean = false,
     val searchQuery: String = "",
+    val allEntries: List<LedgerEntry> = emptyList(),
     val filteredEntries: List<LedgerEntry> = emptyList(),
     val filteredIncomeMinor: Long = 0L,
     val filteredCostMinor: Long = 0L,
     val filteredNetMinor: Long = 0L,
+    val dueTotals: DueTotalsSummary = DueTotalsSummary(),
     val pnl: PnlStatement = PnlStatement(),
     val costBreakdown: List<CategoryTotal> = emptyList(),
     val topDrivers: List<CategoryTotal> = emptyList(),
@@ -97,15 +101,17 @@ class MoneyViewModel @Inject constructor(
     private val projectFilterFlow = MutableStateFlow<String?>(null)
     private val kindFilterFlow = MutableStateFlow<LedgerKind?>(null)
     private val periodFilterFlow = MutableStateFlow(ChartPeriod.D30)
+    private val dueOnlyFilterFlow = MutableStateFlow(false)
     private val searchFlow = MutableStateFlow("")
 
     private val filtersFlow = combine(
         projectFilterFlow,
         kindFilterFlow,
         periodFilterFlow,
-        searchFlow
-    ) { projectId, kind, period, query ->
-        FilterSpec(projectId, kind, period, query)
+        searchFlow,
+        dueOnlyFilterFlow
+    ) { projectId, kind, period, query, dueOnly ->
+        FilterSpec(projectId, kind, period, query, dueOnly)
     }
 
     val uiState: StateFlow<MoneyUiState> = combine(
@@ -124,20 +130,25 @@ class MoneyViewModel @Inject constructor(
             .filter { filters.projectId == null || it.item.projectId == filters.projectId }
             .sumOf { it.stockValueMinor }
 
-        val scopedEntries = entries.filter { entry ->
-            val matchProj = filters.projectId == null || entry.projectId == filters.projectId
-            val matchPeriod = !entry.date.isBefore(fromDate) && !entry.date.isAfter(today)
-            matchProj && matchPeriod
+        val projectEntries = entries.filter { filters.projectId == null || it.projectId == filters.projectId }
+        val dueTotals = FinanceEngineFormulas.computeDueSummary(
+            entries = projectEntries,
+            unnamedPartyLabel = appContext.getString(R.string.money_due_unnamed_party)
+        )
+        val scopedEntries = projectEntries.filter { entry ->
+            !entry.date.isBefore(fromDate) && !entry.date.isAfter(today)
         }
 
-        val filteredEntries = scopedEntries.filter { entry ->
+        val ledgerSource = if (filters.dueOnly) projectEntries else scopedEntries
+        val filteredEntries = ledgerSource.filter { entry ->
             val matchKind = filters.kind == null || entry.kind == filters.kind
+            val matchDue = !filters.dueOnly || FinanceEngineFormulas.entryDueMinor(entry) > 0L
             val q = filters.query.trim()
             val matchQuery = q.isEmpty() ||
                 entry.category.contains(q, ignoreCase = true) ||
                 entry.partyName?.contains(q, ignoreCase = true) == true ||
                 entry.note?.contains(q, ignoreCase = true) == true
-            matchKind && matchQuery
+            matchKind && matchDue && matchQuery
         }
 
         val filteredIncome = filteredEntries.filter { it.kind == LedgerKind.INCOME }.sumOf { it.amountMinor }
@@ -189,11 +200,14 @@ class MoneyViewModel @Inject constructor(
             selectedProjectId = filters.projectId,
             selectedKind = filters.kind,
             selectedPeriod = filters.period,
+            dueOnly = filters.dueOnly,
             searchQuery = filters.query,
+            allEntries = projectEntries,
             filteredEntries = filteredEntries,
             filteredIncomeMinor = filteredIncome,
             filteredCostMinor = filteredCost,
             filteredNetMinor = filteredIncome - filteredCost,
+            dueTotals = dueTotals,
             pnl = pnl,
             costBreakdown = breakdown,
             topDrivers = FinanceEngineFormulas.topCostDrivers(breakdown, 5),
@@ -222,8 +236,19 @@ class MoneyViewModel @Inject constructor(
         periodFilterFlow.value = period
     }
 
+    fun setDueOnlyFilter(dueOnly: Boolean) {
+        dueOnlyFilterFlow.value = dueOnly
+    }
+
     fun setSearchQuery(query: String) {
         searchFlow.value = query
+    }
+
+    fun settleDue(entry: LedgerEntry, paymentMinor: Long) {
+        if (paymentMinor <= 0L) return
+        viewModelScope.launch {
+            financeRepository.saveEntry(FinanceEngineFormulas.applyDuePayment(entry, paymentMinor))
+        }
     }
 
     fun saveUsdRate(rate: Double) {
@@ -336,6 +361,7 @@ class MoneyViewModel @Inject constructor(
         val projectId: String?,
         val kind: LedgerKind?,
         val period: ChartPeriod,
-        val query: String
+        val query: String,
+        val dueOnly: Boolean
     )
 }

@@ -83,10 +83,15 @@ import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.component.PairedColumnChart
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.theme.FarmTheme
+import com.farmbook.app.domain.formulas.FinanceEngineFormulas
 import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.Project
+import com.farmbook.app.feature.common.DueAndPaymentMethodSection
+import com.farmbook.app.feature.common.PaymentMethodOption
+import com.farmbook.app.feature.common.computePaidAndDueMinor
 import com.farmbook.app.feature.common.labelRes
+import com.farmbook.app.feature.common.resolvePaymentMethodLabelRes
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -106,16 +111,22 @@ fun LedgerTabContent(
     onSearchQuery: (String) -> Unit,
     onSaveEntry: (LedgerEntry) -> Unit,
     onDeleteEntry: (String) -> Unit,
-    onRestoreEntry: (String) -> Unit
+    onRestoreEntry: (String) -> Unit,
+    onDueOnlyFilter: (Boolean) -> Unit = {},
+    onSettleDue: (LedgerEntry, Long) -> Unit = { _, _ -> }
 ) {
     val cfg = FarmTheme.formatConfig
     val snackbar = LocalFarmSnackbar.current
     var editingEntry by remember { mutableStateOf<LedgerEntry?>(null) }
     var showAddSheet by remember { mutableStateOf(false) }
+    var showDueReportSheet by remember { mutableStateOf(false) }
+    var settleTarget by remember { mutableStateOf<LedgerEntry?>(null) }
     var activePicker by remember { mutableStateOf(LedgerFilterPicker.NONE) }
     val deletedMsg = stringResource(R.string.money_deleted_entry)
     val savedMsg = stringResource(R.string.ledger_saved_msg)
+    val settledMsg = stringResource(R.string.money_settle_saved_msg)
     val undoLabel = stringResource(R.string.action_undo)
+    val unnamedParty = stringResource(R.string.money_due_unnamed_party)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -132,10 +143,12 @@ fun LedgerTabContent(
                 state = state,
                 onSearchQuery = onSearchQuery,
                 onOpenPicker = { activePicker = it },
+                onToggleDueOnly = { onDueOnlyFilter(!state.dueOnly) },
                 onResetFilters = {
                     onProjectFilter(null)
                     onKindFilter(null)
                     onPeriodFilter(ChartPeriod.D30)
+                    onDueOnlyFilter(false)
                     onSearchQuery("")
                 }
             )
@@ -151,6 +164,18 @@ fun LedgerTabContent(
                     showAddSheet = true
                 }
             )
+        }
+
+        if (state.dueTotals.openEntryCount > 0) {
+            item(key = "ledger_due_card") {
+                DuePartySummaryCard(
+                    dueTotals = state.dueTotals,
+                    cfg = cfg,
+                    dueOnlyActive = state.dueOnly,
+                    onFilterDueOnly = { onDueOnlyFilter(!state.dueOnly) },
+                    onOpenDuesReport = { showDueReportSheet = true }
+                )
+            }
         }
 
         if (state.filteredEntries.isEmpty()) {
@@ -176,6 +201,7 @@ fun LedgerTabContent(
                         editingEntry = entry
                         showAddSheet = true
                     },
+                    onSettleClick = { settleTarget = entry },
                     onDelete = {
                         onDeleteEntry(entry.id)
                         snackbar?.show(deletedMsg, FarmSnackbarTone.DEFAULT, undoLabel) {
@@ -209,6 +235,40 @@ fun LedgerTabContent(
             }
         )
     }
+
+    if (showDueReportSheet) {
+        val openDueEntries = state.allEntries
+            .filter { FinanceEngineFormulas.entryDueMinor(it) > 0L }
+            .sortedByDescending { FinanceEngineFormulas.entryDueMinor(it) }
+        DueReportSheet(
+            dueTotals = state.dueTotals,
+            openEntries = openDueEntries,
+            projects = state.projects,
+            cfg = cfg,
+            unnamedPartyLabel = unnamedParty,
+            onDismiss = { showDueReportSheet = false },
+            onFilterParty = { partyName ->
+                onSearchQuery(partyName)
+                onDueOnlyFilter(true)
+            },
+            onSelectEntryToSettle = { entry ->
+                showDueReportSheet = false
+                settleTarget = entry
+            }
+        )
+    }
+
+    settleTarget?.let { target ->
+        SettleDueSheet(
+            entry = target,
+            cfg = cfg,
+            onDismiss = { settleTarget = null },
+            onConfirmSettle = { paidNow ->
+                onSettleDue(target, paidNow)
+                snackbar?.show(settledMsg, FarmSnackbarTone.SUCCESS)
+            }
+        )
+    }
 }
 
 @Composable
@@ -216,6 +276,7 @@ private fun LedgerCompactControlsBar(
     state: MoneyUiState,
     onSearchQuery: (String) -> Unit,
     onOpenPicker: (LedgerFilterPicker) -> Unit,
+    onToggleDueOnly: () -> Unit,
     onResetFilters: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)) {
@@ -243,6 +304,7 @@ private fun LedgerCompactControlsBar(
         LedgerFilterPillsRow(
             state = state,
             onOpenPicker = onOpenPicker,
+            onToggleDueOnly = onToggleDueOnly,
             onResetFilters = onResetFilters
         )
     }
@@ -252,6 +314,7 @@ private fun LedgerCompactControlsBar(
 private fun LedgerFilterPillsRow(
     state: MoneyUiState,
     onOpenPicker: (LedgerFilterPicker) -> Unit,
+    onToggleDueOnly: () -> Unit,
     onResetFilters: () -> Unit
 ) {
     val allProjectsLabel = stringResource(R.string.money_all_projects)
@@ -262,6 +325,7 @@ private fun LedgerFilterPillsRow(
     val hasActiveFilter = state.selectedProjectId != null ||
         state.selectedKind != null ||
         state.selectedPeriod != ChartPeriod.D30 ||
+        state.dueOnly ||
         state.searchQuery.isNotBlank()
 
     LazyRow(
@@ -316,6 +380,14 @@ private fun LedgerFilterPillsRow(
                         active = state.selectedPeriod != ChartPeriod.D30
                     )
                 }
+            )
+        }
+        item(key = "pill_due") {
+            FilterActionPill(
+                label = stringResource(R.string.money_due_only_chip),
+                active = state.dueOnly,
+                accentColor = FarmTheme.colors.warn,
+                onClick = onToggleDueOnly
             )
         }
         if (hasActiveFilter) {
@@ -503,6 +575,7 @@ private fun LedgerEntryRowCard(
     projectName: String,
     cfg: FormatConfig,
     onClick: () -> Unit,
+    onSettleClick: () -> Unit,
     onDelete: () -> Unit
 ) {
     val kindColor = when (entry.kind) {
@@ -515,6 +588,9 @@ private fun LedgerEntryRowCard(
         LedgerKind.INCOME -> entry.amountMinor
         LedgerKind.EXPENSE, LedgerKind.LABOUR, LedgerKind.INVESTMENT -> -entry.amountMinor
     }
+    val dueMinor = FinanceEngineFormulas.entryDueMinor(entry)
+    val isReceivable = FinanceEngineFormulas.isReceivableKind(entry.kind)
+    val methodText = stringResource(resolvePaymentMethodLabelRes(entry.paymentMethod))
     FarmCard(onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -533,9 +609,41 @@ private fun LedgerEntryRowCard(
                     stringResource(entry.kind.labelRes()),
                     projectName.ifBlank { null },
                     AppFormatter.formatDate(entry.date, cfg, DateStyle.MEDIUM),
-                    entry.partyName
+                    entry.partyName,
+                    methodText.takeIf { entry.paymentMethod != PaymentMethodOption.CASH.storageKey }
                 ).joinToString(" · ")
                 Text(subtitle, style = FarmTheme.typography.caption, color = FarmTheme.colors.inkMuted)
+                if (dueMinor > 0L) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(FarmTheme.shapes.chip)
+                                .background(
+                                    if (isReceivable) FarmTheme.colors.gainSoft else FarmTheme.colors.warnSoft
+                                )
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.money_entry_due_badge_fmt,
+                                    AppFormatter.formatMoney(dueMinor, cfg)
+                                ),
+                                style = FarmTheme.typography.caption,
+                                color = if (isReceivable) FarmTheme.colors.gain else FarmTheme.colors.warn
+                            )
+                        }
+                        FilterActionPill(
+                            label = stringResource(R.string.money_settle_btn),
+                            active = true,
+                            accentColor = if (isReceivable) FarmTheme.colors.gain else FarmTheme.colors.brand,
+                            onClick = onSettleClick
+                        )
+                    }
+                }
             }
             Text(
                 text = AppFormatter.formatMoney(signed, cfg, showSign = true),
@@ -569,59 +677,70 @@ private fun LedgerEntryEditorSheet(
 ) {
     val defaultFeedCat = stringResource(R.string.ledger_default_category_feed)
     val defaultGeneralCat = stringResource(R.string.ledger_default_category_general)
-    val initialCategory = existing?.category ?: defaultFeedCat
-    val initialAmount = remember(existing, cfg) {
-        existing?.let { AppFormatter.formatMoneyMajorForInput(it.amountMinor, cfg) }.orEmpty()
+    val baseline = remember(existing, state.projects, state.selectedProjectId, cfg, defaultFeedCat) {
+        buildLedgerEditorBaseline(existing, state.projects, state.selectedProjectId, cfg, defaultFeedCat)
     }
-    var projectId by remember(existing, state.projects) {
-        mutableStateOf(existing?.projectId ?: state.selectedProjectId ?: state.projects.firstOrNull()?.id.orEmpty())
-    }
-    var kind by remember(existing) { mutableStateOf(existing?.kind ?: LedgerKind.EXPENSE) }
-    var category by remember(existing, initialCategory) { mutableStateOf(initialCategory) }
-    var amountText by remember(initialAmount) { mutableStateOf(initialAmount) }
-    var date by remember(existing) { mutableStateOf(existing?.date ?: LocalDate.now()) }
-    var party by remember(existing) { mutableStateOf(existing?.partyName.orEmpty()) }
-    var note by remember(existing) { mutableStateOf(existing?.note.orEmpty()) }
-    var receiptUri by remember(existing) { mutableStateOf(existing?.receiptUri) }
+    var projectId by remember(baseline) { mutableStateOf(baseline.projectId) }
+    var kind by remember(baseline) { mutableStateOf(baseline.kind) }
+    var category by remember(baseline) { mutableStateOf(baseline.category) }
+    var amountText by remember(baseline) { mutableStateOf(baseline.amountText) }
+    var date by remember(baseline) { mutableStateOf(baseline.date) }
+    var party by remember(baseline) { mutableStateOf(baseline.party) }
+    var note by remember(baseline) { mutableStateOf(baseline.note) }
+    var isFullPaid by remember(baseline) { mutableStateOf(baseline.isFullPaid) }
+    var paidText by remember(baseline) { mutableStateOf(baseline.paidText) }
+    var paymentMethod by remember(baseline) { mutableStateOf(baseline.paymentMethod) }
+    var receiptUri by remember(baseline) { mutableStateOf(baseline.receiptUri) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let { receiptUri = it.toString() }
     }
-    val parsed = AppFormatter.parseMoneyToPoisha(amountText, cfg)
-    val isDirty = hasLedgerEditorChanges(
-        existing = existing,
-        initialAmount = initialAmount,
-        initialCategory = initialCategory,
-        amountText = amountText,
+    val currentDraft = LedgerEditorInputs(
+        projectId = projectId,
+        kind = kind,
         category = category,
+        amountText = amountText,
+        date = date,
         party = party,
         note = note,
-        receiptUri = receiptUri,
-        kind = kind,
-        date = date
+        isFullPaid = isFullPaid,
+        paidText = paidText,
+        paymentMethod = paymentMethod,
+        receiptUri = receiptUri
     )
+    val parsed = AppFormatter.parseMoneyToPoisha(amountText, cfg)
 
     FarmSheet(
         title = stringResource(if (existing == null) R.string.money_add_entry else R.string.money_edit_entry),
         detent = FarmSheetDetent.EXPANDED,
-        isDirty = isDirty,
+        isDirty = baseline.isChanged(currentDraft),
         primaryLabel = stringResource(R.string.qa_save),
         primaryEnabled = projectId.isNotBlank() && parsed != null && parsed.first.isPositive,
         onPrimaryClick = {
             val (money, audit) = parsed ?: return@FarmSheet
+            val (paidMinor, _) = computePaidAndDueMinor(
+                totalMinor = money.poisha,
+                isFullPaid = kind == LedgerKind.INVESTMENT || isFullPaid,
+                paidText = paidText,
+                cfg = cfg
+            )
             onSave(
                 buildLedgerEntry(
-                    existing = existing,
-                    projectId = projectId,
-                    kind = kind,
-                    category = category.ifBlank { defaultGeneralCat },
-                    amountMinor = money.poisha,
-                    audit = audit,
-                    date = date,
-                    party = party,
-                    note = note,
-                    receiptUri = receiptUri
+                    LedgerEntryDraft(
+                        existing = existing,
+                        projectId = projectId,
+                        kind = kind,
+                        category = category.ifBlank { defaultGeneralCat },
+                        amountMinor = money.poisha,
+                        paidAmountMinor = paidMinor,
+                        paymentMethod = paymentMethod,
+                        audit = audit,
+                        date = date,
+                        party = party,
+                        note = note,
+                        receiptUri = receiptUri
+                    )
                 )
             )
         },
@@ -652,6 +771,18 @@ private fun LedgerEntryEditorSheet(
             receiptAttached = receiptUri != null,
             onAttachReceipt = { photoPicker.launch("image/*") }
         )
+
+        DueAndPaymentMethodSection(
+            cfg = cfg,
+            totalMinor = parsed?.first?.poisha,
+            isFullPaid = isFullPaid,
+            onFullPaidChange = { isFullPaid = it },
+            paidText = paidText,
+            onPaidTextChange = { paidText = it },
+            paymentMethod = paymentMethod,
+            onPaymentMethodChange = { paymentMethod = it },
+            allowPartialDue = kind != LedgerKind.INVESTMENT
+        )
     }
 
     if (showDatePicker) {
@@ -668,24 +799,62 @@ private fun LedgerEntryEditorSheet(
     }
 }
 
-private fun hasLedgerEditorChanges(
+private data class LedgerEditorInputs(
+    val projectId: String,
+    val kind: LedgerKind,
+    val category: String,
+    val amountText: String,
+    val date: LocalDate,
+    val party: String,
+    val note: String,
+    val isFullPaid: Boolean,
+    val paidText: String,
+    val paymentMethod: String,
+    val receiptUri: String?
+) {
+    fun isChanged(other: LedgerEditorInputs): Boolean = this != other
+}
+
+private fun buildLedgerEditorBaseline(
     existing: LedgerEntry?,
-    initialAmount: String,
-    initialCategory: String,
-    amountText: String,
-    category: String,
-    party: String,
-    note: String,
-    receiptUri: String?,
-    kind: LedgerKind,
-    date: LocalDate
-): Boolean = amountText != initialAmount ||
-    category != initialCategory ||
-    party != existing?.partyName.orEmpty() ||
-    note != existing?.note.orEmpty() ||
-    receiptUri != existing?.receiptUri ||
-    kind != (existing?.kind ?: LedgerKind.EXPENSE) ||
-    date != (existing?.date ?: LocalDate.now())
+    projects: List<Project>,
+    selectedProjectId: String?,
+    cfg: FormatConfig,
+    defaultCategory: String
+): LedgerEditorInputs {
+    val isFullPaid = existing == null || existing.paidAmountMinor >= existing.amountMinor
+    val paidText = existing?.takeIf { !isFullPaid }?.let {
+        AppFormatter.formatMoneyMajorForInput(it.paidAmountMinor, cfg)
+    }.orEmpty()
+    return LedgerEditorInputs(
+        projectId = existing?.projectId ?: selectedProjectId ?: projects.firstOrNull()?.id.orEmpty(),
+        kind = existing?.kind ?: LedgerKind.EXPENSE,
+        category = existing?.category ?: defaultCategory,
+        amountText = existing?.let { AppFormatter.formatMoneyMajorForInput(it.amountMinor, cfg) }.orEmpty(),
+        date = existing?.date ?: LocalDate.now(),
+        party = existing?.partyName.orEmpty(),
+        note = existing?.note.orEmpty(),
+        isFullPaid = isFullPaid,
+        paidText = paidText,
+        paymentMethod = existing?.paymentMethod ?: PaymentMethodOption.CASH.storageKey,
+        receiptUri = existing?.receiptUri
+    )
+}
+
+private data class LedgerEntryDraft(
+    val existing: LedgerEntry?,
+    val projectId: String,
+    val kind: LedgerKind,
+    val category: String,
+    val amountMinor: Long,
+    val paidAmountMinor: Long,
+    val paymentMethod: String,
+    val audit: MoneyAudit,
+    val date: LocalDate,
+    val party: String,
+    val note: String,
+    val receiptUri: String?
+)
 
 @Composable
 private fun LedgerEditorFields(
@@ -794,42 +963,34 @@ private fun LedgerKindAndProjectSelector(
     }
 }
 
-private fun buildLedgerEntry(
-    existing: LedgerEntry?,
-    projectId: String,
-    kind: LedgerKind,
-    category: String,
-    amountMinor: Long,
-    audit: MoneyAudit,
-    date: LocalDate,
-    party: String,
-    note: String,
-    receiptUri: String?
-): LedgerEntry = existing?.copy(
-    projectId = projectId,
-    kind = kind,
-    category = category,
-    amountMinor = amountMinor,
-    paidAmountMinor = amountMinor,
-    date = date,
-    partyName = party.ifBlank { null },
-    note = note.ifBlank { null },
-    receiptUri = receiptUri,
-    enteredCurrency = audit.enteredCurrency,
-    enteredAmountMinor = audit.enteredAmountMinor,
-    fxRateUsed = audit.fxRateUsed
+private fun buildLedgerEntry(draft: LedgerEntryDraft): LedgerEntry = draft.existing?.copy(
+    projectId = draft.projectId,
+    kind = draft.kind,
+    category = draft.category,
+    amountMinor = draft.amountMinor,
+    paidAmountMinor = draft.paidAmountMinor,
+    paymentMethod = draft.paymentMethod,
+    date = draft.date,
+    partyName = draft.party.ifBlank { null },
+    note = draft.note.ifBlank { null },
+    receiptUri = draft.receiptUri,
+    enteredCurrency = draft.audit.enteredCurrency,
+    enteredAmountMinor = draft.audit.enteredAmountMinor,
+    fxRateUsed = draft.audit.fxRateUsed
 ) ?: LedgerEntry(
-    projectId = projectId,
-    kind = kind,
-    category = category,
-    amountMinor = amountMinor,
-    date = date,
-    partyName = party.ifBlank { null },
-    receiptUri = receiptUri,
-    note = note.ifBlank { null },
-    enteredCurrency = audit.enteredCurrency,
-    enteredAmountMinor = audit.enteredAmountMinor,
-    fxRateUsed = audit.fxRateUsed
+    projectId = draft.projectId,
+    kind = draft.kind,
+    category = draft.category,
+    amountMinor = draft.amountMinor,
+    paidAmountMinor = draft.paidAmountMinor,
+    paymentMethod = draft.paymentMethod,
+    date = draft.date,
+    partyName = draft.party.ifBlank { null },
+    receiptUri = draft.receiptUri,
+    note = draft.note.ifBlank { null },
+    enteredCurrency = draft.audit.enteredCurrency,
+    enteredAmountMinor = draft.audit.enteredAmountMinor,
+    fxRateUsed = draft.audit.fxRateUsed
 )
 
 @Composable
@@ -916,6 +1077,29 @@ fun PnlTabContent(state: MoneyUiState, onPeriodSelected: (ChartPeriod) -> Unit) 
                         text = stringResource(R.string.pnl_stock_adjustment_hint),
                         style = FarmTheme.typography.caption,
                         color = FarmTheme.colors.inkMuted
+                    )
+                }
+            }
+        }
+
+        if (state.dueTotals.openEntryCount > 0) {
+            item(key = "pnl_dues_card") {
+                FarmCard {
+                    Text(
+                        stringResource(R.string.money_due_report_title),
+                        style = FarmTheme.typography.sectionTitle,
+                        color = FarmTheme.colors.ink
+                    )
+                    Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
+                    StatementLine(
+                        stringResource(R.string.money_due_receivable_label),
+                        AppFormatter.formatMoney(state.dueTotals.totalReceivableMinor, cfg),
+                        FarmTheme.colors.gain
+                    )
+                    StatementLine(
+                        stringResource(R.string.money_due_payable_label),
+                        AppFormatter.formatMoney(state.dueTotals.totalPayableMinor, cfg),
+                        FarmTheme.colors.loss
                     )
                 }
             }

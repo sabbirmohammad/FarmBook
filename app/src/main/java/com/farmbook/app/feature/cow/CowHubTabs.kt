@@ -17,6 +17,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,9 +36,12 @@ import com.farmbook.app.core.common.units.WeightUnit
 import com.farmbook.app.core.designsystem.component.ChartCard
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.component.ChartTableRow
+import com.farmbook.app.core.designsystem.component.ChoiceOption
+import com.farmbook.app.core.designsystem.component.ChoiceSheet
 import com.farmbook.app.core.designsystem.component.DeltaDirection
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FilterDropdownPill
 import com.farmbook.app.core.designsystem.component.HorizontalBreakdownBars
 import com.farmbook.app.core.designsystem.component.KpiTile
 import com.farmbook.app.core.designsystem.component.PairedColumnChart
@@ -49,6 +56,7 @@ import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.formulas.BreedingStage
 import com.farmbook.app.domain.formulas.CowFormulas
 import com.farmbook.app.domain.model.AnimalMode
+import com.farmbook.app.domain.model.AnimalStatus
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.TargetCurve
 import com.farmbook.app.feature.common.labelRes
@@ -65,6 +73,7 @@ data class CowHubActions(
     val onOpenAddHealth: () -> Unit,
     val onOpenAddFeed: () -> Unit,
     val onUpdateFilters: (String, AnimalMode?, HerdSortOption) -> Unit,
+    val onUpdateStatusFilter: (AnimalStatus?) -> Unit = {},
     val onMilkPeriodSelected: (ChartPeriod) -> Unit,
     val onOpenMilkTable: (List<ChartTableRow>) -> Unit,
     val onOpenMoneyTable: (List<ChartTableRow>) -> Unit,
@@ -118,6 +127,10 @@ private fun LazyListScope.cowHerdItems(state: CowHubUiState, actions: CowHubActi
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HerdControlsCard(state: CowHubUiState, actions: CowHubActions) {
+    var showStatusPicker by remember { mutableStateOf(false) }
+    val statusLabel = state.statusFilter?.let { stringResource(it.labelRes()) }
+        ?: stringResource(R.string.cow_filter_all)
+
     Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
         Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             PrimaryButton(
@@ -178,7 +191,30 @@ private fun HerdControlsCard(state: CowHubUiState, actions: CowHubActions) {
                     actions.onUpdateFilters(state.searchQuery, state.modeFilter, HerdSortOption.LAST_WEIGHED)
                 }
             )
+            FilterDropdownPill(
+                label = stringResource(R.string.cow_filter_status_fmt, statusLabel),
+                active = state.statusFilter != AnimalStatus.ACTIVE,
+                onClick = { showStatusPicker = true }
+            )
         }
+    }
+
+    if (showStatusPicker) {
+        val options = listOf(
+            ChoiceOption<AnimalStatus?>(value = null, title = stringResource(R.string.cow_filter_all))
+        ) + AnimalStatus.entries.map { st ->
+            ChoiceOption<AnimalStatus?>(value = st, title = stringResource(st.labelRes()))
+        }
+        ChoiceSheet(
+            title = stringResource(R.string.cow_select_status_title),
+            options = options,
+            selectedValue = state.statusFilter,
+            onSelect = { picked ->
+                actions.onUpdateStatusFilter(picked)
+                showStatusPicker = false
+            },
+            onDismiss = { showStatusPicker = false }
+        )
     }
 }
 

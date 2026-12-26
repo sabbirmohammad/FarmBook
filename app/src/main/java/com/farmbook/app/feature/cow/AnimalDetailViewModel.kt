@@ -18,6 +18,7 @@ import com.farmbook.app.domain.model.Animal
 import com.farmbook.app.domain.model.AnimalMode
 import com.farmbook.app.domain.model.AnimalSex
 import com.farmbook.app.domain.model.AnimalSource
+import com.farmbook.app.domain.model.AnimalStatus
 import com.farmbook.app.domain.model.AnimalWeight
 import com.farmbook.app.domain.model.BreedingEvent
 import com.farmbook.app.domain.model.BreedingEventType
@@ -46,6 +47,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+data class AnimalSaleRequest(
+    val saleDate: LocalDate = LocalDate.now(),
+    val salePriceMinor: Long,
+    val paidMinor: Long,
+    val buyerName: String = "",
+    val paymentMethod: String = "Cash",
+    val note: String = "",
+    val audit: MoneyAudit? = null
+)
 
 data class AnimalDetailUiState(
     val isLoading: Boolean = true,
@@ -331,6 +342,39 @@ class AnimalDetailViewModel @Inject constructor(
         val current = uiState.value.animal ?: return
         viewModelScope.launch {
             cowRepository.saveAnimal(current.copy(photoUri = uriString))
+        }
+    }
+
+    fun sellAnimal(request: AnimalSaleRequest) {
+        val current = uiState.value.animal ?: return
+        if (request.salePriceMinor <= 0L) return
+        viewModelScope.launch {
+            cowRepository.saveAnimal(current.copy(status = AnimalStatus.SOLD, statusDate = request.saleDate))
+            financeRepository.saveEntry(
+                LedgerEntry(
+                    projectId = projectId,
+                    unitType = UnitType.ANIMAL,
+                    unitId = animalId,
+                    kind = LedgerKind.INCOME,
+                    category = appContext.getString(R.string.cow_cat_animal_sale),
+                    amountMinor = request.salePriceMinor,
+                    paidAmountMinor = request.paidMinor.coerceIn(0L, request.salePriceMinor),
+                    paymentMethod = request.paymentMethod,
+                    date = request.saleDate,
+                    partyName = request.buyerName.trim().ifBlank { null },
+                    note = request.note.trim().ifBlank { current.tag },
+                    enteredCurrency = request.audit?.enteredCurrency,
+                    enteredAmountMinor = request.audit?.enteredAmountMinor,
+                    fxRateUsed = request.audit?.fxRateUsed
+                )
+            )
+        }
+    }
+
+    fun updateAnimalStatus(newStatus: AnimalStatus, statusDate: LocalDate) {
+        val current = uiState.value.animal ?: return
+        viewModelScope.launch {
+            cowRepository.saveAnimal(current.copy(status = newStatus, statusDate = statusDate))
         }
     }
 }

@@ -396,6 +396,9 @@ private fun ProjectHubScaffold(
             onUpdateFilters = { q, mode, sort ->
                 moduleViewModels.cow?.updateFilters(query = q, mode = mode, sort = sort)
             },
+            onUpdateStatusFilter = { st ->
+                moduleViewModels.cow?.updateFilters(status = st)
+            },
             onMilkPeriodSelected = { milkPeriod = it },
             onOpenMilkTable = { rows ->
                 tableRows = rows

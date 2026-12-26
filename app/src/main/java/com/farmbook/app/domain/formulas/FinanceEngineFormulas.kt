@@ -4,11 +4,30 @@ import com.farmbook.app.domain.model.Attendance
 import com.farmbook.app.domain.model.AttendanceStatus
 import com.farmbook.app.domain.model.CapitalAsset
 import com.farmbook.app.domain.model.CategoryTotal
+import com.farmbook.app.domain.model.LedgerEntry
+import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.PayType
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToLong
+
+data class PartyDueSummary(
+    val partyName: String,
+    val receivableMinor: Long,
+    val payableMinor: Long,
+    val openEntryCount: Int
+) {
+    val netDueMinor: Long get() = receivableMinor - payableMinor
+    val totalExposureMinor: Long get() = receivableMinor + payableMinor
+}
+
+data class DueTotalsSummary(
+    val totalReceivableMinor: Long = 0L,
+    val totalPayableMinor: Long = 0L,
+    val openEntryCount: Int = 0,
+    val partySummaries: List<PartyDueSummary> = emptyList()
+)
 
 object FinanceEngineFormulas {
 
@@ -105,4 +124,62 @@ object FinanceEngineFormulas {
 
     fun topCostDrivers(categories: List<CategoryTotal>, limit: Int = 5): List<CategoryTotal> =
         categories.sortedByDescending { it.totalMinor }.take(limit)
+
+    fun entryDueMinor(entry: LedgerEntry): Long {
+        if (!isReceivableKind(entry.kind) && !isPayableKind(entry.kind)) return 0L
+        return (entry.amountMinor - entry.paidAmountMinor).coerceAtLeast(0L)
+    }
+
+    fun isReceivableKind(kind: LedgerKind): Boolean = kind == LedgerKind.INCOME
+
+    fun isPayableKind(kind: LedgerKind): Boolean = kind == LedgerKind.EXPENSE || kind == LedgerKind.LABOUR
+
+    fun computeDueSummary(entries: List<LedgerEntry>, unnamedPartyLabel: String): DueTotalsSummary {
+        var totalReceivable = 0L
+        var totalPayable = 0L
+        var openCount = 0
+        val buckets = linkedMapOf<String, MutablePartyBucket>()
+
+        entries.forEach { entry ->
+            val due = entryDueMinor(entry)
+            if (due > 0L) {
+                openCount++
+                val displayParty = entry.partyName?.trim()?.takeIf { it.isNotEmpty() } ?: unnamedPartyLabel
+                val key = displayParty.lowercase()
+                val bucket = buckets.getOrPut(key) { MutablePartyBucket(displayParty) }
+                if (isReceivableKind(entry.kind)) {
+                    totalReceivable += due
+                    bucket.receivableMinor += due
+                } else {
+                    totalPayable += due
+                    bucket.payableMinor += due
+                }
+                bucket.openCount++
+            }
+        }
+
+        val summaries = buckets.values
+            .map { PartyDueSummary(it.partyName, it.receivableMinor, it.payableMinor, it.openCount) }
+            .sortedByDescending { it.totalExposureMinor }
+
+        return DueTotalsSummary(
+            totalReceivableMinor = totalReceivable,
+            totalPayableMinor = totalPayable,
+            openEntryCount = openCount,
+            partySummaries = summaries
+        )
+    }
+
+    fun applyDuePayment(entry: LedgerEntry, paymentMinor: Long): LedgerEntry {
+        val add = paymentMinor.coerceAtLeast(0L)
+        val updatedPaid = (entry.paidAmountMinor + add).coerceIn(0L, entry.amountMinor)
+        return entry.copy(paidAmountMinor = updatedPaid)
+    }
+
+    private data class MutablePartyBucket(
+        val partyName: String,
+        var receivableMinor: Long = 0L,
+        var payableMinor: Long = 0L,
+        var openCount: Int = 0
+    )
 }
