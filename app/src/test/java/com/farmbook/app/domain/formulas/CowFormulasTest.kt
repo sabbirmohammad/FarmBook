@@ -6,9 +6,13 @@ import com.farmbook.app.domain.model.AnimalSex
 import com.farmbook.app.domain.model.AnimalWeight
 import com.farmbook.app.domain.model.BreedingEvent
 import com.farmbook.app.domain.model.BreedingEventType
+import com.farmbook.app.domain.model.FeedLog
 import com.farmbook.app.domain.model.HealthEvent
 import com.farmbook.app.domain.model.HealthEventType
+import com.farmbook.app.domain.model.LedgerEntry
+import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.TargetCurve
+import com.farmbook.app.domain.model.UnitType
 import com.farmbook.app.domain.model.WeightMethod
 import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -133,5 +137,74 @@ class CowFormulasTest {
         assertTrue(CowFormulas.isDairyMilkingCandidate(cow))
         assertFalse(CowFormulas.isDairyMilkingCandidate(calf))
         assertFalse(CowFormulas.isDairyMilkingCandidate(bull))
+    }
+
+    @Test
+    fun `animal profit summaries combine purchase, vet, stock feed, and sales without double counting`() {
+        val bull = Animal(
+            id = "a1",
+            projectId = "p1",
+            tag = "C-10",
+            breed = "Brahman",
+            sex = AnimalSex.MALE,
+            mode = AnimalMode.BEEF,
+            purchasePriceMinor = 100_000_00L
+        )
+        val cow = Animal(
+            id = "a2",
+            projectId = "p1",
+            tag = "D-01",
+            breed = "HF",
+            sex = AnimalSex.FEMALE,
+            mode = AnimalMode.DAIRY
+        )
+        val entries = listOf(
+            LedgerEntry(
+                projectId = "p1",
+                unitType = UnitType.ANIMAL,
+                unitId = "a1",
+                kind = LedgerKind.EXPENSE,
+                category = "Vet care",
+                amountMinor = 5_000_00L,
+                date = LocalDate.of(2026, 6, 1)
+            ),
+            LedgerEntry(
+                projectId = "p1",
+                unitType = UnitType.ANIMAL,
+                unitId = "a1",
+                kind = LedgerKind.INCOME,
+                category = "Animal sale",
+                amountMinor = 140_000_00L,
+                date = LocalDate.of(2026, 6, 20)
+            )
+        )
+        val feedLogs = listOf(
+            FeedLog(
+                projectId = "p1",
+                animalId = "a1",
+                date = LocalDate.of(2026, 6, 5),
+                itemId = "stock-1",
+                feedName = "Silage",
+                qtyKg = 20.0,
+                costMinor = 2_000_00L
+            ),
+            FeedLog(
+                projectId = "p1",
+                animalId = "a1",
+                date = LocalDate.of(2026, 6, 6),
+                itemId = null,
+                feedName = "Custom grass",
+                qtyKg = 10.0,
+                costMinor = 1_000_00L
+            )
+        )
+        val summaries = CowFormulas.computeAnimalProfitSummaries(listOf(bull, cow), feedLogs, entries)
+        assertEquals(1, summaries.size)
+        assertEquals("a1", summaries.first().animal.id)
+        // Cost = 100,000 purchase + 5,000 ledger + 2,000 stock feed (custom excluded since ledger tracks it)
+        assertEquals(107_000_00L, summaries.first().costMinor)
+        assertEquals(140_000_00L, summaries.first().incomeMinor)
+        assertEquals(33_000_00L, summaries.first().netMinor)
+        assertEquals(15_000L, CowFormulas.computeDairyFeedMarginMinor(25_000L, 10_000L))
     }
 }

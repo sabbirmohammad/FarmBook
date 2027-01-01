@@ -7,8 +7,11 @@ import com.farmbook.app.domain.model.BatchHealthEventType
 import com.farmbook.app.domain.model.BatchSnapshot
 import com.farmbook.app.domain.model.BatchWeighing
 import com.farmbook.app.domain.model.EggRecord
+import com.farmbook.app.domain.model.LedgerEntry
+import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.PoultryBatchType
 import com.farmbook.app.domain.model.StandardCurve
+import com.farmbook.app.domain.model.StockMovement
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -21,6 +24,24 @@ data class SampleWeightStats(
     val avgWeightG: Double,
     val cvPct: Double?,
     val uniformityPct: Double?
+)
+
+data class BatchEconomics(
+    val snapshot: BatchSnapshot,
+    val costMinor: Long,
+    val revenueMinor: Long,
+    val netProfitMinor: Long,
+    val closingReport: BatchClosingReport
+)
+
+data class BatchComparison(
+    val current: BatchEconomics,
+    val previous: BatchEconomics,
+    val livabilityDeltaPct: Double?,
+    val fcrDelta: Double?,
+    val epefDelta: Double?,
+    val costPerKgDeltaMinor: Long?,
+    val profitDeltaMinor: Long
 )
 
 data class BatchClosingReport(
@@ -156,6 +177,69 @@ object PoultryFormulas {
             costPerBirdMinor = costPerBird,
             costPerKgMinor = costPerKg,
             costPerEggMinor = costPerEgg
+        )
+    }
+
+    fun computeBatchEconomics(
+        snapshots: List<BatchSnapshot>,
+        dailies: List<BatchDaily>,
+        movements: List<StockMovement>,
+        projectEntries: List<LedgerEntry>
+    ): List<BatchEconomics> {
+        val dailiesByBatch = dailies.groupBy { it.batchId }
+        val entriesByBatch = projectEntries.filter { it.unitId != null }.groupBy { it.unitId!! }
+
+        return snapshots.sortedByDescending { it.batch.placementDate }.map { snap ->
+            val dailyIds = dailiesByBatch[snap.batch.id].orEmpty().map { it.id }.toSet()
+            val feedCost = InventoryValuationFormulas.linkedConsumptionCostMinor(dailyIds, movements)
+            val bEntries = entriesByBatch[snap.batch.id].orEmpty()
+            val ledgerCost = bEntries
+                .filter { it.kind == LedgerKind.EXPENSE || it.kind == LedgerKind.LABOUR }
+                .sumOf { it.amountMinor }
+            val revenue = bEntries.filter { it.kind == LedgerKind.INCOME }.sumOf { it.amountMinor }
+            val directCost = maxOf(ledgerCost, snap.batch.chickCostMinor)
+            val totalCost = directCost + feedCost
+            BatchEconomics(
+                snapshot = snap,
+                costMinor = totalCost,
+                revenueMinor = revenue,
+                netProfitMinor = revenue - totalCost,
+                closingReport = computeClosingReport(snap, totalCost)
+            )
+        }
+    }
+
+    fun compareLatestBatches(economicsList: List<BatchEconomics>): BatchComparison? {
+        if (economicsList.size < 2) return null
+        val ordered = economicsList.sortedByDescending { it.snapshot.batch.placementDate }
+        val current = ordered[0]
+        val previous = ordered[1]
+        val livDelta = if (current.snapshot.livabilityPct != null && previous.snapshot.livabilityPct != null) {
+            current.snapshot.livabilityPct - previous.snapshot.livabilityPct
+        } else {
+            null
+        }
+        val fcrDelta = if (current.snapshot.fcr != null && previous.snapshot.fcr != null) {
+            current.snapshot.fcr - previous.snapshot.fcr
+        } else {
+            null
+        }
+        val epefDelta = if (current.snapshot.epef != null && previous.snapshot.epef != null) {
+            current.snapshot.epef - previous.snapshot.epef
+        } else {
+            null
+        }
+        val curKgCost = current.closingReport.costPerKgMinor
+        val prevKgCost = previous.closingReport.costPerKgMinor
+        val costKgDelta = if (curKgCost != null && prevKgCost != null) curKgCost - prevKgCost else null
+        return BatchComparison(
+            current = current,
+            previous = previous,
+            livabilityDeltaPct = livDelta,
+            fcrDelta = fcrDelta,
+            epefDelta = epefDelta,
+            costPerKgDeltaMinor = costKgDelta,
+            profitDeltaMinor = current.netProfitMinor - previous.netProfitMinor
         )
     }
 

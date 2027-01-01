@@ -175,3 +175,28 @@ data class PondSnapshot(
     val hasWaterAlert: Boolean,
     val totalHarvestKg: Double
 )
+
+data class FishCycleEconomics(
+    val pond: Pond,
+    val cycle: Cycle,
+    val stockedCount: Int,
+    val survivalPct: Double?,
+    val biomassKg: Double,
+    val harvestedKg: Double,
+    val totalFeedKg: Double,
+    val fcr: Double?,
+    val sgrPct: Double?,
+    val costMinor: Long,
+    val revenueMinor: Long,
+    val netProfitMinor: Long,
+    val costPerKgMinor: Long?
+)
+
+data class FishCycleComparison(
+    val current: FishCycleEconomics,
+    val previous: FishCycleEconomics,
+    val survivalDeltaPct: Double?,
+    val fcrDelta: Double?,
+    val costPerKgDeltaMinor: Long?,
+    val profitDeltaMinor: Long
+)

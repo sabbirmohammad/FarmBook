@@ -10,6 +10,8 @@ import com.farmbook.app.core.common.units.EggUnit
 import com.farmbook.app.core.common.units.FeedUnit
 import com.farmbook.app.core.common.units.TemperatureUnit
 import com.farmbook.app.core.navigation.FarmBookRoute
+import com.farmbook.app.domain.formulas.BatchComparison
+import com.farmbook.app.domain.formulas.BatchEconomics
 import com.farmbook.app.domain.formulas.PoultryFormulas
 import com.farmbook.app.domain.model.Batch
 import com.farmbook.app.domain.model.BatchDaily
@@ -28,6 +30,7 @@ import com.farmbook.app.domain.model.MonthlyCashPoint
 import com.farmbook.app.domain.model.PoultryBatchType
 import com.farmbook.app.domain.model.ProjectPnL
 import com.farmbook.app.domain.model.StandardCurve
+import com.farmbook.app.domain.model.StockMovement
 import com.farmbook.app.domain.model.UnitType
 import com.farmbook.app.domain.repository.FinanceRepository
 import com.farmbook.app.domain.repository.LabourInventoryRepository
@@ -55,6 +58,8 @@ data class PoultryHubUiState(
     val batches: List<Batch> = emptyList(),
     val snapshots: List<BatchSnapshot> = emptyList(),
     val filteredSnapshots: List<BatchSnapshot> = emptyList(),
+    val batchEconomics: List<BatchEconomics> = emptyList(),
+    val batchComparison: BatchComparison? = null,
     val statusFilter: BatchStatus? = BatchStatus.ACTIVE,
     val dailies: List<BatchDaily> = emptyList(),
     val weighings: List<BatchWeighing> = emptyList(),
@@ -93,7 +98,8 @@ private data class PoultryTrendsBundle(
     val eggUnit: EggUnit,
     val feedUnit: FeedUnit,
     val temperatureUnit: TemperatureUnit,
-    val statusFilter: BatchStatus?
+    val statusFilter: BatchStatus?,
+    val movements: List<StockMovement>
 )
 
 @HiltViewModel
@@ -142,15 +148,17 @@ class PoultryHubViewModel @Inject constructor(
         financeRepository.observeCostBreakdown(projectId, monthStart, today),
         financeRepository.observeMonthlyTrend(projectId, 6),
         preferencesRepository.preferences,
-        statusFilterFlow
-    ) { breakdown, trend, prefs, statusFilter ->
+        statusFilterFlow,
+        labourInventoryRepository.observeProjectStockMovements(projectId)
+    ) { breakdown, trend, prefs, statusFilter, movements ->
         PoultryTrendsBundle(
             breakdown = breakdown,
             trend = trend,
             eggUnit = prefs.eggUnit,
             feedUnit = prefs.feedUnit,
             temperatureUnit = prefs.temperatureUnit,
-            statusFilter = statusFilter
+            statusFilter = statusFilter,
+            movements = movements
         )
     }
 
@@ -184,6 +192,13 @@ class PoultryHubViewModel @Inject constructor(
             )
         }
         val filtered = trends.statusFilter?.let { st -> snapshots.filter { it.batch.status == st } } ?: snapshots
+        val batchEcon = PoultryFormulas.computeBatchEconomics(
+            snapshots = snapshots,
+            dailies = core.dailies,
+            movements = trends.movements,
+            projectEntries = ops.entries
+        )
+        val batchCompare = PoultryFormulas.compareLatestBatches(batchEcon)
         return PoultryHubUiState(
             isLoading = false,
             projectId = projectId,
@@ -191,6 +206,8 @@ class PoultryHubViewModel @Inject constructor(
             batches = core.batches,
             snapshots = snapshots,
             filteredSnapshots = filtered,
+            batchEconomics = batchEcon,
+            batchComparison = batchCompare,
             statusFilter = trends.statusFilter,
             dailies = core.dailies,
             weighings = core.weighings,

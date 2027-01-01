@@ -161,3 +161,15 @@ data class AnimalAdgRank(
 )
 
 data class OverdueAnimal(val animal: Animal, val lastWeighedDate: LocalDate?, val daysSinceLastWeighing: Int?)
+
+data class AnimalProfitSummary(val animal: Animal, val incomeMinor: Long, val costMinor: Long, val netMinor: Long)
+
+data class CowUnitEconomicsSummary(
+    val feedCostPerDayMinor: Long? = null,
+    val feedCostPerLitreMinor: Long? = null,
+    val beefFeedPerKgGain: Double? = null,
+    val recent30dFeedCostMinor: Long = 0L,
+    val recent30dMilkLitres: Double = 0.0,
+    val recent30dMilkIncomeMinor: Long = 0L,
+    val recent30dMilkMarginMinor: Long? = null
+)

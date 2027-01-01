@@ -1,5 +1,6 @@
 package com.farmbook.app.feature.cow
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -39,6 +41,7 @@ import com.farmbook.app.core.designsystem.component.ChartTableRow
 import com.farmbook.app.core.designsystem.component.ChoiceOption
 import com.farmbook.app.core.designsystem.component.ChoiceSheet
 import com.farmbook.app.core.designsystem.component.DeltaDirection
+import com.farmbook.app.core.designsystem.component.DeltaPill
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.FilterDropdownPill
@@ -777,6 +780,18 @@ private fun LazyListScope.cowMoneyItems(state: CowHubUiState, actions: CowHubAct
 }
 
 private fun LazyListScope.cowInsightsItems(state: CowHubUiState, actions: CowHubActions) {
+    item(key = "cow_insights_unit_econ") {
+        CowUnitEconomicsCard(unitEcon = state.unitEconomics, cfg = FarmTheme.formatConfig)
+    }
+
+    item(key = "cow_insights_animal_pnl") {
+        CowAnimalPnlCard(
+            profits = state.animalProfits,
+            cfg = FarmTheme.formatConfig,
+            onAnimalClick = actions.onAnimalClick
+        )
+    }
+
     item(key = "cow_insights_card") {
         val cfg = FarmTheme.formatConfig
         FarmCard {
@@ -854,6 +869,138 @@ private fun LazyListScope.cowInsightsItems(state: CowHubUiState, actions: CowHub
                     text = stringResource(R.string.fx_rate_edit_cta),
                     onClick = { actions.onEditTargetCurve(curve) }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CowUnitEconomicsCard(unitEcon: com.farmbook.app.domain.model.CowUnitEconomicsSummary, cfg: FormatConfig) {
+    FarmCard {
+        Text(
+            text = stringResource(R.string.cow_insights_unit_econ_title),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+        ) {
+            KpiTile(
+                label = stringResource(R.string.cow_milk_feed_cost_litre),
+                value = AppFormatter.formatMoney(unitEcon.feedCostPerLitreMinor, cfg),
+                modifier = Modifier.weight(1f)
+            )
+            KpiTile(
+                label = stringResource(R.string.cow_feed_cost_per_day),
+                value = AppFormatter.formatMoney(unitEcon.feedCostPerDayMinor, cfg),
+                modifier = Modifier.weight(1f)
+            )
+            KpiTile(
+                label = stringResource(R.string.cow_feed_beef_fcr),
+                value = AppFormatter.formatNumber(unitEcon.beefFeedPerKgGain, 2, cfg),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        val margin = unitEcon.recent30dMilkMarginMinor
+        if (margin != null) {
+            Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${stringResource(R.string.cow_insights_milk_sales_30d)}: ${
+                            AppFormatter.formatMoney(unitEcon.recent30dMilkIncomeMinor, cfg)
+                        }",
+                        style = FarmTheme.typography.numericLabel,
+                        color = FarmTheme.colors.ink
+                    )
+                    Text(
+                        text = "${stringResource(R.string.cow_insights_feed_cost_30d)}: ${
+                            AppFormatter.formatMoney(unitEcon.recent30dFeedCostMinor, cfg)
+                        }",
+                        style = FarmTheme.typography.numericLabel,
+                        color = FarmTheme.colors.inkMuted
+                    )
+                }
+                val dir = when {
+                    margin > 0L -> DeltaDirection.GAIN
+                    margin < 0L -> DeltaDirection.LOSS
+                    else -> DeltaDirection.NEUTRAL
+                }
+                DeltaPill(
+                    text = AppFormatter.formatMoney(margin, cfg, showSign = true),
+                    direction = dir,
+                    caption = stringResource(R.string.cow_insights_milk_margin_30d)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CowAnimalPnlCard(
+    profits: List<com.farmbook.app.domain.model.AnimalProfitSummary>,
+    cfg: FormatConfig,
+    onAnimalClick: (String) -> Unit
+) {
+    FarmCard {
+        Text(
+            text = stringResource(R.string.cow_insights_animal_pnl_title),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+        Text(
+            text = stringResource(R.string.cow_insights_animal_pnl_hint),
+            style = FarmTheme.typography.label,
+            color = FarmTheme.colors.inkMuted
+        )
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        if (profits.isEmpty()) {
+            Text(
+                text = stringResource(R.string.cow_insights_animal_pnl_empty),
+                style = FarmTheme.typography.body,
+                color = FarmTheme.colors.inkMuted
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+                profits.take(8).forEach { row ->
+                    val label = row.animal.let { "${it.tag}${it.name?.let { n -> " · $n" }.orEmpty()}" }
+                    val dir = when {
+                        row.netMinor > 0L -> DeltaDirection.GAIN
+                        row.netMinor < 0L -> DeltaDirection.LOSS
+                        else -> DeltaDirection.NEUTRAL
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onAnimalClick(row.animal.id) }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(label, style = FarmTheme.typography.label, color = FarmTheme.colors.ink)
+                            Text(
+                                text = stringResource(
+                                    R.string.cow_animal_cost_summary_fmt,
+                                    AppFormatter.formatMoney(row.incomeMinor, cfg),
+                                    AppFormatter.formatMoney(row.costMinor, cfg)
+                                ),
+                                style = FarmTheme.typography.numericLabel,
+                                color = FarmTheme.colors.inkMuted
+                            )
+                        }
+                        DeltaPill(
+                            text = AppFormatter.formatMoney(row.netMinor, cfg, showSign = true),
+                            direction = dir
+                        )
+                    }
+                }
             }
         }
     }

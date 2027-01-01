@@ -1347,6 +1347,42 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `labour_filter_date_fmt` | Date: %1$s | তারিখ: %1$s |
 | `labour_select_date_title` | Select attendance date | হাজিরার তারিখ বাছাই |
 
+### 13h. Decision Analytics (Accrual P&L, Burn Rate, Net Position & Unit/Cycle Comparisons) (31)
+
+| Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
+|---|---|---|
+| `pnl_accrual_adjustment_title` | Accrual profit adjustment | প্রকৃত সমন্বিত লাভ |
+| `pnl_unpaid_accrued_wages_fmt` | Unpaid wages (%1$s workers) | বকেয়া মজুরি (%1$s জন শ্রমিক) |
+| `pnl_adjusted_true_profit` | True adjusted profit | সমন্বিত নিট লাভ |
+| `pnl_accrual_adjustment_hint` | Adds unsold stock back and deducts earned unpaid wages so profit reflects true operations. | আসল লাভ-ক্ষতি বোঝাতে অবিক্রীত মজুদ যোগ এবং অর্জিত বকেয়া মজুরি বাদ দেওয়া হয়েছে। |
+| `pnl_net_worth_title` | Farm net position | খামারের নিট আর্থিক অবস্থান |
+| `pnl_assets_book_value` | Assets (book value) | সম্পদের বর্তমান মূল্য |
+| `pnl_unpaid_wages_label` | Unpaid worker wages | বকেয়া শ্রমিক মজুরি |
+| `pnl_net_business_value` | Net business position | নিট খামার মূল্য |
+| `pnl_budget_burn_pace_fmt` | Month-end pace: ~%1$s (%2$s of budget) | মাস শেষে আনুমানিক খরচ: %1$s (বাজেটের %2$s) |
+| `cow_insights_unit_econ_title` | Dairy & feed economics (30d) | দুগ্ধ ও খাদ্য অর্থনীতি (৩০ দিন) |
+| `cow_insights_milk_sales_30d` | 30d milk sales | ৩০ দিনের দুধ বিক্রি |
+| `cow_insights_feed_cost_30d` | 30d feed cost | ৩০ দিনের খাদ্য খরচ |
+| `cow_insights_milk_margin_30d` | Milk vs feed margin | দুধ বনাম খাদ্য মার্জিন |
+| `cow_insights_animal_pnl_title` | Cow profit & loss | গরু-প্রতি লাভ ও ক্ষতি |
+| `cow_insights_animal_pnl_hint` | Includes purchase price, stock feed, vet/care costs, milk income & sales per animal. | প্রতিটি গরুর ক্রয়মূল্য, খাদ্য ও চিকিৎসা খরচ এবং বিক্রয় আয় অনুযায়ী হিসাব। |
+| `cow_insights_animal_pnl_empty` | Record an animal purchase price, unit expense, or sale to rank per-cow profit. | গরু-প্রতি লাভ-ক্ষতি দেখতে কোনো গরুর ক্রয়মূল্য, খরচ বা বিক্রয় যোগ করুন। |
+| `cow_animal_cost_summary_fmt` | In %1$s · Out %2$s | আয় %1$s · ব্যয় %2$s |
+| `poultry_batch_compare_title` | Batch vs batch comparison | ব্যাচ বনাম ব্যাচ তুলনা |
+| `poultry_batch_compare_vs_fmt` | %1$s vs %2$s | %1$s বনাম %2$s |
+| `poultry_batch_econ_title` | Batch cost & profit | ব্যাচভিত্তিক খরচ ও লাভ |
+| `poultry_cost_per_kg_label` | Cost / kg | কেজিপ্রতি খরচ |
+| `poultry_livability_short_fmt` | Livability %1$s | বেঁচে থাকার হার %1$s |
+| `poultry_fcr_delta_fmt` | FCR %1$s | এফসিআর %1$s |
+| `poultry_profit_delta_fmt` | Profit %1$s vs prev | আগের চেয়ে লাভ %1$s |
+| `poultry_active_strains_only` | Active batch strains | সক্রিয় ব্যাচের জাত |
+| `poultry_all_strains` | All strains | সব জাত |
+| `fish_cycle_compare_title` | Cycle vs cycle comparison | সাইকেল বনাম সাইকেল তুলনা |
+| `fish_cycle_compare_vs_fmt` | %1$s (%2$s) vs %3$s (%4$s) | %1$s (%2$s) বনাম %3$s (%4$s) |
+| `fish_cycle_econ_title` | Cycle cost & profitability | সাইকেলভিত্তিক খরচ ও লাভ |
+| `fish_harvested_label` | Harvested | আহরিত মাছ |
+| `fish_survival_delta_fmt` | Survival %1$s | বেঁচে থাকা %1$s |
+
 ## 14. Common Actions, Units & Validation (34)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |

@@ -999,7 +999,9 @@ fun PnlTabContent(state: MoneyUiState, onPeriodSelected: (ChartPeriod) -> Unit) 
     var showTrendTable by remember { mutableStateOf(false) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("pnl_list"),
         contentPadding = PaddingValues(
             start = FarmTheme.spacing.screenPadding,
             end = FarmTheme.spacing.screenPadding,
@@ -1048,37 +1050,15 @@ fun PnlTabContent(state: MoneyUiState, onPeriodSelected: (ChartPeriod) -> Unit) 
             }
         }
 
-        if (state.stockOnHandValueMinor > 0L) {
+        if (state.stockOnHandValueMinor > 0L || state.unpaidWagesMinor > 0L) {
             item(key = "pnl_stock_valuation") {
-                FarmCard {
-                    Text(
-                        stringResource(R.string.pnl_stock_adjustment_title),
-                        style = FarmTheme.typography.sectionTitle,
-                        color = FarmTheme.colors.ink
-                    )
-                    Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
-                    StatementLine(
-                        stringResource(R.string.pnl_unused_stock_value),
-                        AppFormatter.formatMoney(state.stockOnHandValueMinor, cfg, showSign = true),
-                        FarmTheme.colors.brand
-                    )
-                    val adjustedNet = state.pnl.netProfitMinor + state.stockOnHandValueMinor
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = FarmTheme.spacing.xs),
-                        color = FarmTheme.colors.line
-                    )
-                    StatementLine(
-                        stringResource(R.string.pnl_adjusted_profit_incl_stock),
-                        AppFormatter.formatMoney(adjustedNet, cfg, showSign = true),
-                        if (adjustedNet >= 0L) FarmTheme.colors.gain else FarmTheme.colors.loss
-                    )
-                    Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-                    Text(
-                        text = stringResource(R.string.pnl_stock_adjustment_hint),
-                        style = FarmTheme.typography.caption,
-                        color = FarmTheme.colors.inkMuted
-                    )
-                }
+                PnlAccrualAdjustmentCard(state = state, cfg = cfg)
+            }
+        }
+
+        if (state.farmNetWorth.hasAnyComponent) {
+            item(key = "pnl_net_worth") {
+                FarmNetWorthCard(netWorth = state.farmNetWorth, cfg = cfg)
             }
         }
 
@@ -1240,9 +1220,137 @@ private fun BudgetProgressCard(budgetProgress: List<BudgetProgressItem>, cfg: Fo
                                 .background(barColor)
                         )
                     }
+                    val projMinor = b.projectedMinor
+                    val projRatio = b.projectedRatio
+                    if (projMinor != null && projRatio != null && projRatio >= 0.85f) {
+                        val pctText = AppFormatter.formatPercent(projRatio * 100.0, 0, cfg)
+                        Text(
+                            text = stringResource(
+                                R.string.pnl_budget_burn_pace_fmt,
+                                AppFormatter.formatMoney(projMinor, cfg),
+                                pctText
+                            ),
+                            style = FarmTheme.typography.caption,
+                            color = if (projRatio > 1.0f) FarmTheme.colors.loss else FarmTheme.colors.warn
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FarmNetWorthCard(netWorth: com.farmbook.app.domain.formulas.FarmNetWorthSummary, cfg: FormatConfig) {
+    FarmCard {
+        Text(
+            stringResource(R.string.pnl_net_worth_title),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
+        if (netWorth.assetBookValueMinor > 0L) {
+            StatementLine(
+                stringResource(R.string.pnl_assets_book_value),
+                AppFormatter.formatMoney(netWorth.assetBookValueMinor, cfg),
+                FarmTheme.colors.ink
+            )
+        }
+        if (netWorth.stockValueMinor > 0L) {
+            StatementLine(
+                stringResource(R.string.pnl_unused_stock_value),
+                AppFormatter.formatMoney(netWorth.stockValueMinor, cfg),
+                FarmTheme.colors.brand
+            )
+        }
+        if (netWorth.receivablesMinor > 0L) {
+            StatementLine(
+                stringResource(R.string.money_due_receivable_label),
+                AppFormatter.formatMoney(netWorth.receivablesMinor, cfg),
+                FarmTheme.colors.gain
+            )
+        }
+        if (netWorth.payablesMinor > 0L) {
+            StatementLine(
+                stringResource(R.string.money_due_payable_label),
+                AppFormatter.formatMoney(-netWorth.payablesMinor, cfg, showSign = true),
+                FarmTheme.colors.loss
+            )
+        }
+        if (netWorth.unpaidWagesMinor > 0L) {
+            StatementLine(
+                stringResource(R.string.pnl_unpaid_wages_label),
+                AppFormatter.formatMoney(-netWorth.unpaidWagesMinor, cfg, showSign = true),
+                FarmTheme.colors.loss
+            )
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = FarmTheme.spacing.xs),
+            color = FarmTheme.colors.line
+        )
+        StatementLine(
+            stringResource(R.string.pnl_net_business_value),
+            AppFormatter.formatMoney(netWorth.netPositionMinor, cfg, showSign = true),
+            if (netWorth.netPositionMinor >= 0L) FarmTheme.colors.gain else FarmTheme.colors.loss
+        )
+    }
+}
+
+@Composable
+private fun PnlAccrualAdjustmentCard(state: MoneyUiState, cfg: FormatConfig) {
+    val titleRes = if (state.stockOnHandValueMinor > 0L) {
+        R.string.pnl_stock_adjustment_title
+    } else {
+        R.string.pnl_accrual_adjustment_title
+    }
+    val hintRes = if (state.unpaidWagesMinor > 0L) {
+        R.string.pnl_accrual_adjustment_hint
+    } else {
+        R.string.pnl_stock_adjustment_hint
+    }
+    val finalLabelRes = if (state.unpaidWagesMinor > 0L) {
+        R.string.pnl_adjusted_true_profit
+    } else {
+        R.string.pnl_adjusted_profit_incl_stock
+    }
+    val adjustedNet = state.pnl.netProfitMinor + state.stockOnHandValueMinor - state.unpaidWagesMinor
+    FarmCard {
+        Text(
+            stringResource(titleRes),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
+        if (state.stockOnHandValueMinor > 0L) {
+            StatementLine(
+                stringResource(R.string.pnl_unused_stock_value),
+                AppFormatter.formatMoney(state.stockOnHandValueMinor, cfg, showSign = true),
+                FarmTheme.colors.brand
+            )
+        }
+        if (state.unpaidWagesMinor > 0L) {
+            val workerCount = AppFormatter.formatNumber(state.unpaidWageWorkersCount, 0, cfg)
+            StatementLine(
+                stringResource(R.string.pnl_unpaid_accrued_wages_fmt, workerCount),
+                AppFormatter.formatMoney(-state.unpaidWagesMinor, cfg, showSign = true),
+                FarmTheme.colors.loss
+            )
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = FarmTheme.spacing.xs),
+            color = FarmTheme.colors.line
+        )
+        StatementLine(
+            stringResource(finalLabelRes),
+            AppFormatter.formatMoney(adjustedNet, cfg, showSign = true),
+            if (adjustedNet >= 0L) FarmTheme.colors.gain else FarmTheme.colors.loss
+        )
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        Text(
+            text = stringResource(hintRes),
+            style = FarmTheme.typography.caption,
+            color = FarmTheme.colors.inkMuted
+        )
     }
 }
 

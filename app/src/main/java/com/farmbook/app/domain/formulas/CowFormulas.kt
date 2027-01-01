@@ -2,13 +2,18 @@ package com.farmbook.app.domain.formulas
 
 import com.farmbook.app.domain.model.Animal
 import com.farmbook.app.domain.model.AnimalMode
+import com.farmbook.app.domain.model.AnimalProfitSummary
 import com.farmbook.app.domain.model.AnimalSex
 import com.farmbook.app.domain.model.AnimalStatus
 import com.farmbook.app.domain.model.AnimalWeight
 import com.farmbook.app.domain.model.BreedingEvent
 import com.farmbook.app.domain.model.BreedingEventType
+import com.farmbook.app.domain.model.FeedLog
 import com.farmbook.app.domain.model.HealthEvent
+import com.farmbook.app.domain.model.LedgerEntry
+import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.TargetCurve
+import com.farmbook.app.domain.model.UnitType
 import com.farmbook.app.domain.model.WeightMethod
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -241,5 +246,48 @@ object CowFormulas {
         } else {
             (sorted[mid - 1] + sorted[mid]) / 2.0
         }
+    }
+
+    fun computeAnimalProfitSummaries(
+        animals: List<Animal>,
+        feedLogs: List<FeedLog>,
+        projectEntries: List<LedgerEntry>
+    ): List<AnimalProfitSummary> {
+        val entriesByAnimal = projectEntries.filter { it.unitId != null }.groupBy { it.unitId!! }
+        val stockFeedByAnimal = feedLogs
+            .filter { it.animalId != null && it.itemId != null }
+            .groupBy { it.animalId!! }
+
+        return animals.mapNotNull { animal ->
+            val aEntries = entriesByAnimal[animal.id].orEmpty()
+            val income = aEntries.filter { it.kind == LedgerKind.INCOME }.sumOf { it.amountMinor }
+            val ledgerCost = aEntries
+                .filter { it.kind == LedgerKind.EXPENSE || it.kind == LedgerKind.LABOUR }
+                .sumOf { it.amountMinor }
+            val stockFeedCost = stockFeedByAnimal[animal.id].orEmpty().sumOf { it.costMinor }
+            val purchaseCost = animal.purchasePriceMinor ?: 0L
+            val totalCost = purchaseCost + ledgerCost + stockFeedCost
+            if (income == 0L && totalCost == 0L) {
+                null
+            } else {
+                AnimalProfitSummary(
+                    animal = animal,
+                    incomeMinor = income,
+                    costMinor = totalCost,
+                    netMinor = income - totalCost
+                )
+            }
+        }.sortedByDescending { it.netMinor }
+    }
+
+    fun isMilkIncomeEntry(entry: LedgerEntry, milkKeywords: Set<String>): Boolean {
+        if (entry.kind != LedgerKind.INCOME) return false
+        if (entry.unitType != UnitType.ANIMAL) return true
+        return milkKeywords.any { kw -> kw.isNotBlank() && entry.category.contains(kw, ignoreCase = true) }
+    }
+
+    fun computeDairyFeedMarginMinor(milkIncomeMinor: Long, feedCostMinor: Long): Long? {
+        if (milkIncomeMinor <= 0L && feedCostMinor <= 0L) return null
+        return milkIncomeMinor - feedCostMinor
     }
 }

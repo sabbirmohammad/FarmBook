@@ -8,9 +8,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
@@ -92,14 +94,17 @@ class ProjectScopedHubAndMigrationTest {
         composeRule.onAllNodesWithText("Add routine").onFirst().assertIsDisplayed()
 
         // Project-scoped Insights sub-tab inside Money & Insights contains Cow target weight editor
+        dismissUpdatePromptIfVisible()
         composeRule.onNodeWithText("Money & Insights").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithText("Insights").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onAllNodesWithText("Insights").onFirst().performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
-            composeRule.onAllNodesWithText("Herd age & breed target weights").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Dairy & feed economics (30d)").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithTag("hub_tab_list")
+            .performScrollToNode(hasText("Herd age & breed target weights"))
         composeRule.onNodeWithText("Herd age & breed target weights").assertIsDisplayed()
     }
 
@@ -210,8 +215,10 @@ class ProjectScopedHubAndMigrationTest {
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithText("Stock-adjusted profit").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Unsold stock on hand").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Adjusted profit (incl. stock)").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Unsold stock on hand").onFirst().performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodes(
+            hasText("Adjusted profit (incl. stock)") or hasText("True adjusted profit")
+        ).onFirst().performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -250,5 +257,60 @@ class ProjectScopedHubAndMigrationTest {
             composeRule.onAllNodesWithText("Select report type").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Select report type").assertIsDisplayed()
+    }
+
+    @Test
+    fun step4DecisionAnalyticsPnlAccrualNetWorthAndInsightsWork() {
+        ensureOnboardedEnglish()
+
+        // Add a fresh worker and mark Present today -> creates unpaid wages -> True adjusted profit & Farm net position
+        composeRule.onAllNodesWithText("Money").onFirst().performClick()
+        composeRule.onAllNodesWithText("Labour").onFirst().performClick()
+        dismissUpdatePromptIfVisible()
+        composeRule.onAllNodesWithText("Add worker").onFirst().performClick()
+        composeRule.onAllNodesWithText("Worker name").onLast().performTextInput("Zahir Step4")
+        composeRule.onAllNodesWithText("Rate").onLast().performTextInput("600")
+        composeRule.onAllNodesWithText("Save entry").onLast().performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Zahir Step4").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("labour_list").performScrollToNode(hasText("Zahir Step4"))
+        composeRule.onNodeWithTag("worker_status_Zahir Step4_PRESENT").performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodes(hasText("Due: ৳600", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        dismissUpdatePromptIfVisible()
+        composeRule.onAllNodesWithText("P&L").onFirst().performClick()
+        dismissUpdatePromptIfVisible()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Profit & Loss").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("pnl_list").performScrollToNode(hasText("True adjusted profit"))
+        composeRule.onNodeWithText("True adjusted profit").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("Unpaid wages", substring = true)).onFirst().assertIsDisplayed()
+        composeRule.onNodeWithTag("pnl_list").performScrollToNode(hasText("Farm net position"))
+        composeRule.onNodeWithText("Farm net position").assertIsDisplayed()
+        composeRule.onNodeWithText("Net business position").performScrollTo().assertIsDisplayed()
+
+        // Open Cow Project Hub -> Money & Insights -> Insights -> Dairy & feed economics + Cow profit & loss
+        dismissUpdatePromptIfVisible()
+        composeRule.onNodeWithText("Projects").performClick()
+        dismissUpdatePromptIfVisible()
+        composeRule.onAllNodesWithText("Cow farm").onFirst().performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Money & Insights").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Money & Insights").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Insights").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Insights").onFirst().performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Dairy & feed economics (30d)").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Dairy & feed economics (30d)").assertIsDisplayed()
+        composeRule.onNodeWithTag("hub_tab_list").performScrollToNode(hasText("Cow profit & loss"))
+        composeRule.onNodeWithText("Cow profit & loss").assertIsDisplayed()
     }
 }

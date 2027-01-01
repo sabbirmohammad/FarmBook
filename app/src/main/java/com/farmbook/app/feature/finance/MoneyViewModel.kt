@@ -11,13 +11,19 @@ import com.farmbook.app.core.common.format.Money
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.domain.formulas.DueTotalsSummary
 import com.farmbook.app.domain.formulas.FarmFormulas
+import com.farmbook.app.domain.formulas.FarmNetWorthSummary
+import com.farmbook.app.domain.formulas.FinanceAnalyticsFormulas
 import com.farmbook.app.domain.formulas.FinanceEngineFormulas
+import com.farmbook.app.domain.model.Attendance
 import com.farmbook.app.domain.model.CapitalAsset
 import com.farmbook.app.domain.model.CategoryTotal
+import com.farmbook.app.domain.model.InventoryBalance
 import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.MonthlyCashPoint
 import com.farmbook.app.domain.model.Project
+import com.farmbook.app.domain.model.WagePayment
+import com.farmbook.app.domain.model.Worker
 import com.farmbook.app.domain.repository.FarmRepository
 import com.farmbook.app.domain.repository.FinanceRepository
 import com.farmbook.app.domain.repository.LabourInventoryRepository
@@ -41,7 +47,9 @@ data class BudgetProgressItem(
     val actualMinor: Long,
     val budgetMinor: Long,
     val ratio: Float,
-    val varianceMinor: Long
+    val varianceMinor: Long,
+    val projectedMinor: Long? = null,
+    val projectedRatio: Float? = null
 )
 
 data class CapitalAssetRow(
@@ -86,7 +94,10 @@ data class MoneyUiState(
     val assets: List<CapitalAssetRow> = emptyList(),
     val totalInvestedMinor: Long = 0L,
     val totalBookValueMinor: Long = 0L,
-    val stockOnHandValueMinor: Long = 0L
+    val stockOnHandValueMinor: Long = 0L,
+    val unpaidWagesMinor: Long = 0L,
+    val unpaidWageWorkersCount: Int = 0,
+    val farmNetWorth: FarmNetWorthSummary = FarmNetWorthSummary()
 )
 
 @HiltViewModel
@@ -114,21 +125,35 @@ class MoneyViewModel @Inject constructor(
         FilterSpec(projectId, kind, period, query, dueOnly)
     }
 
+    private val orgBundleFlow = combine(
+        farmRepository.observeAllProjects(),
+        labourInventoryRepository.observeInventoryBalances(),
+        labourInventoryRepository.observeAllWorkers(),
+        labourInventoryRepository.observeAllAttendance(),
+        labourInventoryRepository.observeAllWagePayments()
+    ) { projects, balances, workers, attendance, payments ->
+        OrgLabourBundle(projects, balances, workers, attendance, payments)
+    }
+
     val uiState: StateFlow<MoneyUiState> = combine(
-        combine(
-            farmRepository.observeAllProjects(),
-            labourInventoryRepository.observeInventoryBalances()
-        ) { projects, balances -> projects to balances },
+        orgBundleFlow,
         financeRepository.observeAllEntries(),
         financeRepository.observeAllAssets(),
         preferencesRepository.preferences,
         filtersFlow
-    ) { (projects, balances), entries, assets, prefs, filters ->
+    ) { org, entries, assets, prefs, filters ->
+        val projects = org.projects
         val today = LocalDate.now()
         val fromDate = periodStartDate(filters.period, today)
-        val scopedStockValueMinor = balances
+        val scopedStockValueMinor = org.balances
             .filter { filters.projectId == null || it.item.projectId == filters.projectId }
             .sumOf { it.stockValueMinor }
+        val wageAccruals = FinanceAnalyticsFormulas.computeWageAccruals(
+            workers = org.workers,
+            attendance = org.attendance,
+            payments = org.payments,
+            scopedProjectId = filters.projectId
+        )
 
         val projectEntries = entries.filter { filters.projectId == null || it.projectId == filters.projectId }
         val dueTotals = FinanceEngineFormulas.computeDueSummary(
@@ -171,15 +196,23 @@ class MoneyViewModel @Inject constructor(
             today = today
         )
 
+        val currentYm = YearMonth.from(today)
+        val daysInMonth = currentYm.lengthOfMonth()
         val budgets = projects.mapNotNull { proj ->
             val budget = proj.budgetTotalMinor ?: return@mapNotNull null
             val actual = entries
-                .filter { it.projectId == proj.id && YearMonth.from(it.date) == YearMonth.from(today) }
+                .filter { it.projectId == proj.id && YearMonth.from(it.date) == currentYm }
                 .filter { it.kind == LedgerKind.EXPENSE || it.kind == LedgerKind.LABOUR }
                 .sumOf { it.amountMinor }
             val ratio = FinanceEngineFormulas.budgetUsageRatio(actual, budget) ?: 0f
             val variance = FinanceEngineFormulas.budgetVarianceMinor(actual, budget) ?: 0L
-            BudgetProgressItem(proj.name, actual, budget, ratio, variance)
+            val projected = FinanceAnalyticsFormulas.projectedMonthSpendMinor(
+                actualThisMonthMinor = actual,
+                dayOfMonth = today.dayOfMonth,
+                daysInMonth = daysInMonth
+            )
+            val projectedRatio = projected?.let { FinanceEngineFormulas.budgetUsageRatio(it, budget) }
+            BudgetProgressItem(proj.name, actual, budget, ratio, variance, projected, projectedRatio)
         }
 
         val assetRows = scopedAssets.map { asset ->
@@ -192,6 +225,14 @@ class MoneyViewModel @Inject constructor(
             val book = FinanceEngineFormulas.assetBookValueMinor(asset, today)
             CapitalAssetRow(asset, monthly, acc, book)
         }
+        val bookTotal = assetRows.sumOf { it.bookValueMinor }
+        val netWorth = FinanceAnalyticsFormulas.computeFarmNetWorth(
+            assetBookValueMinor = bookTotal,
+            stockValueMinor = scopedStockValueMinor,
+            receivablesMinor = dueTotals.totalReceivableMinor,
+            payablesMinor = dueTotals.totalPayableMinor,
+            unpaidWagesMinor = wageAccruals.totalUnpaidDueMinor
+        )
 
         MoneyUiState(
             usdToBdtRate = prefs.usdToBdtRate,
@@ -215,8 +256,11 @@ class MoneyViewModel @Inject constructor(
             budgetProgress = budgets,
             assets = assetRows,
             totalInvestedMinor = pnl.investedMinor,
-            totalBookValueMinor = assetRows.sumOf { it.bookValueMinor },
-            stockOnHandValueMinor = scopedStockValueMinor
+            totalBookValueMinor = bookTotal,
+            stockOnHandValueMinor = scopedStockValueMinor,
+            unpaidWagesMinor = wageAccruals.totalUnpaidDueMinor,
+            unpaidWageWorkersCount = wageAccruals.workersWithDueCount,
+            farmNetWorth = netWorth
         )
     }.stateIn(
         scope = viewModelScope,
@@ -363,5 +407,13 @@ class MoneyViewModel @Inject constructor(
         val period: ChartPeriod,
         val query: String,
         val dueOnly: Boolean
+    )
+
+    private data class OrgLabourBundle(
+        val projects: List<Project>,
+        val balances: List<InventoryBalance>,
+        val workers: List<Worker>,
+        val attendance: List<Attendance>,
+        val payments: List<WagePayment>
     )
 }

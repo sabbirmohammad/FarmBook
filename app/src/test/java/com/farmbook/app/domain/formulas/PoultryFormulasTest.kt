@@ -4,7 +4,12 @@ import com.farmbook.app.domain.model.Batch
 import com.farmbook.app.domain.model.BatchDaily
 import com.farmbook.app.domain.model.BatchWeighing
 import com.farmbook.app.domain.model.EggRecord
+import com.farmbook.app.domain.model.LedgerEntry
+import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.PoultryBatchType
+import com.farmbook.app.domain.model.StockMovement
+import com.farmbook.app.domain.model.StockReason
+import com.farmbook.app.domain.model.UnitType
 import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -85,5 +90,98 @@ class PoultryFormulasTest {
         assertEquals(900L, report.costPerBirdMinor)
         assertNull(report.costPerKgMinor)
         assertEquals(1000L, report.costPerEggMinor)
+    }
+
+    @Test
+    fun `batch economics and comparison compute FCR, livability, and profit deltas across batches`() {
+        val t1 = LocalDate.of(2026, 3, 1)
+        val t2 = LocalDate.of(2026, 5, 1)
+        val prevBatch = Batch(
+            id = "b-prev",
+            projectId = "p1",
+            batchCode = "B-01",
+            batchType = PoultryBatchType.BROILER,
+            strain = "Cobb 500",
+            placementDate = t1,
+            initialCount = 500,
+            chickCostMinor = 25_000_00L
+        )
+        val curBatch = Batch(
+            id = "b-cur",
+            projectId = "p1",
+            batchCode = "B-02",
+            batchType = PoultryBatchType.BROILER,
+            strain = "Cobb 500",
+            placementDate = t2,
+            initialCount = 500,
+            chickCostMinor = 25_000_00L
+        )
+        val dailies = listOf(
+            BatchDaily(id = "d-prev", batchId = "b-prev", date = t1.plusDays(1), feedKg = 100.0, mortalityCount = 20),
+            BatchDaily(id = "d-cur", batchId = "b-cur", date = t2.plusDays(1), feedKg = 100.0, mortalityCount = 5)
+        )
+        val movements = listOf(
+            StockMovement(
+                itemId = "i1",
+                date = t1.plusDays(1),
+                qtyDelta = -100.0,
+                unitCostMinor = 60_00L,
+                reason = StockReason.USAGE,
+                linkedLogId = "d-prev"
+            ),
+            StockMovement(
+                itemId = "i1",
+                date = t2.plusDays(1),
+                qtyDelta = -100.0,
+                unitCostMinor = 60_00L,
+                reason = StockReason.USAGE,
+                linkedLogId = "d-cur"
+            )
+        )
+        val entries = listOf(
+            LedgerEntry(
+                projectId = "p1",
+                unitType = UnitType.BATCH,
+                unitId = "b-prev",
+                kind = LedgerKind.INCOME,
+                category = "Batch sale",
+                amountMinor = 40_000_00L,
+                date = t1.plusDays(30)
+            ),
+            LedgerEntry(
+                projectId = "p1",
+                unitType = UnitType.BATCH,
+                unitId = "b-cur",
+                kind = LedgerKind.INCOME,
+                category = "Batch sale",
+                amountMinor = 55_000_00L,
+                date = t2.plusDays(30)
+            )
+        )
+        val snapshots = listOf(
+            PoultryFormulas.computeBatchSnapshot(
+                prevBatch,
+                dailies.filter { it.batchId == "b-prev" },
+                emptyList(),
+                emptyList(),
+                t1.plusDays(28)
+            ),
+            PoultryFormulas.computeBatchSnapshot(
+                curBatch,
+                dailies.filter { it.batchId == "b-cur" },
+                emptyList(),
+                emptyList(),
+                t2.plusDays(28)
+            )
+        )
+        val econ = PoultryFormulas.computeBatchEconomics(snapshots, dailies, movements, entries)
+        assertEquals(2, econ.size)
+        val cmp = PoultryFormulas.compareLatestBatches(econ)!!
+        assertEquals("B-02", cmp.current.snapshot.batch.batchCode)
+        assertEquals("B-01", cmp.previous.snapshot.batch.batchCode)
+        // Current livability 99% vs prev 96% => +3.0%
+        assertEquals(3.0, cmp.livabilityDeltaPct!!, 0.01)
+        // Cost = 25,000 + 6,000 = 31,000 -> cur profit = 24,000, prev = 9,000 -> delta +15,000
+        assertEquals(15_000_00L, cmp.profitDeltaMinor)
     }
 }

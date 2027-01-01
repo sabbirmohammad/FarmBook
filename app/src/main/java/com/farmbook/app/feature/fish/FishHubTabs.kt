@@ -25,6 +25,7 @@ import com.farmbook.app.core.designsystem.component.ChartCard
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.component.ChartTableRow
 import com.farmbook.app.core.designsystem.component.DeltaDirection
+import com.farmbook.app.core.designsystem.component.DeltaPill
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.HorizontalBreakdownBars
@@ -37,6 +38,8 @@ import com.farmbook.app.core.designsystem.component.VitalStrip
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.domain.formulas.FishFormulas
+import com.farmbook.app.domain.model.FishCycleComparison
+import com.farmbook.app.domain.model.FishCycleEconomics
 import com.farmbook.app.domain.model.PondSnapshot
 import com.farmbook.app.domain.model.SafeRange
 import com.farmbook.app.feature.common.labelRes
@@ -440,6 +443,18 @@ private fun LazyListScope.fishMoneyItems(state: FishHubUiState, actions: FishHub
 }
 
 private fun LazyListScope.fishInsightsItems(state: FishHubUiState) {
+    state.cycleComparison?.let { cmp ->
+        item(key = "fish_cycle_comparison") {
+            FishCycleComparisonCard(comparison = cmp, cfg = FarmTheme.formatConfig)
+        }
+    }
+
+    if (state.cycleEconomics.isNotEmpty()) {
+        item(key = "fish_cycle_economics") {
+            FishCycleEconomicsCard(cycles = state.cycleEconomics, cfg = FarmTheme.formatConfig)
+        }
+    }
+
     item(key = "fish_insights") {
         val cfg = FarmTheme.formatConfig
         FarmCard {
@@ -459,6 +474,126 @@ private fun LazyListScope.fishInsightsItems(state: FishHubUiState) {
                     style = FarmTheme.typography.numericLabel,
                     color = FarmTheme.colors.inkMuted
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FishCycleComparisonCard(
+    comparison: FishCycleComparison,
+    cfg: com.farmbook.app.core.common.format.FormatConfig
+) {
+    FarmCard {
+        Text(
+            text = stringResource(R.string.fish_cycle_compare_title),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+        Text(
+            text = stringResource(
+                R.string.fish_cycle_compare_vs_fmt,
+                comparison.current.cycle.code,
+                comparison.current.pond.name,
+                comparison.previous.cycle.code,
+                comparison.previous.pond.name
+            ),
+            style = FarmTheme.typography.label,
+            color = FarmTheme.colors.inkMuted
+        )
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+        ) {
+            comparison.survivalDeltaPct?.let { delta ->
+                val dir = when {
+                    delta > 0.0 -> DeltaDirection.GAIN
+                    delta < 0.0 -> DeltaDirection.LOSS
+                    else -> DeltaDirection.NEUTRAL
+                }
+                val pct = AppFormatter.formatPercent(delta, 1, cfg)
+                val signed = if (delta > 0.0) "+$pct" else pct
+                DeltaPill(
+                    text = stringResource(R.string.fish_survival_delta_fmt, signed),
+                    direction = dir
+                )
+            }
+            comparison.fcrDelta?.let { delta ->
+                val dir = when {
+                    delta < 0.0 -> DeltaDirection.GAIN
+                    delta > 0.0 -> DeltaDirection.LOSS
+                    else -> DeltaDirection.NEUTRAL
+                }
+                val num = AppFormatter.formatNumber(delta, 2, cfg)
+                val signed = if (delta > 0.0) "+$num" else num
+                DeltaPill(
+                    text = stringResource(R.string.poultry_fcr_delta_fmt, signed),
+                    direction = dir
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        val profitDir = when {
+            comparison.profitDeltaMinor > 0L -> DeltaDirection.GAIN
+            comparison.profitDeltaMinor < 0L -> DeltaDirection.LOSS
+            else -> DeltaDirection.NEUTRAL
+        }
+        DeltaPill(
+            text = stringResource(
+                R.string.poultry_profit_delta_fmt,
+                AppFormatter.formatMoney(comparison.profitDeltaMinor, cfg, showSign = true)
+            ),
+            direction = profitDir
+        )
+    }
+}
+
+@Composable
+private fun FishCycleEconomicsCard(
+    cycles: List<FishCycleEconomics>,
+    cfg: com.farmbook.app.core.common.format.FormatConfig
+) {
+    FarmCard {
+        Text(
+            text = stringResource(R.string.fish_cycle_econ_title),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+            cycles.forEach { item ->
+                val dir = when {
+                    item.netProfitMinor > 0L -> DeltaDirection.GAIN
+                    item.netProfitMinor < 0L -> DeltaDirection.LOSS
+                    else -> DeltaDirection.NEUTRAL
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "${item.cycle.code} · ${item.pond.name}",
+                            style = FarmTheme.typography.label,
+                            color = FarmTheme.colors.ink
+                        )
+                        val harvestStr = AppFormatter.formatWeight(item.harvestedKg, WeightUnit.KG, cfg)
+                        val costKgStr = AppFormatter.formatMoney(item.costPerKgMinor, cfg)
+                        Text(
+                            "${stringResource(R.string.fish_harvested_label)} $harvestStr · ${
+                                stringResource(R.string.poultry_cost_per_kg_label)
+                            } $costKgStr",
+                            style = FarmTheme.typography.numericLabel,
+                            color = FarmTheme.colors.inkMuted
+                        )
+                    }
+                    DeltaPill(
+                        text = AppFormatter.formatMoney(item.netProfitMinor, cfg, showSign = true),
+                        direction = dir
+                    )
+                }
             }
         }
     }

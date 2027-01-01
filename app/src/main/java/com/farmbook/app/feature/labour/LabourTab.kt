@@ -110,7 +110,9 @@ fun LabourTabContent(
     val daysWindow = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("labour_list"),
         contentPadding = PaddingValues(
             start = FarmTheme.spacing.screenPadding,
             end = FarmTheme.spacing.screenPadding,
@@ -328,6 +330,7 @@ private fun WorkerCard(
                     selected = selected,
                     onClick = { onStatusClick(status) },
                     label = { Text(label) },
+                    modifier = Modifier.testTag("worker_status_${summary.worker.name}_${status.name}"),
                     border = BorderStroke(FarmTheme.spacing.hairline, FarmTheme.colors.line),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = if (status == AttendanceStatus.ABSENT) {

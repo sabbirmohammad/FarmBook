@@ -7,10 +7,35 @@ import com.farmbook.app.domain.model.CategoryTotal
 import com.farmbook.app.domain.model.LedgerEntry
 import com.farmbook.app.domain.model.LedgerKind
 import com.farmbook.app.domain.model.PayType
+import com.farmbook.app.domain.model.WagePayment
+import com.farmbook.app.domain.model.Worker
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToLong
+
+data class WageAccrualTotals(
+    val totalEarnedMinor: Long = 0L,
+    val totalPaidMinor: Long = 0L,
+    val totalUnpaidDueMinor: Long = 0L,
+    val workersWithDueCount: Int = 0
+)
+
+data class FarmNetWorthSummary(
+    val assetBookValueMinor: Long = 0L,
+    val stockValueMinor: Long = 0L,
+    val receivablesMinor: Long = 0L,
+    val payablesMinor: Long = 0L,
+    val unpaidWagesMinor: Long = 0L,
+    val netPositionMinor: Long = 0L
+) {
+    val hasAnyComponent: Boolean
+        get() = assetBookValueMinor != 0L ||
+            stockValueMinor != 0L ||
+            receivablesMinor != 0L ||
+            payablesMinor != 0L ||
+            unpaidWagesMinor != 0L
+}
 
 data class PartyDueSummary(
     val partyName: String,
@@ -182,4 +207,80 @@ object FinanceEngineFormulas {
         var payableMinor: Long = 0L,
         var openCount: Int = 0
     )
+}
+
+/**
+ * Pure accrual, burn-rate pace, and net-worth formulas separated cleanly for analytics reporting.
+ */
+object FinanceAnalyticsFormulas {
+
+    fun computeWageAccruals(
+        workers: List<Worker>,
+        attendance: List<Attendance>,
+        payments: List<WagePayment>,
+        scopedProjectId: String? = null
+    ): WageAccrualTotals {
+        val attByWorker = attendance.groupBy { it.workerId }
+        val payByWorker = payments.groupBy { it.workerId }
+        var totalEarned = 0L
+        var totalPaid = 0L
+        var totalDue = 0L
+        var dueCount = 0
+
+        workers.forEach { worker ->
+            val rawAtt = attByWorker[worker.id].orEmpty()
+            val rawPay = payByWorker[worker.id].orEmpty()
+            val scopedAtt = if (scopedProjectId == null) {
+                rawAtt
+            } else {
+                rawAtt.filter { it.projectId == scopedProjectId }
+            }
+            val singleProjectWorker = scopedProjectId != null &&
+                rawAtt.isNotEmpty() &&
+                rawAtt.all { it.projectId == scopedProjectId }
+            val scopedPay = if (scopedProjectId == null) {
+                rawPay
+            } else {
+                rawPay.filter { it.projectId == scopedProjectId || (it.projectId == null && singleProjectWorker) }
+            }
+            val earned = FinanceEngineFormulas.workerEarnedMinor(worker.payType, worker.rateMinor, scopedAtt)
+            val paid = scopedPay.sumOf { it.amountMinor }
+            val due = FinanceEngineFormulas.workerWageDueMinor(earned, paid).coerceAtLeast(0L)
+            totalEarned += earned
+            totalPaid += paid
+            totalDue += due
+            if (due > 0L) dueCount++
+        }
+
+        return WageAccrualTotals(
+            totalEarnedMinor = totalEarned,
+            totalPaidMinor = totalPaid,
+            totalUnpaidDueMinor = totalDue,
+            workersWithDueCount = dueCount
+        )
+    }
+
+    fun projectedMonthSpendMinor(actualThisMonthMinor: Long, dayOfMonth: Int, daysInMonth: Int): Long? {
+        if (actualThisMonthMinor <= 0L || dayOfMonth <= 0 || daysInMonth <= 0) return null
+        val effectiveDay = dayOfMonth.coerceAtMost(daysInMonth)
+        return (actualThisMonthMinor.toDouble() / effectiveDay.toDouble() * daysInMonth.toDouble()).roundToLong()
+    }
+
+    fun computeFarmNetWorth(
+        assetBookValueMinor: Long,
+        stockValueMinor: Long,
+        receivablesMinor: Long,
+        payablesMinor: Long,
+        unpaidWagesMinor: Long
+    ): FarmNetWorthSummary {
+        val net = assetBookValueMinor + stockValueMinor + receivablesMinor - payablesMinor - unpaidWagesMinor
+        return FarmNetWorthSummary(
+            assetBookValueMinor = assetBookValueMinor,
+            stockValueMinor = stockValueMinor,
+            receivablesMinor = receivablesMinor,
+            payablesMinor = payablesMinor,
+            unpaidWagesMinor = unpaidWagesMinor,
+            netPositionMinor = net
+        )
+    }
 }

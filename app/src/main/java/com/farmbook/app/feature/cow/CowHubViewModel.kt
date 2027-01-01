@@ -101,6 +101,9 @@ data class CowHubUiState(
     val costBreakdown: List<CategoryTotal> = emptyList(),
     val monthlyTrend: List<MonthlyCashPoint> = emptyList(),
     val adgRanking: List<AnimalAdgRank> = emptyList(),
+    val animalProfits: List<com.farmbook.app.domain.model.AnimalProfitSummary> = emptyList(),
+    val unitEconomics: com.farmbook.app.domain.model.CowUnitEconomicsSummary =
+        com.farmbook.app.domain.model.CowUnitEconomicsSummary(),
     val targetCurves: List<TargetCurve> = emptyList(),
     val searchQuery: String = "",
     val modeFilter: AnimalMode? = null,
@@ -241,6 +244,24 @@ class CowHubViewModel @Inject constructor(
             .eachCount()
 
         val feedMetrics = computeFeedEconomics(care.feed, care.milk, core.animals, weightsByAnimal)
+        val windowStart = today.minusDays(29)
+        val recentFeed30d = care.feed.filter { !it.date.isBefore(windowStart) }
+        val recentMilk30dLitres = care.milk.filter { !it.date.isBefore(windowStart) }.sumOf { it.totalLitres }
+        val milkKeywords = setOf("milk", "দুধ", appContext.getString(R.string.project_tab_milk))
+        val recentMilkIncome = finance.entries
+            .filter { !it.date.isBefore(windowStart) && CowFormulas.isMilkIncomeEntry(it, milkKeywords) }
+            .sumOf { it.amountMinor }
+        val recentFeedCost = recentFeed30d.sumOf { it.costMinor }
+        val unitEcon = com.farmbook.app.domain.model.CowUnitEconomicsSummary(
+            feedCostPerDayMinor = feedMetrics.first,
+            feedCostPerLitreMinor = feedMetrics.second,
+            beefFeedPerKgGain = feedMetrics.third,
+            recent30dFeedCostMinor = recentFeedCost,
+            recent30dMilkLitres = recentMilk30dLitres,
+            recent30dMilkIncomeMinor = recentMilkIncome,
+            recent30dMilkMarginMinor = CowFormulas.computeDairyFeedMarginMinor(recentMilkIncome, recentFeedCost)
+        )
+        val animalProfits = CowFormulas.computeAnimalProfitSummaries(core.animals, care.feed, finance.entries)
 
         return CowHubUiState(
             isLoading = false,
@@ -267,6 +288,8 @@ class CowHubViewModel @Inject constructor(
             costBreakdown = finance.breakdown,
             monthlyTrend = finance.trend,
             adgRanking = core.adgRanking,
+            animalProfits = animalProfits,
+            unitEconomics = unitEcon,
             targetCurves = defaultCowTargetCurves(core.curves, projectId),
             searchQuery = filters.query,
             modeFilter = filters.mode,

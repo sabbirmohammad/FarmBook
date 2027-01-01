@@ -1,5 +1,6 @@
 package com.farmbook.app.feature.poultry
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,15 +9,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
 import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.common.format.DateStyle
@@ -29,8 +36,10 @@ import com.farmbook.app.core.designsystem.component.ChartCard
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.core.designsystem.component.ChartTableRow
 import com.farmbook.app.core.designsystem.component.DeltaDirection
+import com.farmbook.app.core.designsystem.component.DeltaPill
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
+import com.farmbook.app.core.designsystem.component.FilterActionPill
 import com.farmbook.app.core.designsystem.component.HorizontalBreakdownBars
 import com.farmbook.app.core.designsystem.component.KpiTile
 import com.farmbook.app.core.designsystem.component.PairedColumnChart
@@ -42,6 +51,8 @@ import com.farmbook.app.core.designsystem.component.VitalReading
 import com.farmbook.app.core.designsystem.component.VitalStatus
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.core.designsystem.theme.ProjectModuleType
+import com.farmbook.app.domain.formulas.BatchComparison
+import com.farmbook.app.domain.formulas.BatchEconomics
 import com.farmbook.app.domain.model.BatchHealthEvent
 import com.farmbook.app.domain.model.BatchSnapshot
 import com.farmbook.app.domain.model.BatchStatus
@@ -529,6 +540,22 @@ private fun LazyListScope.poultryMoneyItems(state: PoultryHubUiState, actions: P
 }
 
 private fun LazyListScope.poultryInsightsItems(state: PoultryHubUiState, actions: PoultryHubActions) {
+    state.batchComparison?.let { cmp ->
+        item(key = "poultry_batch_comparison") {
+            BatchComparisonCard(comparison = cmp, cfg = FarmTheme.formatConfig)
+        }
+    }
+
+    if (state.batchEconomics.isNotEmpty()) {
+        item(key = "poultry_batch_economics") {
+            BatchEconomicsRankingCard(
+                economics = state.batchEconomics,
+                cfg = FarmTheme.formatConfig,
+                onBatchClick = actions.onBatchClick
+            )
+        }
+    }
+
     item(key = "poultry_insights_curves") {
         val cfg = FarmTheme.formatConfig
         FarmCard {
@@ -568,43 +595,209 @@ private fun LazyListScope.poultryInsightsItems(state: PoultryHubUiState, actions
         }
     }
 
-    item(key = "poultry_insights_curve_editor_header") {
+    item(key = "poultry_insights_curve_checkpoints") {
+        PoultryStrainCheckpointsSection(
+            batches = state.batches,
+            curves = state.standardCurves,
+            cfg = FarmTheme.formatConfig,
+            accentColor = FarmTheme.projectAccent(ProjectModuleType.POULTRY).accentStrong,
+            onEditCurve = actions.onEditStandardCurve
+        )
+    }
+}
+
+@Composable
+private fun BatchComparisonCard(comparison: BatchComparison, cfg: com.farmbook.app.core.common.format.FormatConfig) {
+    FarmCard {
+        Text(
+            text = stringResource(R.string.poultry_batch_compare_title),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+        Text(
+            text = stringResource(
+                R.string.poultry_batch_compare_vs_fmt,
+                comparison.current.snapshot.batch.batchCode,
+                comparison.previous.snapshot.batch.batchCode
+            ),
+            style = FarmTheme.typography.label,
+            color = FarmTheme.colors.inkMuted
+        )
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+        ) {
+            comparison.fcrDelta?.let { delta ->
+                val dir = when {
+                    delta < 0.0 -> DeltaDirection.GAIN
+                    delta > 0.0 -> DeltaDirection.LOSS
+                    else -> DeltaDirection.NEUTRAL
+                }
+                val num = AppFormatter.formatNumber(delta, 2, cfg)
+                val signed = if (delta > 0.0) "+$num" else num
+                DeltaPill(
+                    text = stringResource(R.string.poultry_fcr_delta_fmt, signed),
+                    direction = dir
+                )
+            }
+            comparison.livabilityDeltaPct?.let { delta ->
+                val dir = when {
+                    delta > 0.0 -> DeltaDirection.GAIN
+                    delta < 0.0 -> DeltaDirection.LOSS
+                    else -> DeltaDirection.NEUTRAL
+                }
+                val pct = AppFormatter.formatPercent(delta, 1, cfg)
+                val signed = if (delta > 0.0) "+$pct" else pct
+                DeltaPill(
+                    text = stringResource(R.string.poultry_livability_short_fmt, signed),
+                    direction = dir
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        val profitDir = when {
+            comparison.profitDeltaMinor > 0L -> DeltaDirection.GAIN
+            comparison.profitDeltaMinor < 0L -> DeltaDirection.LOSS
+            else -> DeltaDirection.NEUTRAL
+        }
+        DeltaPill(
+            text = stringResource(
+                R.string.poultry_profit_delta_fmt,
+                AppFormatter.formatMoney(comparison.profitDeltaMinor, cfg, showSign = true)
+            ),
+            direction = profitDir
+        )
+    }
+}
+
+@Composable
+private fun BatchEconomicsRankingCard(
+    economics: List<BatchEconomics>,
+    cfg: com.farmbook.app.core.common.format.FormatConfig,
+    onBatchClick: (String) -> Unit
+) {
+    FarmCard {
+        Text(
+            text = stringResource(R.string.poultry_batch_econ_title),
+            style = FarmTheme.typography.sectionTitle,
+            color = FarmTheme.colors.ink
+        )
+        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
+        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+            economics.forEach { item ->
+                val batch = item.snapshot.batch
+                val dir = when {
+                    item.netProfitMinor > 0L -> DeltaDirection.GAIN
+                    item.netProfitMinor < 0L -> DeltaDirection.LOSS
+                    else -> DeltaDirection.NEUTRAL
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onBatchClick(batch.id) }
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "${batch.batchCode} (${batch.strain})",
+                            style = FarmTheme.typography.label,
+                            color = FarmTheme.colors.ink
+                        )
+                        val fcrStr = AppFormatter.formatNumber(item.snapshot.fcr, 2, cfg)
+                        val costKgStr = AppFormatter.formatMoney(item.closingReport.costPerKgMinor, cfg)
+                        Text(
+                            "${stringResource(R.string.poultry_fcr_label)} $fcrStr · ${
+                                stringResource(R.string.poultry_cost_per_kg_label)
+                            } $costKgStr",
+                            style = FarmTheme.typography.numericLabel,
+                            color = FarmTheme.colors.inkMuted
+                        )
+                    }
+                    DeltaPill(
+                        text = AppFormatter.formatMoney(item.netProfitMinor, cfg, showSign = true),
+                        direction = dir
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PoultryStrainCheckpointsSection(
+    batches: List<com.farmbook.app.domain.model.Batch>,
+    curves: List<StandardCurve>,
+    cfg: com.farmbook.app.core.common.format.FormatConfig,
+    accentColor: androidx.compose.ui.graphics.Color,
+    onEditCurve: (StandardCurve) -> Unit
+) {
+    val activeStrains = remember(batches) { batches.map { it.strain.lowercase() }.toSet() }
+    val hasActiveMatch = remember(activeStrains, curves) {
+        activeStrains.isNotEmpty() && curves.any { it.strain.lowercase() in activeStrains }
+    }
+    var activeOnly by remember(hasActiveMatch) { mutableStateOf(hasActiveMatch) }
+    val visibleCurves = remember(curves, activeStrains, activeOnly) {
+        if (activeOnly && hasActiveMatch) {
+            curves.filter { it.strain.lowercase() in activeStrains }
+        } else {
+            curves
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)) {
         Text(
             text = stringResource(R.string.project_breed_targets_section),
             style = FarmTheme.typography.sectionTitle,
             color = FarmTheme.colors.ink
         )
-    }
-
-    items(state.standardCurves, key = { "poultry_curve_${it.strain}_${it.birdType}_${it.dayOrWeek}" }) { curve ->
-        val cfg = FarmTheme.formatConfig
-        val weightText = AppFormatter.formatNumber(curve.targetWeightG, 0, cfg)
-        val fcrText = AppFormatter.formatNumber(curve.targetFcr, 2, cfg)
-        val dayStr = AppFormatter.formatNumber(curve.dayOrWeek, 0, cfg, southAsianGrouping = false)
-        FarmCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.poultry_curve_checkpoint_fmt, curve.strain, dayStr),
-                        style = FarmTheme.typography.sectionTitle,
-                        color = FarmTheme.colors.ink
-                    )
-                    Text(
-                        text = "${stringResource(R.string.poultry_fcr_label)} $fcrText · ${
-                            stringResource(R.string.settings_standard_target_label)
-                        } $weightText ${stringResource(R.string.unit_gram_short)}",
-                        style = FarmTheme.typography.numericLabel,
-                        color = FarmTheme.colors.inkMuted
+        if (hasActiveMatch) {
+            Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+                FilterActionPill(
+                    label = stringResource(R.string.poultry_active_strains_only),
+                    active = activeOnly,
+                    accentColor = accentColor,
+                    onClick = { activeOnly = true }
+                )
+                FilterActionPill(
+                    label = stringResource(R.string.poultry_all_strains),
+                    active = !activeOnly,
+                    accentColor = accentColor,
+                    onClick = { activeOnly = false }
+                )
+            }
+        }
+        visibleCurves.forEach { curve ->
+            val weightText = AppFormatter.formatNumber(curve.targetWeightG, 0, cfg)
+            val fcrText = AppFormatter.formatNumber(curve.targetFcr, 2, cfg)
+            val dayStr = AppFormatter.formatNumber(curve.dayOrWeek, 0, cfg, southAsianGrouping = false)
+            FarmCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.poultry_curve_checkpoint_fmt, curve.strain, dayStr),
+                            style = FarmTheme.typography.sectionTitle,
+                            color = FarmTheme.colors.ink
+                        )
+                        Text(
+                            text = "${stringResource(R.string.poultry_fcr_label)} $fcrText · ${
+                                stringResource(R.string.settings_standard_target_label)
+                            } $weightText ${stringResource(R.string.unit_gram_short)}",
+                            style = FarmTheme.typography.numericLabel,
+                            color = FarmTheme.colors.inkMuted
+                        )
+                    }
+                    SecondaryButton(
+                        text = stringResource(R.string.fx_rate_edit_cta),
+                        onClick = { onEditCurve(curve) }
                     )
                 }
-                SecondaryButton(
-                    text = stringResource(R.string.fx_rate_edit_cta),
-                    onClick = { actions.onEditStandardCurve(curve) }
-                )
             }
         }
     }

@@ -9,6 +9,8 @@ import com.farmbook.app.core.common.units.UnitConversions
 import com.farmbook.app.core.designsystem.component.VitalReading
 import com.farmbook.app.core.designsystem.component.VitalStatus
 import com.farmbook.app.domain.model.Cycle
+import com.farmbook.app.domain.model.FishCycleComparison
+import com.farmbook.app.domain.model.FishCycleEconomics
 import com.farmbook.app.domain.model.FishFeedLog
 import com.farmbook.app.domain.model.FishHarvest
 import com.farmbook.app.domain.model.FishSampling
@@ -20,6 +22,7 @@ import com.farmbook.app.domain.model.SafeRange
 import com.farmbook.app.domain.model.Stocking
 import com.farmbook.app.domain.model.WaterQuality
 import java.util.Locale
+import kotlin.math.roundToLong
 
 /**
  * Pure domain calculations for pond aquaculture density, SGR, biomass, FCR, and water safe ranges.
@@ -166,4 +169,109 @@ object FishFormulas {
             warnHigh = 0.25
         )
     )
+
+    @Suppress("LongParameterList")
+    fun computeAllCycleEconomics(
+        ponds: List<Pond>,
+        cycles: List<Cycle>,
+        stockings: List<Stocking>,
+        samplings: List<FishSampling>,
+        feedLogs: List<FishFeedLog>,
+        events: List<PondEvent>,
+        harvests: List<FishHarvest>
+    ): List<FishCycleEconomics> {
+        val pondById = ponds.associateBy { it.id }
+        val stocksByCycle = stockings.groupBy { it.cycleId }
+        val samplesByCycle = samplings.groupBy { it.cycleId }
+        val feedsByCycle = feedLogs.groupBy { it.cycleId }
+        val eventsByCycle = events.groupBy { it.cycleId }
+        val harvestsByCycle = harvests.groupBy { it.cycleId }
+
+        return cycles.sortedByDescending { it.startDate }.mapNotNull { cycle ->
+            val pond = pondById[cycle.pondId] ?: return@mapNotNull null
+            computeSingleCycleEconomics(
+                pond = pond,
+                cycle = cycle,
+                stockings = stocksByCycle[cycle.id].orEmpty(),
+                samplings = samplesByCycle[cycle.id].orEmpty(),
+                feedLogs = feedsByCycle[cycle.id].orEmpty(),
+                events = eventsByCycle[cycle.id].orEmpty(),
+                harvests = harvestsByCycle[cycle.id].orEmpty()
+            )
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun computeSingleCycleEconomics(
+        pond: Pond,
+        cycle: Cycle,
+        stockings: List<Stocking>,
+        samplings: List<FishSampling>,
+        feedLogs: List<FishFeedLog>,
+        events: List<PondEvent>,
+        harvests: List<FishHarvest>
+    ): FishCycleEconomics {
+        val snap = computePondSnapshot(
+            pond = pond,
+            cycle = cycle,
+            stockings = stockings,
+            samplings = samplings,
+            feedLogs = feedLogs,
+            harvests = harvests,
+            events = events,
+            latestWater = null
+        )
+        val cost = stockings.sumOf { it.costMinor } +
+            feedLogs.sumOf { it.costMinor } +
+            events.sumOf { it.costMinor ?: 0L }
+        val revenue = harvests.sumOf { it.totalAmountMinor }
+        val denomKg = if (snap.totalHarvestKg > 0.0) snap.totalHarvestKg else snap.biomassKg
+        val costPerKg = FarmFormulas.breakEvenPrice(cost.toDouble(), denomKg)?.roundToLong()
+        return FishCycleEconomics(
+            pond = pond,
+            cycle = cycle,
+            stockedCount = snap.stockedCount,
+            survivalPct = snap.survivalPct,
+            biomassKg = snap.biomassKg,
+            harvestedKg = snap.totalHarvestKg,
+            totalFeedKg = snap.totalFeedKg,
+            fcr = snap.fcr,
+            sgrPct = snap.latestSampling?.sgrPct,
+            costMinor = cost,
+            revenueMinor = revenue,
+            netProfitMinor = revenue - cost,
+            costPerKgMinor = costPerKg
+        )
+    }
+
+    fun compareLatestCycles(economics: List<FishCycleEconomics>): FishCycleComparison? {
+        if (economics.size < 2) return null
+        val ordered = economics.sortedByDescending { it.cycle.startDate }
+        val samePondPair = ordered.groupBy { it.pond.id }.values.firstOrNull { it.size >= 2 }
+        val current = samePondPair?.get(0) ?: ordered[0]
+        val previous = samePondPair?.get(1) ?: ordered[1]
+        val survDelta = if (current.survivalPct != null && previous.survivalPct != null) {
+            current.survivalPct - previous.survivalPct
+        } else {
+            null
+        }
+        val fcrDelta = if (current.fcr != null && previous.fcr != null) {
+            current.fcr - previous.fcr
+        } else {
+            null
+        }
+        val costKgDelta = if (current.costPerKgMinor != null && previous.costPerKgMinor != null) {
+            current.costPerKgMinor - previous.costPerKgMinor
+        } else {
+            null
+        }
+        return FishCycleComparison(
+            current = current,
+            previous = previous,
+            survivalDeltaPct = survDelta,
+            fcrDelta = fcrDelta,
+            costPerKgDeltaMinor = costKgDelta,
+            profitDeltaMinor = current.netProfitMinor - previous.netProfitMinor
+        )
+    }
 }

@@ -13,6 +13,8 @@ import com.farmbook.app.domain.formulas.FarmFormulas
 import com.farmbook.app.domain.formulas.FishFormulas
 import com.farmbook.app.domain.model.CategoryTotal
 import com.farmbook.app.domain.model.Cycle
+import com.farmbook.app.domain.model.FishCycleComparison
+import com.farmbook.app.domain.model.FishCycleEconomics
 import com.farmbook.app.domain.model.FishFeedLog
 import com.farmbook.app.domain.model.FishHarvest
 import com.farmbook.app.domain.model.FishSampling
@@ -57,6 +59,8 @@ data class FishHubUiState(
     val ponds: List<Pond> = emptyList(),
     val cycles: List<Cycle> = emptyList(),
     val snapshots: List<PondSnapshot> = emptyList(),
+    val cycleEconomics: List<FishCycleEconomics> = emptyList(),
+    val cycleComparison: FishCycleComparison? = null,
     val waterTests: List<WaterQuality> = emptyList(),
     val samplings: List<FishSampling> = emptyList(),
     val feedLogs: List<FishFeedLog> = emptyList(),
@@ -172,12 +176,24 @@ class FishHubViewModel @Inject constructor(
                 tempUnit = prefs.temperatureUnit
             )
         }
+        val cycleEcon = FishFormulas.computeAllCycleEconomics(
+            ponds = core.ponds,
+            cycles = core.cycles,
+            stockings = core.stockings,
+            samplings = core.samplings,
+            feedLogs = care.feedLogs,
+            events = care.pondEvents,
+            harvests = care.harvests
+        )
+        val cycleCompare = FishFormulas.compareLatestCycles(cycleEcon)
         FishHubUiState(
             isLoading = false,
             projectId = projectId,
             ponds = core.ponds,
             cycles = core.cycles,
             snapshots = snaps,
+            cycleEconomics = cycleEcon,
+            cycleComparison = cycleCompare,
             waterTests = care.waterTests,
             samplings = core.samplings,
             feedLogs = care.feedLogs,
