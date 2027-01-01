@@ -91,12 +91,21 @@ class Phase6CowJourneyTest {
         composeRule.onNodeWithTag("animal_detail_list").performScrollToNode(hasText("Weight history"))
         composeRule.onAllNodesWithText("Weight history").onFirst().assertIsDisplayed()
 
-        // Back to Cow Hub and smoke check all Cow tabs
+        // Back to Cow Hub and smoke check consolidated 5 tabs & sub-tabs
         composeRule.onNodeWithContentDescription("Navigate back").performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithText("C-201 · Rani").fetchSemanticsNodes().isNotEmpty()
         }
-        listOf("Milk", "Breeding", "Health", "Feed", "Money", "Insights").forEach { tab ->
+        listOf(
+            "Milk & Feed",
+            "Feed",
+            "Care & Vaccines",
+            "Health",
+            "Breeding",
+            "Stock",
+            "Money & Insights",
+            "Insights"
+        ).forEach { tab ->
             composeRule.onAllNodesWithText(tab).onFirst().performClick()
         }
     }

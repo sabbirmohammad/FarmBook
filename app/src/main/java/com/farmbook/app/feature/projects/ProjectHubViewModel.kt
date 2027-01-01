@@ -10,6 +10,7 @@ import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.units.AreaUnit
 import com.farmbook.app.core.common.units.WeightUnit
+import com.farmbook.app.core.designsystem.theme.ProjectModuleType
 import com.farmbook.app.core.navigation.FarmBookRoute
 import com.farmbook.app.domain.formulas.FishFormulas
 import com.farmbook.app.domain.formulas.PoultryFormulas
@@ -51,6 +52,7 @@ data class ProjectHubUiState(
     val project: Project? = null,
     val tabs: List<ProjectTab> = emptyList(),
     val selectedTabIndex: Int = 0,
+    val selectedSubTabs: Map<String, String> = emptyMap(),
     val kpis: List<HubKpiItem> = emptyList(),
     val pnl: ProjectPnL? = null
 )
@@ -70,8 +72,10 @@ class ProjectHubViewModel @Inject constructor(
     private val route = savedStateHandle.toRoute<FarmBookRoute.ProjectHub>()
     val projectId: String = route.projectId
     private val selectedTabIndex = MutableStateFlow(0)
+    private val selectedSubTabs = MutableStateFlow<Map<String, String>>(emptyMap())
     private var initialTabApplied = false
     private var latestTabs: List<ProjectTab> = emptyList()
+    private var latestProjectType: ProjectModuleType? = null
 
     private val today = LocalDate.now()
     private val monthStart = YearMonth.from(today).atDay(1)
@@ -141,8 +145,9 @@ class ProjectHubViewModel @Inject constructor(
                     financeRepository.observeProjectPnL(project.id, monthStart, today),
                     moduleMetricsFlow,
                     preferencesRepository.preferences,
-                    selectedTabIndex
-                ) { pnl, metrics, prefs, tabIdx ->
+                    selectedTabIndex,
+                    selectedSubTabs
+                ) { pnl, metrics, prefs, tabIdx, subTabs ->
                     val kpiValues = buildHubKpis(
                         kpis = module.kpis,
                         pnl = pnl,
@@ -150,18 +155,17 @@ class ProjectHubViewModel @Inject constructor(
                         metrics = metrics
                     )
                     latestTabs = module.tabs
+                    latestProjectType = project.type
                     if (!initialTabApplied) {
                         initialTabApplied = true
-                        val requestedIdx = route.initialTabKey?.let { key ->
-                            module.tabs.indexOfFirst { it.key == key }
-                        } ?: -1
-                        if (requestedIdx >= 0) selectedTabIndex.value = requestedIdx
+                        route.initialTabKey?.let { key -> applyTabTarget(project.type, module.tabs, key) }
                     }
                     ProjectHubUiState(
                         isLoading = false,
                         project = project,
                         tabs = module.tabs,
-                        selectedTabIndex = tabIdx.coerceIn(0, (module.tabs.size - 1).coerceAtLeast(0)),
+                        selectedTabIndex = selectedTabIndex.value.coerceIn(0, (module.tabs.size - 1).coerceAtLeast(0)),
+                        selectedSubTabs = selectedSubTabs.value,
                         kpis = kpiValues,
                         pnl = pnl
                     )
@@ -279,7 +283,20 @@ class ProjectHubViewModel @Inject constructor(
     }
 
     fun selectTabByKey(key: String) {
-        val idx = latestTabs.indexOfFirst { it.key == key }
+        val type = latestProjectType ?: ProjectModuleType.COW
+        applyTabTarget(type, latestTabs, key)
+    }
+
+    fun selectSubTab(parentKey: String, subKey: String) {
+        selectedSubTabs.value = selectedSubTabs.value + (parentKey to subKey)
+    }
+
+    private fun applyTabTarget(type: ProjectModuleType, tabs: List<ProjectTab>, requestedKey: String) {
+        val (parentKey, subKey) = ProjectHubTabMapping.resolveTarget(type, requestedKey)
+        val idx = tabs.indexOfFirst { it.key == parentKey }
         if (idx >= 0) selectedTabIndex.value = idx
+        if (subKey != null) {
+            selectedSubTabs.value = selectedSubTabs.value + (parentKey to subKey)
+        }
     }
 }

@@ -2,8 +2,6 @@ package com.farmbook.app.feature.reports
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,12 +9,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,16 +35,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
 import com.farmbook.app.core.common.format.DisplayCurrency
 import com.farmbook.app.core.designsystem.component.ChartPeriod
+import com.farmbook.app.core.designsystem.component.ChoiceOption
+import com.farmbook.app.core.designsystem.component.ChoiceSheet
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
 import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
+import com.farmbook.app.core.designsystem.component.FilterDropdownPill
 import com.farmbook.app.core.designsystem.component.FxRateSheet
 import com.farmbook.app.core.designsystem.component.PrimaryButton
 import com.farmbook.app.core.designsystem.component.SecondaryButton
@@ -52,6 +59,13 @@ import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.model.ReportDocument
 import com.farmbook.app.domain.model.ReportTemplate
 import kotlinx.coroutines.launch
+
+private enum class ReportFilterPicker {
+    NONE,
+    TEMPLATE,
+    PROJECT,
+    PERIOD
+}
 
 private fun templateLabelRes(template: ReportTemplate): Int = when (template) {
     ReportTemplate.PROJECT_PNL -> R.string.reports_tpl_pnl
@@ -186,51 +200,131 @@ fun ReportsRoute(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReportFiltersCard(state: ReportsUiState, viewModel: ReportsViewModel) {
-    FarmCard {
-        Text(stringResource(R.string.reports_template_label), style = FarmTheme.typography.label)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-        ) {
-            ReportTemplate.entries.forEach { tpl ->
-                FilterChip(
-                    selected = state.selectedTemplate == tpl,
-                    onClick = { viewModel.selectTemplate(tpl) },
-                    label = { Text(stringResource(templateLabelRes(tpl))) }
+    var activePicker by remember { mutableStateOf(ReportFilterPicker.NONE) }
+    val selectedProjName = state.projects.firstOrNull { it.id == state.selectedProjectId }?.name
+        ?: stringResource(R.string.missing_value_dash)
+    val templateName = stringResource(templateLabelRes(state.selectedTemplate))
+    val periodName = stringResource(state.selectedPeriod.labelRes)
+
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("report_filter_pills"),
+        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+    ) {
+        item(key = "pill_template") {
+            FilterDropdownPill(
+                label = stringResource(R.string.reports_filter_template_fmt, templateName),
+                active = true,
+                onClick = { activePicker = ReportFilterPicker.TEMPLATE },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Description,
+                        contentDescription = null,
+                        tint = FarmTheme.colors.brand,
+                        modifier = Modifier.sizeIn(maxWidth = 16.dp, maxHeight = 16.dp)
+                    )
+                }
+            )
+        }
+        if (state.projects.isNotEmpty()) {
+            item(key = "pill_project") {
+                FilterDropdownPill(
+                    label = stringResource(R.string.filter_project_fmt, selectedProjName),
+                    active = true,
+                    onClick = { activePicker = ReportFilterPicker.PROJECT },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Folder,
+                            contentDescription = null,
+                            tint = FarmTheme.colors.brand,
+                            modifier = Modifier.sizeIn(maxWidth = 16.dp, maxHeight = 16.dp)
+                        )
+                    }
                 )
             }
         }
-        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-        Text(stringResource(R.string.reports_project_label), style = FarmTheme.typography.label)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-        ) {
-            state.projects.forEach { proj ->
-                FilterChip(
-                    selected = state.selectedProjectId == proj.id,
-                    onClick = { viewModel.selectProject(proj.id) },
-                    label = { Text(proj.name) }
-                )
-            }
+        item(key = "pill_period") {
+            FilterDropdownPill(
+                label = stringResource(R.string.filter_period_fmt, periodName),
+                active = state.selectedPeriod != ChartPeriod.D30,
+                onClick = { activePicker = ReportFilterPicker.PERIOD },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.DateRange,
+                        contentDescription = null,
+                        tint = if (state.selectedPeriod != ChartPeriod.D30) {
+                            FarmTheme.colors.brand
+                        } else {
+                            FarmTheme.colors.inkMuted
+                        },
+                        modifier = Modifier.sizeIn(maxWidth = 16.dp, maxHeight = 16.dp)
+                    )
+                }
+            )
         }
-        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-        Text(stringResource(R.string.reports_period_label), style = FarmTheme.typography.label)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
-        ) {
-            ChartPeriod.entries.forEach { period ->
-                FilterChip(
-                    selected = state.selectedPeriod == period,
-                    onClick = { viewModel.selectPeriod(period) },
-                    label = { Text(stringResource(period.labelRes)) }
-                )
-            }
-        }
+    }
+
+    ReportFilterPickerHost(
+        activePicker = activePicker,
+        state = state,
+        onSelectTemplate = viewModel::selectTemplate,
+        onSelectProject = viewModel::selectProject,
+        onSelectPeriod = viewModel::selectPeriod,
+        onDismiss = { activePicker = ReportFilterPicker.NONE }
+    )
+}
+
+@Composable
+private fun ReportFilterPickerHost(
+    activePicker: ReportFilterPicker,
+    state: ReportsUiState,
+    onSelectTemplate: (ReportTemplate) -> Unit,
+    onSelectProject: (String) -> Unit,
+    onSelectPeriod: (ChartPeriod) -> Unit,
+    onDismiss: () -> Unit
+) {
+    when (activePicker) {
+        ReportFilterPicker.NONE -> Unit
+
+        ReportFilterPicker.TEMPLATE -> ChoiceSheet(
+            title = stringResource(R.string.reports_select_template_title),
+            options = ReportTemplate.entries.map { tpl ->
+                ChoiceOption(value = tpl, title = stringResource(templateLabelRes(tpl)))
+            },
+            selectedValue = state.selectedTemplate,
+            onSelect = {
+                onSelectTemplate(it)
+                onDismiss()
+            },
+            onDismiss = onDismiss
+        )
+
+        ReportFilterPicker.PROJECT -> ChoiceSheet(
+            title = stringResource(R.string.money_select_project_title),
+            options = state.projects.map { proj -> ChoiceOption(value = proj.id, title = proj.name) },
+            selectedValue = state.selectedProjectId,
+            onSelect = { id ->
+                onSelectProject(id)
+                onDismiss()
+            },
+            onDismiss = onDismiss
+        )
+
+        ReportFilterPicker.PERIOD -> ChoiceSheet(
+            title = stringResource(R.string.money_select_period_title),
+            options = ChartPeriod.entries.map { period ->
+                ChoiceOption(value = period, title = stringResource(period.labelRes))
+            },
+            selectedValue = state.selectedPeriod,
+            onSelect = {
+                onSelectPeriod(it)
+                onDismiss()
+            },
+            onDismiss = onDismiss
+        )
     }
 }
 

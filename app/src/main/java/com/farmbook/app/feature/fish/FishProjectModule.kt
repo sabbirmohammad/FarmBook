@@ -18,14 +18,10 @@ class FishProjectModule @Inject constructor() : ProjectModule {
 
     override val tabs: List<ProjectTab> = listOf(
         ProjectTab("ponds", R.string.project_tab_ponds),
-        ProjectTab("water", R.string.project_tab_water),
-        ProjectTab("growth", R.string.project_tab_growth),
-        ProjectTab("feeding", R.string.project_tab_feeding),
-        ProjectTab("events", R.string.project_tab_events),
-        ProjectTab("stock", R.string.project_tab_stock),
+        ProjectTab("daily", R.string.project_tab_fish_daily),
         ProjectTab("routines", R.string.project_tab_routines),
-        ProjectTab("money", R.string.project_tab_money),
-        ProjectTab("insights", R.string.project_tab_insights)
+        ProjectTab("stock", R.string.project_tab_stock),
+        ProjectTab("money", R.string.project_tab_money_insights)
     )
 
     override val quickActions: List<QuickAction> = listOf(

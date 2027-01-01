@@ -1270,6 +1270,15 @@
     <string name="cow_status_sheet_hint">গরুটি বর্তমানে সক্রিয়, বিক্রি, মৃত নাকি স্থানান্তরিত হয়েছে তা বেছে নিন।</string>
     <string name="cow_filter_status_fmt">অবস্থা: %1$s</string>
     <string name="cow_select_status_title">অবস্থা অনুযায়ী ফিল্টার</string>
+    <string name="project_tab_cow_daily">দুধ ও খাবার</string>
+    <string name="project_tab_poultry_daily">দৈনিক ও ডিম</string>
+    <string name="project_tab_fish_daily">পানি ও বৃদ্ধি</string>
+    <string name="project_tab_crop_daily">কাজ ও ফসল</string>
+    <string name="project_tab_money_insights">হিসাব ও বিশ্লেষণ</string>
+    <string name="reports_filter_template_fmt">রিপোর্ট: %1$s</string>
+    <string name="reports_select_template_title">রিপোর্টের ধরন বাছাই</string>
+    <string name="labour_filter_date_fmt">তারিখ: %1$s</string>
+    <string name="labour_select_date_title">হাজিরার তারিখ বাছাই</string>
     <plurals name="plural_tasks_due_today">
         <item quantity="one">আজ %1$sটি খামারের কাজ বাকি</item>
         <item quantity="other">আজ %1$sটি খামারের কাজ বাকি</item>

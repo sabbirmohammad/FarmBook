@@ -75,8 +75,11 @@ class Phase9CropJourneyTest {
             composeRule.onAllNodesWithText("Germination").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Activities tab: Irrigation + Fertilizer
-        composeRule.onNodeWithText("Activities").performClick()
+        // Work & Harvest tab: Activities (default sub-tab) -> Irrigation + Fertilizer
+        composeRule.onNodeWithText("Work & Harvest").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Log activity").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onAllNodesWithText("Log activity").onFirst().performClick()
         composeRule.onAllNodesWithText("Product / method").onLast().performTextInput("Pump irrigation")
         composeRule.onAllNodesWithText("Cost").onLast().performTextInput("30")
@@ -98,8 +101,8 @@ class Phase9CropJourneyTest {
             composeRule.onAllNodesWithText("N 23.0 kg · P 0.0 kg · K 0.0 kg").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Harvest tab -> verify B:C ratio result card (cost 40+30+30=100, revenue=1000*0.45=450 -> B:C 4.50)
-        composeRule.onNodeWithText("Harvest").performScrollTo().performClick()
+        // Harvest sub-pill -> verify B:C ratio result card (cost 40+30+30=100, revenue=1000*0.45=450 -> B:C 4.50)
+        composeRule.onAllNodesWithText("Harvest").onFirst().performClick()
         composeRule.onAllNodesWithText("Record harvest").onFirst().performClick()
         composeRule.onAllNodesWithText("Harvest weight (kg)").onLast().performTextInput("1000")
         composeRule.onAllNodesWithText("Sold qty (kg)").onLast().performTextInput("1000")

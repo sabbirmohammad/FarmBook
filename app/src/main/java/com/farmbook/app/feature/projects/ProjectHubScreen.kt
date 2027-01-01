@@ -165,6 +165,7 @@ private enum class CowHubSheet {
 data class HubNavCallbacks(
     val onBackClick: () -> Unit,
     val onTabSelected: (Int) -> Unit,
+    val onSubTabSelected: (String, String) -> Unit = { _, _ -> },
     val onQuickAddClick: () -> Unit,
     val onAnimalClick: (String) -> Unit,
     val onBatchClick: (String) -> Unit,
@@ -242,6 +243,7 @@ fun ProjectHubRoute(
         HubNavCallbacks(
             onBackClick = onBackClick,
             onTabSelected = viewModel::selectTab,
+            onSubTabSelected = viewModel::selectSubTab,
             onQuickAddClick = { onQuickAddForProject(viewModel.projectId) },
             onAnimalClick = { animalId -> onAnimalClick(viewModel.projectId, animalId) },
             onBatchClick = { batchId -> onBatchClick(viewModel.projectId, batchId) },
@@ -465,6 +467,25 @@ private fun ProjectHubScaffold(
         onOpenRoutines = callbacks.onOpenRoutines
     )
 
+    val fishWaterAlertCount = remember(fishState.snapshots) {
+        fishState.snapshots.count { it.hasWaterAlert }
+    }
+    val tabBadges = remember(
+        project.type,
+        cowState.overdueWeighingCount,
+        fishWaterAlertCount,
+        extraStates.routines.dueCount,
+        extraStates.stock.balances
+    ) {
+        computeHubTabBadges(
+            type = project.type,
+            cowOverdueCount = cowState.overdueWeighingCount,
+            fishWaterAlertCount = fishWaterAlertCount,
+            dueRoutinesCount = extraStates.routines.dueCount,
+            lowStockCount = extraStates.stock.balances.count { it.isLowStock }
+        )
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = FarmTheme.colors.bg,
@@ -485,6 +506,8 @@ private fun ProjectHubScaffold(
                 kpis = state.kpis,
                 tabs = state.tabs,
                 selectedTabIndex = state.selectedTabIndex,
+                tabBadges = tabBadges,
+                cfg = cfg,
                 accent = accent,
                 collapsed = collapsed,
                 onBackClick = callbacks.onBackClick,
@@ -549,6 +572,8 @@ private fun ProjectHubScaffold(
             renderHubTabItems(
                 project = project,
                 activeTab = activeTab,
+                selectedSubTabs = state.selectedSubTabs,
+                onSelectSubTab = callbacks.onSubTabSelected,
                 states = extraStates,
                 actions = HubModuleActions(
                     cowActions,
@@ -560,7 +585,8 @@ private fun ProjectHubScaffold(
                 ),
                 milkPeriod = milkPeriod,
                 waterMetric = waterMetric,
-                cfg = cfg
+                cfg = cfg,
+                accentColor = accent.accentStrong
             )
         }
     }
@@ -715,14 +741,36 @@ private data class HubModuleActions(
 private fun androidx.compose.foundation.lazy.LazyListScope.renderHubTabItems(
     project: Project,
     activeTab: ProjectTab?,
+    selectedSubTabs: Map<String, String>,
+    onSelectSubTab: (String, String) -> Unit,
     states: HubModuleStates,
     actions: HubModuleActions,
     milkPeriod: ChartPeriod,
     waterMetric: WaterMetric,
-    cfg: FormatConfig
+    cfg: FormatConfig,
+    accentColor: androidx.compose.ui.graphics.Color
 ) {
     if (activeTab == null) return
-    when (activeTab.key) {
+    val subTabs = ProjectHubTabMapping.subTabsFor(project.type, activeTab.key)
+    val resolvedKey = if (subTabs.isEmpty()) {
+        activeTab.key
+    } else {
+        selectedSubTabs[activeTab.key]?.takeIf { sel -> subTabs.any { it.key == sel } }
+            ?: subTabs.first().key
+    }
+
+    if (subTabs.size > 1) {
+        item(key = "hub_subtabs_${activeTab.key}") {
+            HubSubTabPillBar(
+                subTabs = subTabs,
+                selectedKey = resolvedKey,
+                accentColor = accentColor,
+                onSelectSubTab = { subKey -> onSelectSubTab(activeTab.key, subKey) }
+            )
+        }
+    }
+
+    when (resolvedKey) {
         "stock" -> {
             projectStockTabItems(state = states.stock, cfg = cfg, actions = actions.stock)
             return
@@ -735,27 +783,27 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHubTabItems(
     }
     when (project.type) {
         ProjectModuleType.COW -> cowHubTabItems(
-            tabKey = activeTab.key,
+            tabKey = resolvedKey,
             state = states.cow,
             milkPeriod = milkPeriod,
             actions = actions.cow
         )
 
         ProjectModuleType.POULTRY -> poultryHubTabItems(
-            tabKey = activeTab.key,
+            tabKey = resolvedKey,
             state = states.poultry,
             actions = actions.poultry
         )
 
         ProjectModuleType.FISH -> fishHubTabItems(
-            tabKey = activeTab.key,
+            tabKey = resolvedKey,
             state = states.fish,
             selectedWaterMetric = waterMetric,
             actions = actions.fish
         )
 
         ProjectModuleType.CROP -> cropHubTabItems(
-            tabKey = activeTab.key,
+            tabKey = resolvedKey,
             state = states.crop,
             actions = actions.crop
         )
@@ -1233,6 +1281,8 @@ private fun ProjectHubTopBar(
     kpis: List<HubKpiItem>,
     tabs: List<ProjectTab>,
     selectedTabIndex: Int,
+    tabBadges: Map<String, HubTabBadge>,
+    cfg: FormatConfig,
     accent: ProjectAccent,
     collapsed: Boolean,
     onBackClick: () -> Unit,
@@ -1290,21 +1340,45 @@ private fun ProjectHubTopBar(
                 }
             ) {
                 tabs.forEachIndexed { index, tab ->
+                    val isSelected = index == selectedTabIndex
+                    val badge = tabBadges[tab.key]?.takeIf { it.count > 0 }
                     Tab(
-                        selected = index == selectedTabIndex,
+                        selected = isSelected,
                         onClick = { onTabSelected(index) },
                         text = {
-                            Text(
-                                text = stringResource(tab.labelRes),
-                                style = FarmTheme.typography.label,
-                                color = if (index ==
-                                    selectedTabIndex
-                                ) {
-                                    accent.accentStrong
-                                } else {
-                                    FarmTheme.colors.inkMuted
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(tab.labelRes),
+                                    style = FarmTheme.typography.label,
+                                    color = if (isSelected) accent.accentStrong else FarmTheme.colors.inkMuted
+                                )
+                                if (badge != null) {
+                                    val badgeBg = if (badge.isCritical) {
+                                        FarmTheme.colors.lossSoft
+                                    } else {
+                                        FarmTheme.colors.warnSoft
+                                    }
+                                    val badgeFg = if (badge.isCritical) {
+                                        FarmTheme.colors.loss
+                                    } else {
+                                        FarmTheme.colors.warn
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .background(badgeBg, shape = FarmTheme.shapes.pill)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = AppFormatter.formatNumber(badge.count, 0, cfg),
+                                            style = FarmTheme.typography.caption,
+                                            color = badgeFg
+                                        )
+                                    }
                                 }
-                            )
+                            }
                         }
                     )
                 }

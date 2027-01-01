@@ -11,14 +11,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -38,11 +44,14 @@ import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.common.format.DateStyle
 import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.format.filterDecimalInput
+import com.farmbook.app.core.designsystem.component.ChoiceOption
+import com.farmbook.app.core.designsystem.component.ChoiceSheet
 import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.FarmSheet
 import com.farmbook.app.core.designsystem.component.FarmSheetDetent
 import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
+import com.farmbook.app.core.designsystem.component.FilterDropdownPill
 import com.farmbook.app.core.designsystem.component.KpiTile
 import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.component.SecondaryButton
@@ -94,6 +103,8 @@ fun LabourTabContent(
 ) {
     var showAddWorker by remember { mutableStateOf(false) }
     var payTarget by remember { mutableStateOf<WorkerSummary?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showProjectPicker by remember { mutableStateOf(false) }
 
     val today = LocalDate.now()
     val daysWindow = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
@@ -129,38 +140,49 @@ fun LabourTabContent(
             }
         } else {
             item(key = "attendance_calendar") {
-                FarmCard {
-                    Text(
-                        stringResource(R.string.labour_attendance_title),
-                        style = FarmTheme.typography.sectionTitle,
-                        color = FarmTheme.colors.ink
-                    )
-                    Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)
-                    ) {
-                        daysWindow.forEach { d ->
-                            FilterChip(
-                                selected = d == state.selectedDate,
-                                onClick = { onSelectDate(d) },
-                                label = { Text(AppFormatter.formatDate(d, cfg, DateStyle.SHORT)) }
-                            )
-                        }
-                    }
-                    if (state.projects.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-                            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)
-                        ) {
-                            state.projects.forEach { proj ->
-                                FilterChip(
-                                    selected = proj.id == state.selectedProjectId,
-                                    onClick = { onSelectProject(proj.id) },
-                                    label = { Text(proj.name) }
+                val projName = state.projects.firstOrNull { it.id == state.selectedProjectId }?.name
+                    ?: stringResource(R.string.missing_value_dash)
+                val dateLabel = AppFormatter.formatDate(state.selectedDate, cfg, DateStyle.MEDIUM)
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("labour_filter_pills"),
+                    horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+                ) {
+                    item(key = "pill_labour_date") {
+                        FilterDropdownPill(
+                            label = stringResource(R.string.labour_filter_date_fmt, dateLabel),
+                            active = state.selectedDate != today,
+                            onClick = { showDatePicker = true },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.DateRange,
+                                    contentDescription = null,
+                                    tint = if (state.selectedDate != today) {
+                                        FarmTheme.colors.brand
+                                    } else {
+                                        FarmTheme.colors.inkMuted
+                                    },
+                                    modifier = Modifier.sizeIn(maxWidth = 16.dp, maxHeight = 16.dp)
                                 )
                             }
+                        )
+                    }
+                    if (state.projects.isNotEmpty()) {
+                        item(key = "pill_labour_project") {
+                            FilterDropdownPill(
+                                label = stringResource(R.string.filter_project_fmt, projName),
+                                active = true,
+                                onClick = { showProjectPicker = true },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Folder,
+                                        contentDescription = null,
+                                        tint = FarmTheme.colors.brand,
+                                        modifier = Modifier.sizeIn(maxWidth = 16.dp, maxHeight = 16.dp)
+                                    )
+                                }
+                            )
                         }
                     }
                 }
@@ -206,6 +228,34 @@ fun LabourTabContent(
                 onPayWorker(summary.worker, amount, type, note)
                 payTarget = null
             }
+        )
+    }
+
+    if (showDatePicker) {
+        ChoiceSheet(
+            title = stringResource(R.string.labour_select_date_title),
+            options = daysWindow.reversed().map { d ->
+                ChoiceOption(value = d, title = AppFormatter.formatDate(d, cfg, DateStyle.MEDIUM))
+            },
+            selectedValue = state.selectedDate,
+            onSelect = { picked ->
+                onSelectDate(picked)
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false }
+        )
+    }
+
+    if (showProjectPicker) {
+        ChoiceSheet(
+            title = stringResource(R.string.money_select_project_title),
+            options = state.projects.map { proj -> ChoiceOption(value = proj.id, title = proj.name) },
+            selectedValue = state.selectedProjectId,
+            onSelect = { id ->
+                onSelectProject(id)
+                showProjectPicker = false
+            },
+            onDismiss = { showProjectPicker = false }
         )
     }
 }

@@ -91,8 +91,12 @@ class ProjectScopedHubAndMigrationTest {
         }
         composeRule.onAllNodesWithText("Add routine").onFirst().assertIsDisplayed()
 
-        // Project-scoped Insights tab contains Cow target weight editor
-        composeRule.onNodeWithText("Insights").performScrollTo().performClick()
+        // Project-scoped Insights sub-tab inside Money & Insights contains Cow target weight editor
+        composeRule.onNodeWithText("Money & Insights").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Insights").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Insights").onFirst().performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithText("Herd age & breed target weights").fetchSemanticsNodes().isNotEmpty()
         }
@@ -164,8 +168,12 @@ class ProjectScopedHubAndMigrationTest {
         dismissStockSnackbarIfVisible()
         composeRule.onNodeWithText("Unsold stock value").performScrollTo().assertIsDisplayed()
 
-        // Consume part of Alfalfa Bale via Cow Feed tab and check est. stock cost preview
-        composeRule.onNodeWithText("Feed").performScrollTo().performClick()
+        // Consume part of Alfalfa Bale via Cow Milk & Feed -> Feed sub-tab and check est. stock cost preview
+        composeRule.onNodeWithText("Milk & Feed").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Feed").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Feed").onFirst().performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithText("Log feed").fetchSemanticsNodes().isNotEmpty()
         }
@@ -204,5 +212,43 @@ class ProjectScopedHubAndMigrationTest {
         }
         composeRule.onNodeWithText("Unsold stock on hand").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Adjusted profit (incl. stock)").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun reportsAndLabourCompactFilterPillsOpenChoiceSheets() {
+        ensureOnboardedEnglish()
+
+        // Labour compact filter pills open date/project ChoiceSheets
+        composeRule.onAllNodesWithText("Money").onFirst().performClick()
+        composeRule.onAllNodesWithText("Labour").onFirst().performClick()
+        dismissUpdatePromptIfVisible()
+        if (composeRule.onAllNodes(hasText("Date:", substring = true)).fetchSemanticsNodes().isEmpty()) {
+            composeRule.onAllNodesWithText("Add worker").onFirst().performClick()
+            composeRule.onAllNodesWithText("Worker name").onLast().performTextInput("Jamal")
+            composeRule.onAllNodesWithText("Rate").onLast().performTextInput("500")
+            composeRule.onAllNodesWithText("Save entry").onLast().performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodes(hasText("Date:", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodes(hasText("Date:", substring = true)).onFirst().performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Select attendance date").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Select attendance date").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Close").performClick()
+
+        // Reports compact filter pills open report template ChoiceSheet
+        composeRule.onAllNodesWithText("More").onFirst().performClick()
+        dismissUpdatePromptIfVisible()
+        composeRule.onNodeWithText("Reports (PDF & Excel)").performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodes(hasText("Report:", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodes(hasText("Report:", substring = true)).onFirst().performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Select report type").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Select report type").assertIsDisplayed()
     }
 }

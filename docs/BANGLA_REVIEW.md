@@ -1,7 +1,7 @@
 # FarmBook Bangla String Review (`BANGLA_REVIEW.md`)
 
 Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/values-bn/strings.xml`.
-- Total `<string>` keys reviewed: **1270** (English: **1270**, Bangla: **1270**)
+- Total `<string>` keys reviewed: **1279** (English: **1279**, Bangla: **1279**)
 - Total `<plurals>` keys reviewed: **5** (English: **5**, Bangla: **5**)
 - Format placeholder mismatches: **0**
 
@@ -1332,6 +1332,20 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `cow_status_sheet_hint` | Update whether this animal is active, sold, dead, or transferred. | গরুটি বর্তমানে সক্রিয়, বিক্রি, মৃত নাকি স্থানান্তরিত হয়েছে তা বেছে নিন। |
 | `cow_filter_status_fmt` | Status: %1$s | অবস্থা: %1$s |
 | `cow_select_status_title` | Filter by status | অবস্থা অনুযায়ী ফিল্টার |
+
+## 13g. Simplified 5-Tab Hubs & Compact Filter Bars (9)
+
+| Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
+|---|---|---|
+| `project_tab_cow_daily` | Milk &amp; Feed | দুধ ও খাবার |
+| `project_tab_poultry_daily` | Daily &amp; Eggs | দৈনিক ও ডিম |
+| `project_tab_fish_daily` | Water &amp; Growth | পানি ও বৃদ্ধি |
+| `project_tab_crop_daily` | Work &amp; Harvest | কাজ ও ফসল |
+| `project_tab_money_insights` | Money &amp; Insights | হিসাব ও বিশ্লেষণ |
+| `reports_filter_template_fmt` | Report: %1$s | রিপোর্ট: %1$s |
+| `reports_select_template_title` | Select report type | রিপোর্টের ধরন বাছাই |
+| `labour_filter_date_fmt` | Date: %1$s | তারিখ: %1$s |
+| `labour_select_date_title` | Select attendance date | হাজিরার তারিখ বাছাই |
 
 ## 14. Common Actions, Units & Validation (34)
 

@@ -18,14 +18,10 @@ class CropProjectModule @Inject constructor() : ProjectModule {
 
     override val tabs: List<ProjectTab> = listOf(
         ProjectTab("plots", R.string.project_tab_plots),
-        ProjectTab("activities", R.string.project_tab_activities),
-        ProjectTab("scouting", R.string.project_tab_scouting),
-        ProjectTab("weather_soil", R.string.project_tab_weather_soil),
-        ProjectTab("harvest", R.string.project_tab_harvest),
-        ProjectTab("stock", R.string.project_tab_stock),
+        ProjectTab("daily", R.string.project_tab_crop_daily),
         ProjectTab("routines", R.string.project_tab_routines),
-        ProjectTab("money", R.string.project_tab_money),
-        ProjectTab("insights", R.string.project_tab_insights)
+        ProjectTab("stock", R.string.project_tab_stock),
+        ProjectTab("money", R.string.project_tab_money_insights)
     )
 
     override val quickActions: List<QuickAction> = listOf(

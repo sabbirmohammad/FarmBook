@@ -1270,6 +1270,15 @@
     <string name="cow_status_sheet_hint">Update whether this animal is active, sold, dead, or transferred.</string>
     <string name="cow_filter_status_fmt">Status: %1$s</string>
     <string name="cow_select_status_title">Filter by status</string>
+    <string name="project_tab_cow_daily">Milk &amp; Feed</string>
+    <string name="project_tab_poultry_daily">Daily &amp; Eggs</string>
+    <string name="project_tab_fish_daily">Water &amp; Growth</string>
+    <string name="project_tab_crop_daily">Work &amp; Harvest</string>
+    <string name="project_tab_money_insights">Money &amp; Insights</string>
+    <string name="reports_filter_template_fmt">Report: %1$s</string>
+    <string name="reports_select_template_title">Select report type</string>
+    <string name="labour_filter_date_fmt">Date: %1$s</string>
+    <string name="labour_select_date_title">Select attendance date</string>
     <plurals name="plural_tasks_due_today">
         <item quantity="one">%1$s farm task due today</item>
         <item quantity="other">%1$s farm tasks due today</item>
