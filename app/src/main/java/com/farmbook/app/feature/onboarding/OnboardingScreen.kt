@@ -532,6 +532,11 @@ private fun StarterStep(
     onLoadDemo: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val subtitleRes = if (BuildConfig.DEBUG) {
+        R.string.onboarding_starter_subtitle
+    } else {
+        R.string.onboarding_starter_subtitle_release
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -539,7 +544,7 @@ private fun StarterStep(
     ) {
         CollapsingAccentTopBar(
             title = stringResource(R.string.onboarding_starter_title),
-            subtitle = stringResource(R.string.onboarding_starter_subtitle),
+            subtitle = stringResource(subtitleRes),
             onBackClick = onBack
         )
 
@@ -556,14 +561,14 @@ private fun StarterStep(
                 loading = isSaving,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
-            SecondaryButton(
-                text = stringResource(R.string.onboarding_skip_starter),
-                onClick = onFinish,
-                enabled = !isSaving,
-                modifier = Modifier.fillMaxWidth()
-            )
             if (BuildConfig.DEBUG) {
+                Spacer(modifier = Modifier.height(FarmTheme.spacing.sm))
+                SecondaryButton(
+                    text = stringResource(R.string.onboarding_skip_starter),
+                    onClick = onFinish,
+                    enabled = !isSaving,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(modifier = Modifier.height(FarmTheme.spacing.md))
                 SecondaryButton(
                     text = stringResource(R.string.onboarding_load_demo),

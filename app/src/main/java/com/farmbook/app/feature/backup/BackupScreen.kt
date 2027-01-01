@@ -4,6 +4,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -113,46 +115,58 @@ fun BackupRoute(onBackClick: () -> Unit, modifier: Modifier = Modifier, viewMode
             )
         }
     ) { innerPadding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(FarmTheme.colors.bg)
-                .padding(innerPadding),
-            contentPadding = PaddingValues(FarmTheme.spacing.screenPadding),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
+                .padding(innerPadding)
         ) {
             state.errorReason?.let { reason ->
-                item(key = "backup_error") { BackupErrorBanner(reason = reason, onDismiss = viewModel::clearError) }
-            }
-            item(key = "drive_account_card") {
-                DriveAccountSection(state = state, viewModel = viewModel, passphrase = passphrase)
-            }
-            item(key = "backup_settings_card") {
-                BackupSettingsCard(
-                    state = state,
-                    passphrase = passphrase,
-                    onPassphraseChange = { passphrase = it },
-                    viewModel = viewModel
-                )
-            }
-            item(key = "device_backup_card") {
-                DeviceFileBackupCard(
-                    onExportClick = {
-                        createFileLauncher.launch("farmbook_backup_${System.currentTimeMillis()}.farmbook")
-                    },
-                    onImportClick = { openFileLauncher.launch(arrayOf("*/*")) }
-                )
-            }
-            if (state.cloudBackups.isNotEmpty()) {
-                item(key = "cloud_backups_title") {
-                    Text(stringResource(R.string.backup_list_title), style = FarmTheme.typography.sectionTitle)
-                }
-                items(state.cloudBackups, key = { "cb_${it.id}" }) { item ->
-                    CloudBackupRow(
-                        info = item,
-                        onRestore = { viewModel.prepareRestoreFromCloud(item.id, passphrase.ifBlank { null }) },
-                        onDelete = { deleteCandidate = item }
+                Box(
+                    modifier = Modifier.padding(
+                        start = FarmTheme.spacing.screenPadding,
+                        end = FarmTheme.spacing.screenPadding,
+                        top = FarmTheme.spacing.sm
                     )
+                ) {
+                    BackupErrorBanner(reason = reason, onDismiss = viewModel::clearError)
+                }
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(FarmTheme.spacing.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
+            ) {
+                item(key = "drive_account_card") {
+                    DriveAccountSection(state = state, viewModel = viewModel, passphrase = passphrase)
+                }
+                item(key = "backup_settings_card") {
+                    BackupSettingsCard(
+                        state = state,
+                        passphrase = passphrase,
+                        onPassphraseChange = { passphrase = it },
+                        viewModel = viewModel
+                    )
+                }
+                item(key = "device_backup_card") {
+                    DeviceFileBackupCard(
+                        onExportClick = {
+                            createFileLauncher.launch("farmbook_backup_${System.currentTimeMillis()}.farmbook")
+                        },
+                        onImportClick = { openFileLauncher.launch(arrayOf("*/*")) }
+                    )
+                }
+                if (state.cloudBackups.isNotEmpty()) {
+                    item(key = "cloud_backups_title") {
+                        Text(stringResource(R.string.backup_list_title), style = FarmTheme.typography.sectionTitle)
+                    }
+                    items(state.cloudBackups, key = { "cb_${it.id}" }) { item ->
+                        CloudBackupRow(
+                            info = item,
+                            onRestore = { viewModel.prepareRestoreFromCloud(item.id, passphrase.ifBlank { null }) },
+                            onDelete = { deleteCandidate = item }
+                        )
+                    }
                 }
             }
         }
@@ -334,16 +348,16 @@ private fun DeviceFileBackupCard(onExportClick: () -> Unit, onImportClick: () ->
     FarmCard {
         Text(stringResource(R.string.backup_device_section), style = FarmTheme.typography.sectionTitle)
         Spacer(modifier = Modifier.height(FarmTheme.spacing.xs))
-        Row(horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)) {
             PrimaryButton(
                 text = stringResource(R.string.backup_export_file),
                 onClick = onExportClick,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             )
             SecondaryButton(
                 text = stringResource(R.string.backup_import_file),
                 onClick = onImportClick,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

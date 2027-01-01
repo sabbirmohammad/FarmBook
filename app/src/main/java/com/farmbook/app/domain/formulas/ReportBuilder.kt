@@ -33,7 +33,11 @@ object ReportBuilder {
         periodLabel: String,
         entries: List<LedgerEntry>,
         formatConfig: FormatConfig = FormatConfig(),
-        labels: ReportLabels = ReportLabels()
+        labels: ReportLabels = ReportLabels(),
+        stockOnHandValueMinor: Long = 0L,
+        unpaidWagesMinor: Long = 0L,
+        receivablesMinor: Long = 0L,
+        payablesMinor: Long = 0L
     ): ReportDocument {
         val income = entries.filter { it.kind == LedgerKind.INCOME }.sumOf { it.amountMinor }
         val expense = entries.filter { it.kind == LedgerKind.EXPENSE }.sumOf { it.amountMinor }
@@ -49,18 +53,37 @@ object ReportBuilder {
                 AppFormatter.formatMoney(e.amountMinor, formatConfig)
             )
         }
+        val summaryLines = buildList {
+            add(labels.sumIncome(AppFormatter.formatMoney(income, formatConfig)))
+            add(labels.sumExpense(AppFormatter.formatMoney(expense, formatConfig)))
+            add(labels.sumLabour(AppFormatter.formatMoney(labour, formatConfig)))
+            add(labels.sumNetProfit(AppFormatter.formatMoney(net, formatConfig)))
+            if (stockOnHandValueMinor > 0L || unpaidWagesMinor > 0L) {
+                if (stockOnHandValueMinor > 0L) {
+                    add(labels.sumStockValue(AppFormatter.formatMoney(stockOnHandValueMinor, formatConfig)))
+                }
+                if (unpaidWagesMinor > 0L) {
+                    add(labels.sumUnpaidWages(AppFormatter.formatMoney(unpaidWagesMinor, formatConfig)))
+                }
+                val adjusted = net + stockOnHandValueMinor - unpaidWagesMinor
+                add(labels.sumTrueAdjustedProfit(AppFormatter.formatMoney(adjusted, formatConfig)))
+            }
+            if (receivablesMinor > 0L || payablesMinor > 0L) {
+                add(
+                    labels.sumDues(
+                        AppFormatter.formatMoney(receivablesMinor, formatConfig),
+                        AppFormatter.formatMoney(payablesMinor, formatConfig)
+                    )
+                )
+            }
+        }
         return ReportDocument(
             template = ReportTemplate.PROJECT_PNL,
             title = labels.titlePnlTemplate(projectName),
             subtitle = periodLabel,
             headers = labels.pnlHeaders,
             rows = rows,
-            summaryLines = listOf(
-                labels.sumIncome(AppFormatter.formatMoney(income, formatConfig)),
-                labels.sumExpense(AppFormatter.formatMoney(expense, formatConfig)),
-                labels.sumLabour(AppFormatter.formatMoney(labour, formatConfig)),
-                labels.sumNetProfit(AppFormatter.formatMoney(net, formatConfig))
-            ),
+            summaryLines = summaryLines,
             fxRateNote = labels.fxRateNote
         )
     }

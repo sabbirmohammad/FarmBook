@@ -155,25 +155,31 @@ class FarmbookArchiveManager @Inject constructor(
         withContext(Dispatchers.IO) {
             val workDir = Files.createTempDirectory("fb_restore_").toFile()
             val rollbackFile = File(context.cacheDir, "farmbook.db.rollback")
+            var swappedDb = false
             try {
                 val preview = extractAndValidate(archiveFile, passphrase, workDir)
                 checkpointWal()
                 context.getDatabasePath(FarmBookDatabase.DB_NAME).copyTo(rollbackFile, overwrite = true)
+                swappedDb = true
                 swapTablesAtomically(preview.dbFile)
                 copyRestoredMedia(preview.mediaDir)
                 applyRestoredSettingsSnapshot(preview.manifest.settings)
                 database.invalidationTracker.refreshVersionsAsync()
-                rollbackFile.delete()
                 Result.success(preview.manifest)
             } catch (e: BackupException) {
+                if (swappedDb) restoreRollback(rollbackFile)
                 Result.failure(e)
             } catch (e: IOException) {
+                if (swappedDb) restoreRollback(rollbackFile)
                 Result.failure(BackupException(BackupFailureReason.DAMAGED_FILE, e.message ?: "Restore failed", e))
             } catch (e: SerializationException) {
+                if (swappedDb) restoreRollback(rollbackFile)
                 Result.failure(BackupException(BackupFailureReason.DAMAGED_FILE, e.message ?: "Invalid manifest", e))
             } catch (e: SQLiteException) {
+                if (swappedDb) restoreRollback(rollbackFile)
                 Result.failure(BackupException(BackupFailureReason.DAMAGED_FILE, e.message ?: "Restore DB error", e))
             } finally {
+                rollbackFile.delete()
                 workDir.deleteRecursively()
             }
         }
@@ -189,8 +195,28 @@ class FarmbookArchiveManager @Inject constructor(
             throw BackupException(BackupFailureReason.DAMAGED_FILE, "Missing manifest or database in archive")
         }
         val manifest = verifyManifestAndSchema(manifestFile, dbFile)
+        val mediaDir = File(extractDir, "media")
+        verifyMediaHashes(manifest, mediaDir)
         validateAndMigrateTempDb(dbFile)
-        return RestorePreview(manifest = manifest, dbFile = dbFile, mediaDir = File(extractDir, "media"))
+        return RestorePreview(manifest = manifest, dbFile = dbFile, mediaDir = mediaDir)
+    }
+
+    private fun verifyMediaHashes(manifest: BackupManifest, mediaDir: File) {
+        manifest.mediaHashes.forEach { (relPath, expectedSha) ->
+            val mediaFile = File(mediaDir, relPath)
+            if (!mediaFile.exists() || !FarmbookCrypto.sha256Hex(mediaFile).equals(expectedSha, ignoreCase = true)) {
+                throw BackupException(BackupFailureReason.DAMAGED_FILE, "Media checksum mismatch for $relPath")
+            }
+        }
+    }
+
+    private fun restoreRollback(rollbackFile: File) {
+        if (!rollbackFile.exists()) return
+        runCatching {
+            checkpointWal()
+            swapTablesAtomically(rollbackFile)
+            database.invalidationTracker.refreshVersionsAsync()
+        }
     }
 
     private fun decryptIfNeeded(archiveFile: File, passphrase: String?, workDir: File): File {
@@ -460,32 +486,32 @@ class FarmbookArchiveManager @Inject constructor(
         }
     }
 
-    private fun unzipSafely(zipFile: File, targetDir: File) {
-        val canonicalRoot = targetDir.canonicalPath
-        ZipInputStream(zipFile.inputStream()).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                extractSingleZipEntry(zis, entry, targetDir, canonicalRoot)
-                zis.closeEntry()
-                entry = zis.nextEntry
-            }
-        }
-    }
-
-    private fun extractSingleZipEntry(zis: ZipInputStream, entry: ZipEntry, targetDir: File, canonicalRoot: String) {
-        val out = File(targetDir, entry.name)
-        if (!out.canonicalPath.startsWith(canonicalRoot)) {
-            throw BackupException(BackupFailureReason.DAMAGED_FILE, "Invalid archive path")
-        }
-        if (entry.isDirectory) {
-            out.mkdirs()
-            return
-        }
-        out.parentFile?.mkdirs()
-        FileOutputStream(out).use { fos -> zis.copyTo(fos) }
-    }
-
     private companion object {
         const val MAX_IMAGE_EDGE_PX = 1600
     }
+}
+
+private fun unzipSafely(zipFile: File, targetDir: File) {
+    val canonicalRoot = targetDir.canonicalPath
+    ZipInputStream(zipFile.inputStream()).use { zis ->
+        var entry = zis.nextEntry
+        while (entry != null) {
+            extractSingleZipEntry(zis, entry, targetDir, canonicalRoot)
+            zis.closeEntry()
+            entry = zis.nextEntry
+        }
+    }
+}
+
+private fun extractSingleZipEntry(zis: ZipInputStream, entry: ZipEntry, targetDir: File, canonicalRoot: String) {
+    val out = File(targetDir, entry.name)
+    if (!out.canonicalPath.startsWith(canonicalRoot)) {
+        throw BackupException(BackupFailureReason.DAMAGED_FILE, "Invalid archive path")
+    }
+    if (entry.isDirectory) {
+        out.mkdirs()
+        return
+    }
+    out.parentFile?.mkdirs()
+    FileOutputStream(out).use { fos -> zis.copyTo(fos) }
 }

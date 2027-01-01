@@ -35,9 +35,9 @@ class FishProjectModule @Inject constructor() : ProjectModule {
     )
 
     override val kpis: List<KpiDefinition> = listOf(
-        KpiDefinition("ponds", R.string.unit_pond),
-        KpiDefinition("biomass", R.string.project_tab_growth),
-        KpiDefinition("survival", R.string.project_tab_ponds),
+        KpiDefinition("ponds", R.string.project_tab_ponds),
+        KpiDefinition("biomass", R.string.kpi_biomass),
+        KpiDefinition("survival", R.string.kpi_survival),
         KpiDefinition("profit", R.string.today_net_profit_label)
     )
 

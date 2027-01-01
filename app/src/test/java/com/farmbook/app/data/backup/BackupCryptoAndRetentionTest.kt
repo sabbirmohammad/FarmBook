@@ -7,7 +7,10 @@ import java.io.File
 import java.nio.file.Files
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -35,6 +38,46 @@ class BackupCryptoAndRetentionTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `streaming encryption handles large payloads and rejects truncated ciphertext without leaving output`() {
+        val dir = Files.createTempDirectory("fb_stream_test").toFile()
+        try {
+            val bytes = ByteArray(160 * 1024) { idx -> (idx * 31 % 251).toByte() }
+            val plain = File(dir, "large.bin").apply { writeBytes(bytes) }
+            val enc = File(dir, "large.farmbook")
+            val dec = File(dir, "large_dec.bin")
+
+            FarmbookCrypto.encryptFile(plain, enc, "large-secret")
+            FarmbookCrypto.decryptFile(enc, dec, "large-secret")
+            assertArrayEquals(bytes, dec.readBytes())
+
+            val truncated = File(dir, "trunc.farmbook").apply {
+                val full = enc.readBytes()
+                writeBytes(full.copyOf((full.size / 2).coerceAtLeast(16)))
+            }
+            val partialOut = File(dir, "should_not_exist.bin")
+            assertThrows(BackupException::class.java) {
+                FarmbookCrypto.decryptFile(truncated, partialOut, "large-secret")
+            }
+            assertFalse(partialOut.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `pin hashing uses per-call salted PBKDF2 and verifies legacy v1 pins`() {
+        val h1 = FarmbookCrypto.hashPin("2468")
+        val h2 = FarmbookCrypto.hashPin("2468")
+        assertTrue(h1.startsWith("v2:"))
+        assertNotEquals(h1, h2)
+        assertTrue(FarmbookCrypto.verifyPin("2468", h1))
+        assertFalse(FarmbookCrypto.verifyPin("1357", h1))
+        val legacyHash = FarmbookCrypto.sha256Hex("farmbook_pin_v1:2468".toByteArray(Charsets.UTF_8))
+        assertTrue(FarmbookCrypto.verifyPin("2468", legacyHash))
+        assertFalse(FarmbookCrypto.verifyPin("1357", legacyHash))
     }
 
     @Test

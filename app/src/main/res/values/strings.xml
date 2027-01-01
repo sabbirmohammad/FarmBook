@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FarmBook</string>
-    <string name="today_title">Today</string>
-    <string name="today_blank_subtitle">Offline-first farm ledger &amp; tracking</string>
     <string name="offline_chip_label">Offline · all saved on this phone</string>
     <string name="action_undo">Undo</string>
     <string name="action_delete">Delete</string>
@@ -11,7 +9,6 @@
     <string name="action_increase">Increase %1$s</string>
     <string name="action_back">Navigate back</string>
     <string name="action_close">Close</string>
-    <string name="delta_no_change">No change</string>
     <string name="cd_project_glyph_cow">Cow project</string>
     <string name="cd_project_glyph_poultry">Poultry project</string>
     <string name="cd_project_glyph_fish">Fish pond project</string>
@@ -52,8 +49,6 @@
     <string name="gallery_empty_message">No weights yet. Add the first one to see growth.</string>
     <string name="gallery_empty_cta">Add your first cow</string>
     <string name="tape_dial_type_instead">Type instead</string>
-    <string name="tape_dial_unit_kg">kg</string>
-    <string name="tape_dial_unit_lb">lb</string>
     <string name="tape_dial_unit_cm">cm</string>
     <string name="tape_dial_unit_in">in</string>
     <string name="tape_dial_previous_marker">Prev %1$s</string>
@@ -72,7 +67,6 @@
     <string name="nav_money">Money</string>
     <string name="nav_more">More</string>
     <string name="onboarding_tagline">Know what every animal, pond and field earns.</string>
-    <string name="onboarding_get_started">Get started</string>
     <string name="onboarding_restore_drive">Restore from Google Drive</string>
     <string name="onboarding_farm_setup_title">Set up your farm</string>
     <string name="onboarding_farm_setup_subtitle">You can change currency, units, and language any time in Settings.</string>
@@ -80,10 +74,8 @@
     <string name="onboarding_farm_name_default">My Farm</string>
     <string name="onboarding_owner_name_label">Your name</string>
     <string name="onboarding_owner_name_default">Owner</string>
-    <string name="onboarding_currency_label">Currency</string>
     <string name="onboarding_weight_unit_label">Weight unit</string>
     <string name="onboarding_area_unit_label">Area unit</string>
-    <string name="onboarding_language_label">Language</string>
     <string name="onboarding_pick_projects_title">Pick your projects</string>
     <string name="onboarding_pick_projects_subtitle">Choose what you manage today. You can add or pause projects later.</string>
     <string name="onboarding_cow_title">Cow farm</string>
@@ -138,7 +130,6 @@
     <string name="project_status_active">Active</string>
     <string name="project_status_paused">Paused</string>
     <string name="project_status_closed">Closed</string>
-    <string name="project_tab_overview">Overview</string>
     <string name="project_tab_herd">Herd</string>
     <string name="project_tab_milk">Milk</string>
     <string name="project_tab_breeding">Breeding</string>
@@ -198,23 +189,19 @@
     <string name="qa_save">Save entry</string>
     <string name="qa_saved_entry">Entry saved</string>
     <string name="qa_saved_task">Task added</string>
-    <string name="qa_coming_in_module">Full %1$s workflow arrives in its dedicated module phase.</string>
     <string name="more_title">More</string>
     <string name="more_reports">Reports (PDF &amp; Excel)</string>
     <string name="more_workers">Workers &amp; labour</string>
-    <string name="more_inventory">Inventory &amp; stock</string>
     <string name="more_backup">Google Drive backup</string>
     <string name="more_settings">Settings</string>
     <string name="more_design_gallery">Design gallery (debug)</string>
     <string name="more_load_demo">Load demo farm (debug)</string>
     <string name="more_demo_loaded">Demo farm data loaded</string>
-    <string name="drive_backup_pending">Google Drive backup &amp; restore arrives in Phase 10.</string>
     <string name="more_disclaimer">General reference only: consult a qualified vet, fisheries, or agriculture officer before acting on health, feed, or water alerts.</string>
     <string name="money_tab_ledger">Ledger</string>
     <string name="money_tab_pnl">P&amp;L</string>
     <string name="money_tab_assets">Assets</string>
     <string name="money_tab_labour">Labour</string>
-    <string name="money_tab_inventory">Inventory</string>
     <string name="money_all_projects">All projects</string>
     <string name="money_all_kinds">All types</string>
     <string name="money_search_hint">Search category, party, or note</string>
@@ -229,10 +216,7 @@
     <string name="money_kind_income">Income</string>
     <string name="money_party_label">Supplier or buyer (optional)</string>
     <string name="money_qty_label">Quantity (optional)</string>
-    <string name="money_unit_label">Unit (optional)</string>
     <string name="money_rate_label">Rate per unit (optional)</string>
-    <string name="money_paid_label">Paid amount</string>
-    <string name="money_payment_method">Payment method</string>
     <string name="money_attach_receipt">Attach receipt photo</string>
     <string name="money_receipt_attached">Receipt attached</string>
     <string name="pnl_statement_title">Profit &amp; Loss</string>
@@ -263,13 +247,11 @@
     <string name="labour_add_worker">Add worker</string>
     <string name="labour_worker_name">Worker name</string>
     <string name="labour_worker_phone">Phone (optional)</string>
-    <string name="labour_pay_type">Pay type</string>
     <string name="labour_rate_label">Rate</string>
     <string name="labour_pay_action">Pay</string>
     <string name="labour_earned">Earned</string>
     <string name="labour_paid">Paid</string>
     <string name="labour_due">Due</string>
-    <string name="labour_attendance_title">Today\'s attendance</string>
     <string name="labour_present">Present</string>
     <string name="labour_half">Half</string>
     <string name="labour_absent">Absent</string>
@@ -286,7 +268,6 @@
     <string name="inv_low_stock_badge">Low stock</string>
     <string name="inv_on_hand">%1$s %2$s on hand</string>
     <string name="inv_empty_title">No inventory items yet</string>
-    <string name="inv_empty_message">Track feed, medicine, seed, and fertilizer stock levels with low-stock alerts.</string>
     <string name="cow_search_hint">Search tag, name, or breed</string>
     <string name="cow_weigh_group">Weigh group</string>
     <string name="cow_add_animal">Add animal</string>
@@ -347,13 +328,11 @@
     <string name="cow_breed_label">Breed</string>
     <string name="cow_mode_label">Purpose</string>
     <string name="cow_sex_label">Sex</string>
-    <string name="cow_source_label">Origin</string>
     <string name="cow_age_months_label">Age in months (approx.)</string>
     <string name="cow_group_label">Group / pen (optional)</string>
     <string name="cow_target_weight_label">Target weight (kg, optional)</string>
     <string name="cow_purchase_price_label">Purchase price (optional)</string>
     <string name="cow_dam_label">Dam / Mother (optional)</string>
-    <string name="cow_sire_label">Sire / Bull (optional)</string>
     <string name="cow_photo_pick">Attach photo</string>
     <string name="cow_photo_attached">Photo attached</string>
     <string name="cow_animal_saved">Animal saved</string>
@@ -433,7 +412,6 @@
     <string name="animal_compare_title">Compare two records</string>
     <string name="animal_compare_a">Earlier record</string>
     <string name="animal_compare_b">Later record</string>
-    <string name="animal_compare_metric">Metric</string>
     <string name="animal_compare_hg">Heart girth</string>
     <string name="animal_compare_bl">Body length</string>
     <string name="animal_compare_bcs">BCS</string>
@@ -459,7 +437,6 @@
     <string name="poultry_strain_label">Strain / breed</string>
     <string name="poultry_initial_count_label">Chicks placed</string>
     <string name="poultry_chick_cost_label">Chick purchase cost</string>
-    <string name="poultry_house_label">Shed / house (optional)</string>
     <string name="poultry_batches_empty_title">No poultry batches yet</string>
     <string name="poultry_batches_empty_message">Start a broiler, layer, or duck batch to track feed, mortality, eggs, and FCR.</string>
     <string name="poultry_batch_saved">Batch started</string>
@@ -468,7 +445,6 @@
     <string name="poultry_livability_fmt">%1$s%% alive</string>
     <string name="poultry_daily_log_add">Fast daily log</string>
     <string name="poultry_daily_feed_kg">Feed given (kg)</string>
-    <string name="poultry_daily_water_l">Water (L, optional)</string>
     <string name="poultry_daily_mortality">Dead today</string>
     <string name="poultry_daily_culls">Culled today</string>
     <string name="poultry_daily_temp_c">House temp (°C, optional)</string>
@@ -483,8 +459,6 @@
     <string name="poultry_sample_total_kg">Sample weight (kg)</string>
     <string name="poultry_individual_weights_hint">Comma-separated weights in grams (e.g. 190, 195, 185, 200)</string>
     <string name="poultry_avg_weight_g">Avg weight</string>
-    <string name="poultry_uniformity_pct">Uniformity</string>
-    <string name="poultry_cv_pct">CV</string>
     <string name="poultry_fcr_label">FCR</string>
     <string name="poultry_epef_label">EPEF</string>
     <string name="poultry_weigh_saved">Sample weighing saved</string>
@@ -506,7 +480,6 @@
     <string name="poultry_growth_chart_title">Bird weight vs standard curve</string>
     <string name="poultry_growth_chart_insight">Target dashed line shows editable %1$s breed standard.</string>
     <string name="poultry_close_batch">Close batch</string>
-    <string name="poultry_close_batch_confirm">Close batch %1$s and lock its final closing report?</string>
     <string name="poultry_closing_report">Closing report</string>
     <string name="poultry_cost_per_bird">Cost / bird</string>
     <string name="poultry_cost_per_kg">Cost / kg live</string>
@@ -518,7 +491,6 @@
     <string name="fish_pond_name_label">Pond name</string>
     <string name="fish_area_label">Water area</string>
     <string name="fish_depth_label">Avg depth (m)</string>
-    <string name="fish_water_source_label">Water source</string>
     <string name="fish_pond_saved">Pond saved</string>
     <string name="fish_cycle_code_label">Cycle code</string>
     <string name="fish_cycle_prep_done">Pond preparation completed (dried, limed, screen net)</string>
@@ -533,9 +505,7 @@
     <string name="fish_water_test_add">Add water test</string>
     <string name="fish_water_do">Dissolved O₂ (mg/L)</string>
     <string name="fish_water_ph">pH</string>
-    <string name="fish_water_temp">Water temp (°C)</string>
     <string name="fish_water_ammonia">Ammonia NH₃ (mg/L)</string>
-    <string name="fish_water_nitrite">Nitrite (mg/L, optional)</string>
     <string name="fish_water_saved">Water test recorded</string>
     <string name="fish_water_alert_title">Water quality out of safe range</string>
     <string name="fish_water_guidance">General guidance: check aerators/paddle wheels, pause feeding during severe low DO, or run partial water exchange. Contact a local fishery officer if distress continues.</string>
@@ -559,8 +529,6 @@
     <string name="fish_harvest_saved">Harvest recorded</string>
     <string name="fish_kpi_biomass">Est. biomass</string>
     <string name="fish_kpi_survival">Survival</string>
-    <string name="fish_kpi_sgr">SGR %/d</string>
-    <string name="fish_kpi_feed_pct">% of biomass</string>
     <string name="fish_water_due_chip">Water alert</string>
     <string name="crop_add_plot">Add plot</string>
     <string name="crop_new_cycle">New crop cycle</string>
@@ -568,7 +536,6 @@
     <string name="crop_area_label">Plot area</string>
     <string name="crop_soil_type_label">Soil type (optional)</string>
     <string name="crop_irrigation_source_label">Irrigation source (optional)</string>
-    <string name="crop_ownership_label">Ownership</string>
     <string name="crop_own_label">Own</string>
     <string name="crop_leased_label">Leased</string>
     <string name="crop_lease_cost_label">Season lease rent</string>
@@ -579,7 +546,6 @@
     <string name="crop_seed_qty_label">Seed qty (kg)</string>
     <string name="crop_seed_cost_label">Seed cost</string>
     <string name="crop_cycle_saved">Crop cycle started</string>
-    <string name="crop_stage_label">Growth stage</string>
     <string name="crop_stage_germination">Germination</string>
     <string name="crop_stage_vegetative">Vegetative</string>
     <string name="crop_stage_flowering">Flowering</string>
@@ -658,10 +624,7 @@
     <string name="crop_scout_nutrient">Nutrient</string>
     <string name="crop_scout_other">Other</string>
     <string name="reports_title">Reports &amp; exports</string>
-    <string name="reports_template_label">Report template</string>
-    <string name="reports_project_label">Project</string>
     <string name="reports_all_projects">All farm</string>
-    <string name="reports_period_label">Period</string>
     <string name="reports_tpl_pnl">Project P&amp;L</string>
     <string name="reports_tpl_animal">Animal growth sheet</string>
     <string name="reports_tpl_batch">Batch closing report</string>
@@ -671,7 +634,6 @@
     <string name="reports_export_pdf">Export PDF</string>
     <string name="reports_export_csv">Export CSV (Excel)</string>
     <string name="reports_share">Share file</string>
-    <string name="reports_preview_title">Report preview</string>
     <string name="reports_empty_rows">No matching records for the selected project and period.</string>
     <string name="reports_exported_fmt">Exported %1$s</string>
     <string name="notif_channel_reminders_name">Farm reminders</string>
@@ -687,7 +649,6 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_high_sun">High-sun outdoor contrast</string>
     <string name="settings_units_currency">Currency &amp; units</string>
-    <string name="settings_currency_label">Currency</string>
     <string name="settings_reminders_section">Reminders &amp; schedule</string>
     <string name="settings_notifications_enable">Enable reminder notifications</string>
     <string name="settings_weigh_interval_label">Weighing interval (days)</string>
@@ -696,9 +657,7 @@
     <string name="settings_app_lock_enable">Require PIN when opening FarmBook</string>
     <string name="settings_pin_hint">4–8 digit PIN</string>
     <string name="settings_pin_saved">App PIN lock updated</string>
-    <string name="settings_curves_section">Editable breed standard curves</string>
     <string name="settings_curve_saved">Curve standard saved</string>
-    <string name="settings_saved">Settings saved</string>
     <string name="backup_title">Backup &amp; restore</string>
     <string name="backup_not_connected_message">Keep your farm records safe. Back up to your Google Drive.</string>
     <string name="backup_connect_drive">Connect Google Drive</string>
@@ -744,8 +703,6 @@
     <string name="language_option_bangla">বাংলা</string>
     <string name="language_option_english">English</string>
     <string name="language_option_follow_phone">Follow phone</string>
-    <string name="onboarding_choose_language_title">Choose your language</string>
-    <string name="onboarding_choose_language_subtitle">You can switch anytime in Settings without losing any data.</string>
     <string name="settings_digit_style_label">Number style</string>
     <string name="digit_style_auto">Automatic (follows language)</string>
     <string name="digit_style_bengali">Bengali digits ০১২৩</string>
@@ -776,7 +733,6 @@
     <string name="unit_egg_tray">Tray</string>
     <string name="unit_feed_kg">Kilogram (kg)</string>
     <string name="unit_feed_bag">Feed bag</string>
-    <string name="unit_milk_litre">Litre</string>
     <string name="settings_egg_unit_label">Egg unit</string>
     <string name="settings_feed_unit_label">Feed unit</string>
     <string name="settings_length_unit_label">Length unit</string>
@@ -829,14 +785,11 @@
     <string name="season_rabi">Rabi</string>
     <string name="season_kharif_1">Kharif-1</string>
     <string name="season_kharif_2">Kharif-2</string>
-    <string name="season_custom">Custom</string>
-    <string name="poultry_type_sonali">Sonali / Cock</string>
     <string name="settings_notif_perm_title">Turn on reminder alerts?</string>
     <string name="settings_notif_perm_body">Get offline alerts for cow weighings, vaccines, milk withdrawals, and pond water tests.</string>
     <string name="settings_notif_perm_benefit">Scheduled privately on this phone — no internet needed.</string>
     <string name="settings_display_currency_label">Display currency</string>
     <string name="settings_local_conversions_title">Custom unit conversions</string>
-    <string name="settings_unit_edit_title">Edit %1$s</string>
     <string name="settings_standard_target_label">Target weight</string>
     <string name="assets_months_short">%1$s mo</string>
     <string name="assets_monthly_dep_rate">%1$s/mo</string>
@@ -894,7 +847,6 @@
     <string name="poultry_sample_birds_fmt">%1$s birds · %2$s</string>
     <string name="poultry_unif_short">Unif %1$s</string>
     <string name="poultry_fcr_short">FCR %1$s</string>
-    <string name="poultry_epef_short">EPEF %1$s</string>
     <string name="poultry_eggs_summary_fmt">Good %1$s · Cracked %2$s · Broken %3$s</string>
     <string name="poultry_eggs_total_count_fmt">%1$s eggs</string>
     <string name="poultry_trays_count_fmt">%1$s trays</string>
@@ -1091,11 +1043,9 @@
     <string name="update_downloading_bytes_fmt">%1$s / %2$s</string>
     <string name="update_ready_title">Ready to install</string>
     <string name="update_ready_step">Verified SHA-256 package. Opening Android installer…</string>
-    <string name="update_install_now_cta">Install now</string>
     <string name="update_perm_title">Allow app updates</string>
     <string name="update_perm_body">Android needs permission to install updates downloaded directly from GitHub for FarmBook.</string>
     <string name="update_perm_benefit">SHA-256 verified before install · works on any network.</string>
-    <string name="update_perm_allow_cta">Open settings</string>
     <string name="update_err_no_network">No active internet connection.</string>
     <string name="update_err_rate_limited">GitHub rate limit reached. Try again later.</string>
     <string name="update_err_unreachable">Could not reach GitHub Releases. Try again later.</string>
@@ -1113,8 +1063,6 @@
     <string name="routine_notif_due_title_fmt">Care routine due: %1$s</string>
     <string name="routine_advisor_short_fmt">Advisor: %1$s</string>
     <string name="routine_screen_title">Vaccines, medicine &amp; feed routines</string>
-    <string name="routine_more_subtitle_due_fmt">%1$s active · %2$s due now</string>
-    <string name="routine_more_subtitle_fmt">%1$s active schedules</string>
     <string name="routine_add_cta">Add routine</string>
     <string name="routine_edit_title">Edit care routine</string>
     <string name="routine_save_cta">Save routine</string>
@@ -1136,7 +1084,6 @@
     <string name="routine_unit_months">Months</string>
     <string name="routine_due_now_heading">Due now</string>
     <string name="routine_upcoming_heading">Scheduled routines</string>
-    <string name="routine_presets_heading">Quick templates (tap to customize)</string>
     <string name="routine_mark_done_cta">Done</string>
     <string name="routine_snooze_cta">Snooze</string>
     <string name="routine_snooze_1h">Remind in 1 hour</string>
@@ -1310,24 +1257,29 @@
     <string name="fish_cycle_econ_title">Cycle cost &amp; profitability</string>
     <string name="fish_harvested_label">Harvested</string>
     <string name="fish_survival_delta_fmt">Survival %1$s</string>
+    <string name="onboarding_starter_subtitle_release">Your farm projects are ready. Start recording daily logs, stock, and income anytime.</string>
+    <string name="settings_pin_wrong">Incorrect PIN. Try again.</string>
+    <string name="kpi_live_birds">Live birds</string>
+    <string name="kpi_livability">Livability</string>
+    <string name="kpi_biomass">Biomass</string>
+    <string name="kpi_survival">Survival</string>
+    <string name="kpi_total_area">Total area</string>
+    <string name="kpi_avg_adg">Avg ADG</string>
+    <string name="backup_passphrase_auto_skip">Auto cloud backup skipped because passphrase protection is enabled. Export encrypted backups manually.</string>
+    <string name="reports_sum_stock_fmt">Unsold stock value: %1$s</string>
+    <string name="reports_sum_unpaid_wages_fmt">Unpaid worker wages: %1$s</string>
+    <string name="reports_sum_true_profit_fmt">True adjusted profit: %1$s</string>
+    <string name="reports_sum_dues_fmt">Receivables / Payables: %1$s / %2$s</string>
+    <string name="cow_filter_mode_fmt">Type: %1$s</string>
+    <string name="cow_select_mode_title">Filter by animal type</string>
+    <string name="cow_sort_fmt">Sort: %1$s</string>
+    <string name="cow_select_sort_title">Sort animals by</string>
     <plurals name="plural_tasks_due_today">
         <item quantity="one">%1$s farm task due today</item>
         <item quantity="other">%1$s farm tasks due today</item>
     </plurals>
-    <plurals name="plural_animals_overdue">
-        <item quantity="one">%1$s animal overdue for weighing</item>
-        <item quantity="other">%1$s animals overdue for weighing</item>
-    </plurals>
     <plurals name="plural_records_count">
         <item quantity="one">%1$s record</item>
         <item quantity="other">%1$s records</item>
-    </plurals>
-    <plurals name="plural_days_ago">
-        <item quantity="one">%1$s day ago</item>
-        <item quantity="other">%1$s days ago</item>
-    </plurals>
-    <plurals name="plural_eggs_count">
-        <item quantity="one">%1$s egg</item>
-        <item quantity="other">%1$s eggs</item>
     </plurals>
 </resources>

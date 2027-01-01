@@ -109,14 +109,33 @@ class FarmReportExporter @Inject constructor(@ApplicationContext private val con
             y += rowH + 6f
             rowIndex++
         }
-        if (rowIndex >= document.rows.size) {
+        var activePage = page
+        var activeCanvas = canvas
+        var activePageNum = pageNum
+        if (rowIndex >= document.rows.size && document.summaryLines.isNotEmpty()) {
             y += 8f
             for (summary in document.summaryLines) {
-                if (y >= pageHeight - 36f) break
-                y += drawWrappedText(canvas, summary, margin, y, contentWidth, paints.header, maxLines = 2) + 4f
+                if (y > pageHeight - 56f) {
+                    pdf.finishPage(activePage)
+                    activePageNum++
+                    activePage = pdf.startPage(
+                        PdfDocument.PageInfo.Builder(pageWidth, pageHeight, activePageNum).create()
+                    )
+                    activeCanvas = activePage.canvas
+                    y = 36f
+                }
+                y += drawWrappedText(
+                    activeCanvas,
+                    summary,
+                    margin,
+                    y,
+                    contentWidth,
+                    paints.header,
+                    maxLines = 3
+                ) + 4f
             }
         }
-        pdf.finishPage(page)
+        pdf.finishPage(activePage)
         return rowIndex
     }
 
@@ -138,7 +157,7 @@ class FarmReportExporter @Inject constructor(@ApplicationContext private val con
                 y = y,
                 widthPx = cellWidth,
                 paint = paint,
-                maxLines = 2
+                maxLines = 3
             )
             maxH = max(maxH, h)
         }

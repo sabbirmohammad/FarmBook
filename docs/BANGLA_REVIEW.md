@@ -1,13 +1,13 @@
 # FarmBook Bangla String Review (`BANGLA_REVIEW.md`)
 
 Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/values-bn/strings.xml`.
-- Total `<string>` keys reviewed: **1279** (English: **1279**, Bangla: **1279**)
-- Total `<plurals>` keys reviewed: **5** (English: **5**, Bangla: **5**)
+- Total `<string>` keys reviewed: **1274** (English: **1274**, Bangla: **1274**)
+- Total `<plurals>` keys reviewed: **2** (English: **2**, Bangla: **2**)
 - Format placeholder mismatches: **0**
 
 > **How to review:** Edit any Bangla wording directly in `app/src/main/res/values-bn/strings.xml` using the **Key** column below, keeping format placeholders such as `%1$s`, `%1$d`, `%2$s` unchanged.
 
-## 1. App, Navigation, Widget & More (30)
+## 1. App, Navigation, Widget & More (29)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -30,7 +30,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `more_title` | More | আরও |
 | `more_reports` | Reports (PDF & Excel) | রিপোর্ট (পিডিএফ ও এক্সেল) |
 | `more_workers` | Workers & labour | শ্রমিক ও মজুরি |
-| `more_inventory` | Inventory & stock | মজুদ (স্টক) |
 | `more_backup` | Google Drive backup | গুগল ড্রাইভ ব্যাকআপ |
 | `more_settings` | Settings | সেটিংস |
 | `more_design_gallery` | Design gallery (debug) | ডিজাইন গ্যালারি (ডিবাগ) |
@@ -42,12 +41,11 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `widget_fish_vitals` | Water vitals & biomass | পানির মান ও বায়োমাস |
 | `widget_crop_stages` | Crop stages & B:C | ফসলের ধাপ ও লাভ-খরচ |
 
-## 2. Onboarding, Language, Digits & Currency (47)
+## 2. Onboarding, Language, Digits & Currency (42)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
 | `onboarding_tagline` | Know what every animal, pond and field earns. | প্রতিটি গরু, পুকুর ও জমির আয়-ব্যয় জানুন। |
-| `onboarding_get_started` | Get started | শুরু করুন |
 | `onboarding_restore_drive` | Restore from Google Drive | গুগল ড্রাইভ থেকে পুনরুদ্ধার করুন |
 | `onboarding_farm_setup_title` | Set up your farm | আপনার খামার সেট করুন |
 | `onboarding_farm_setup_subtitle` | You can change currency, units, and language any time in Settings. | আপনি যেকোনো সময় সেটিংস থেকে মুদ্রা, একক ও ভাষা পরিবর্তন করতে পারবেন। |
@@ -55,10 +53,8 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `onboarding_farm_name_default` | My Farm | আমার খামার |
 | `onboarding_owner_name_label` | Your name | আপনার নাম |
 | `onboarding_owner_name_default` | Owner | খামার মালিক |
-| `onboarding_currency_label` | Currency | মুদ্রা |
 | `onboarding_weight_unit_label` | Weight unit | ওজনের একক |
 | `onboarding_area_unit_label` | Area unit | জমির মাপের একক |
-| `onboarding_language_label` | Language | ভাষা |
 | `onboarding_pick_projects_title` | Pick your projects | প্রকল্প বেছে নিন |
 | `onboarding_pick_projects_subtitle` | Choose what you manage today. You can add or pause projects later. | আজ আপনি যা পরিচালনা করেন তা বেছে নিন। পরে আরও প্রকল্প যোগ বা বন্ধ করতে পারবেন। |
 | `onboarding_cow_title` | Cow farm | গরুর খামার |
@@ -72,13 +68,11 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `onboarding_starter_title` | Ready to start | শুরু করার জন্য প্রস্তুত |
 | `onboarding_starter_subtitle` | Jump straight in, or load sample farm data to explore every chart first. | সরাসরি শুরু করুন, অথবা সব চার্ট দেখতে নমুনা খামারের তথ্য লোড করুন। |
 | `onboarding_finish` | Start FarmBook | ফার্মবুক চালু করুন |
-| `onboarding_skip_starter` | Skip, I\'ll add records later | বাদ দিন, আমি পরে তথ্য যোগ করব |
+| `onboarding_skip_starter` | Skip, I'll add records later | বাদ দিন, আমি পরে তথ্য যোগ করব |
 | `onboarding_load_demo` | Load demo farm (debug) | নমুনা খামার লোড করুন (ডিবাগ) |
 | `language_option_bangla` | বাংলা | বাংলা |
 | `language_option_english` | English | English |
 | `language_option_follow_phone` | Follow phone | ফোনের ভাষা অনুসরণ করুন |
-| `onboarding_choose_language_title` | Choose your language | আপনার ভাষা বেছে নিন |
-| `onboarding_choose_language_subtitle` | You can switch anytime in Settings without losing any data. | তথ্য না হারিয়ে যেকোনো সময় সেটিংস থেকে ভাষা বদলাতে পারবেন। |
 | `digit_style_auto` | Automatic (follows language) | স্বয়ংক্রিয় (ভাষা অনুযায়ী) |
 | `digit_style_bengali` | Bengali digits ০১২৩ | বাংলা সংখ্যা ০১২৩ |
 | `digit_style_english` | English digits 0123 | ইংরেজি সংখ্যা 0123 |
@@ -94,12 +88,10 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `fx_rate_edit_cta` | Edit | পরিবর্তন |
 | `fx_rate_invalid_error` | Enter a valid positive rate. | সঠিক ধনাত্মক হার লিখুন। |
 
-## 3. Today & Quick Add (53)
+## 3. Today & Quick Add (50)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
-| `today_title` | Today | আজ |
-| `today_blank_subtitle` | Offline-first farm ledger & tracking | অফলাইনে খামারের হিসাব ও পর্যবেক্ষণ |
 | `today_net_profit_label` | Net profit this month | এই মাসে নিট লাভ |
 | `today_income_label` | Income | আয় |
 | `today_cost_label` | Costs | খরচ |
@@ -147,12 +139,11 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `qa_save` | Save entry | সংরক্ষণ করুন |
 | `qa_saved_entry` | Entry saved | হিসাব সংরক্ষিত হয়েছে |
 | `qa_saved_task` | Task added | কাজ যোগ হয়েছে |
-| `qa_coming_in_module` | Full %1$s workflow arrives in its dedicated module phase. | সম্পূর্ণ %1$s সুবিধা এর নিজস্ব মডিউলে পাওয়া যাবে। |
 | `today_vs_last_month` | vs last mo | গত মাসের চেয়ে |
 | `qa_default_cat_sale` | Sale | বিক্রি |
 | `today_vs_prev_short` | vs %1$s | বনাম %1$s |
 
-## 4. Projects, Periods & Seasons (47)
+## 4. Projects, Periods & Seasons (45)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -174,7 +165,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `project_status_active` | Active | চালু |
 | `project_status_paused` | Paused | বিরতি |
 | `project_status_closed` | Closed | বন্ধ |
-| `project_tab_overview` | Overview | সারসংক্ষেপ |
 | `project_tab_herd` | Herd | পাল |
 | `project_tab_milk` | Milk | দুধ |
 | `project_tab_breeding` | Breeding | প্রজনন |
@@ -202,9 +192,8 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `season_rabi` | Rabi | রবি |
 | `season_kharif_1` | Kharif-1 | খরিফ-১ |
 | `season_kharif_2` | Kharif-2 | খরিফ-২ |
-| `season_custom` | Custom | অন্যান্য |
 
-## 5. Settings (39)
+## 5. Settings (35)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -217,7 +206,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `settings_theme_dark` | Dark | গাঢ় (ডার্ক) |
 | `settings_high_sun` | High-sun outdoor contrast | কড়া রোদে স্পষ্ট রঙ |
 | `settings_units_currency` | Currency & units | মুদ্রা ও একক |
-| `settings_currency_label` | Currency | মুদ্রা |
 | `settings_reminders_section` | Reminders & schedule | রিমাইন্ডার ও সময়সূচী |
 | `settings_notifications_enable` | Enable reminder notifications | রিমাইন্ডার নোটিফিকেশন চালু করুন |
 | `settings_weigh_interval_label` | Weighing interval (days) | ওজন মাপার বিরতি (দিন) |
@@ -226,9 +214,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `settings_app_lock_enable` | Require PIN when opening FarmBook | ফার্মবুক খোলার সময় পিন চাইবে |
 | `settings_pin_hint` | 4–8 digit PIN | ৪–৮ সংখ্যার পিন |
 | `settings_pin_saved` | App PIN lock updated | অ্যাপ পিন লক হালনাগাদ হয়েছে |
-| `settings_curves_section` | Editable breed standard curves | জাতের আদর্শ ওজন সীমা |
 | `settings_curve_saved` | Curve standard saved | জাতের মান সংরক্ষিত হয়েছে |
-| `settings_saved` | Settings saved | সেটিংস সংরক্ষিত হয়েছে |
 | `settings_language_section` | Language & digits | ভাষা ও সংখ্যা |
 | `settings_language_label` | App language | অ্যাপের ভাষা |
 | `settings_digit_style_label` | Number style | সংখ্যার ধরন |
@@ -245,14 +231,12 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `settings_notif_perm_benefit` | Scheduled privately on this phone — no internet needed. | সব সময়সূচী ফোনেই চলে — কোনো ইন্টারনেটের প্রয়োজন নেই। |
 | `settings_display_currency_label` | Display currency | প্রদর্শিত মুদ্রা |
 | `settings_local_conversions_title` | Custom unit conversions | কাস্টম একক রূপান্তর |
-| `settings_unit_edit_title` | Edit %1$s | %1$s পরিবর্তন করুন |
 | `settings_standard_target_label` | Target weight | লক্ষ্য ওজন |
 
-## 6. Pop-ups, Pickers, Tape Dial & Design Gallery (61)
+## 6. Pop-ups, Pickers, Tape Dial & Design Gallery (58)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
-| `delta_no_change` | No change | পরিবর্তন নেই |
 | `stepper_enter_value_title` | Enter %1$s | %1$s লিখুন |
 | `gallery_title` | Design gallery | ডিজাইন গ্যালারি |
 | `gallery_subtitle` | Field Instrument tokens & components | ফিল্ড ইনস্ট্রুমেন্ট টোকেন ও উপাদান |
@@ -277,8 +261,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `gallery_empty_message` | No weights yet. Add the first one to see growth. | এখনও কোনো ওজন নেই। বৃদ্ধি দেখতে প্রথম ওজন যোগ করুন। |
 | `gallery_empty_cta` | Add your first cow | প্রথম গরু যোগ করুন |
 | `tape_dial_type_instead` | Type instead | হাতে লিখুন |
-| `tape_dial_unit_kg` | kg | কেজি |
-| `tape_dial_unit_lb` | lb | পাউন্ড |
 | `tape_dial_unit_cm` | cm | সেমি |
 | `tape_dial_unit_in` | in | ইঞ্চি |
 | `tape_dial_previous_marker` | Prev %1$s | আগের %1$s |
@@ -314,7 +296,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `popup_permission_camera_body` | Take photos of cows, crop leaves, or receipts to attach directly to your records. | গরু, ফসলের পাতা বা রসিদের ছবি সরাসরি হিসাবে যোগ করতে ক্যামেরার অনুমতি দিন। |
 | `popup_gallery_title` | Pop-up system gallery | পপ-আপ ডিজাইন গ্যালারি |
 
-## 7. Finance, Ledger, P&L, Assets, Labour & Inventory (104)
+## 7. Finance, Ledger, P&L, Assets, Labour & Inventory (97)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -322,7 +304,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `money_tab_pnl` | P&L | লাভ-লোকসান |
 | `money_tab_assets` | Assets | সম্পদ |
 | `money_tab_labour` | Labour | শ্রমিক |
-| `money_tab_inventory` | Inventory | মজুদ |
 | `money_all_projects` | All projects | সব প্রকল্প |
 | `money_all_kinds` | All types | সব ধরন |
 | `money_search_hint` | Search category, party, or note | খাত, ক্রেতা বা মন্তব্য খুঁজুন |
@@ -337,10 +318,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `money_kind_income` | Income | আয় |
 | `money_party_label` | Supplier or buyer (optional) | ক্রেতা বা বিক্রেতা (ঐচ্ছিক) |
 | `money_qty_label` | Quantity (optional) | পরিমাণ (ঐচ্ছিক) |
-| `money_unit_label` | Unit (optional) | একক (ঐচ্ছিক) |
 | `money_rate_label` | Rate per unit (optional) | একক প্রতি দর (ঐচ্ছিক) |
-| `money_paid_label` | Paid amount | পরিশোধিত টাকা |
-| `money_payment_method` | Payment method | লেনদেনের মাধ্যম |
 | `money_attach_receipt` | Attach receipt photo | রসিদের ছবি সংযুক্ত করুন |
 | `money_receipt_attached` | Receipt attached | রসিদ সংযুক্ত আছে |
 | `pnl_statement_title` | Profit & Loss | লাভ ও লোকসান |
@@ -371,13 +349,11 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `labour_add_worker` | Add worker | শ্রমিক যোগ করুন |
 | `labour_worker_name` | Worker name | শ্রমিকের নাম |
 | `labour_worker_phone` | Phone (optional) | ফোন নম্বর (ঐচ্ছিক) |
-| `labour_pay_type` | Pay type | বেতনের ধরন |
 | `labour_rate_label` | Rate | মজুরির হার |
 | `labour_pay_action` | Pay | পরিশোধ |
 | `labour_earned` | Earned | অর্জিত |
 | `labour_paid` | Paid | পরিশোধিত |
 | `labour_due` | Due | বাকি |
-| `labour_attendance_title` | Today\'s attendance | আজকের হাজিরা |
 | `labour_present` | Present | উপস্থিত |
 | `labour_half` | Half | অর্ধবেলা |
 | `labour_absent` | Absent | অনুপস্থিত |
@@ -394,7 +370,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `inv_low_stock_badge` | Low stock | মজুদ কম |
 | `inv_on_hand` | %1$s %2$s on hand | মজুদ আছে %1$s %2$s |
 | `inv_empty_title` | No inventory items yet | এখনও কোনো মজুদ পণ্য নেই |
-| `inv_empty_message` | Track feed, medicine, seed, and fertilizer stock levels with low-stock alerts. | কম মজুদের সতর্কতাসহ খাবার, ওষুধ, বীজ ও সারের মজুদ দেখুন। |
 | `assets_months_short` | %1$s mo | %1$s মাস |
 | `assets_monthly_dep_rate` | %1$s/mo | %1$s/মাস |
 | `assets_default_class_equipment` | Equipment | যন্ত্রপাতি |
@@ -423,7 +398,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `labour_wages_note_default` | Worker wage payment | শ্রমিকের মজুরি পরিশোধ |
 | `inv_stock_purchase_note_fmt` | Stock purchase · %1$s | মজুদ ক্রয় · %1$s |
 
-## 8. Cow Module (187)
+## 8. Cow Module (184)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -487,17 +462,15 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `cow_breed_label` | Breed | জাত |
 | `cow_mode_label` | Purpose | উদ্দেশ্য |
 | `cow_sex_label` | Sex | লিঙ্গ |
-| `cow_source_label` | Origin | উৎস |
 | `cow_age_months_label` | Age in months (approx.) | বয়স (মাস, আনুমানিক) |
 | `cow_group_label` | Group / pen (optional) | দল / শেড (ঐচ্ছিক) |
 | `cow_target_weight_label` | Target weight (kg, optional) | লক্ষ্য ওজন (কেজি, ঐচ্ছিক) |
 | `cow_purchase_price_label` | Purchase price (optional) | ক্রয় মূল্য (ঐচ্ছিক) |
 | `cow_dam_label` | Dam / Mother (optional) | মা গাভী (ঐচ্ছিক) |
-| `cow_sire_label` | Sire / Bull (optional) | বাবা ষাঁড় (ঐচ্ছিক) |
 | `cow_photo_pick` | Attach photo | ছবি সংযুক্ত করুন |
 | `cow_photo_attached` | Photo attached | ছবি সংযুক্ত আছে |
 | `cow_animal_saved` | Animal saved | পশুর তথ্য সংরক্ষিত হয়েছে |
-| `cow_milk_today_total` | Today\'s milk | আজকের দুধ |
+| `cow_milk_today_total` | Today's milk | আজকের দুধ |
 | `cow_milk_am` | AM (L) | সকাল (লিটার) |
 | `cow_milk_pm` | PM (L) | বিকাল (লিটার) |
 | `cow_milk_save_all` | Save all | সব সংরক্ষণ করুন |
@@ -573,7 +546,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `animal_compare_title` | Compare two records | দুটি মাপ তুলনা করুন |
 | `animal_compare_a` | Earlier record | আগের মাপ |
 | `animal_compare_b` | Later record | পরের মাপ |
-| `animal_compare_metric` | Metric | পরিমাপ |
 | `animal_compare_hg` | Heart girth | বুকের বেড় |
 | `animal_compare_bl` | Body length | শরীরের দৈর্ঘ্য |
 | `animal_compare_bcs` | BCS | বিসিএস |
@@ -615,7 +587,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `cow_default_animal_label` | Animal | পশু |
 | `cow_adg_kg_per_day_fmt` | %1$s kg/d | %1$s কেজি/দিন |
 
-## 9. Poultry Module (86)
+## 9. Poultry Module (79)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -630,7 +602,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `poultry_strain_label` | Strain / breed | জাত / স্ট্রেইন |
 | `poultry_initial_count_label` | Chicks placed | বাচ্চা তোলা হয়েছে |
 | `poultry_chick_cost_label` | Chick purchase cost | বাচ্চা কেনার খরচ |
-| `poultry_house_label` | Shed / house (optional) | শেড / ঘর (ঐচ্ছিক) |
 | `poultry_batches_empty_title` | No poultry batches yet | এখনও কোনো পোল্ট্রি ব্যাচ নেই |
 | `poultry_batches_empty_message` | Start a broiler, layer, or duck batch to track feed, mortality, eggs, and FCR. | খাবার, মৃত্যু, ডিম ও এফসিআর হিসাব রাখতে ব্রয়লার, লেয়ার বা হাঁসের ব্যাচ শুরু করুন। |
 | `poultry_batch_saved` | Batch started | ব্যাচ শুরু হয়েছে |
@@ -639,14 +610,13 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `poultry_livability_fmt` | %1$s%% alive | %1$s%% জীবিত |
 | `poultry_daily_log_add` | Fast daily log | দ্রুত দৈনিক হিসাব |
 | `poultry_daily_feed_kg` | Feed given (kg) | দেওয়া খাবার (কেজি) |
-| `poultry_daily_water_l` | Water (L, optional) | পানি (লিটার, ঐচ্ছিক) |
 | `poultry_daily_mortality` | Dead today | আজ মৃত |
 | `poultry_daily_culls` | Culled today | আজ বাতিল |
 | `poultry_daily_temp_c` | House temp (°C, optional) | ঘরের তাপমাত্রা (°সে, ঐচ্ছিক) |
-| `poultry_daily_duplicate_note` | Entry already exists for today. Saving will update today\'s record. | আজকের হিসাব ইতিমধ্যে আছে। সংরক্ষণ করলে আজকের হিসাব হালনাগাদ হবে। |
+| `poultry_daily_duplicate_note` | Entry already exists for today. Saving will update today's record. | আজকের হিসাব ইতিমধ্যে আছে। সংরক্ষণ করলে আজকের হিসাব হালনাগাদ হবে। |
 | `poultry_daily_saved` | Daily log saved | দৈনিক হিসাব সংরক্ষিত হয়েছে |
 | `poultry_daily_empty_title` | No daily logs yet | এখনও কোনো দৈনিক হিসাব নেই |
-| `poultry_daily_empty_message` | Log feed and mortality in under 30 seconds — yesterday\'s feed pre-fills automatically. | ৩০ সেকেন্ডের কম সময়ে খাবার ও মৃত্যুর হিসাব লিখুন — আগের দিনের খাবার স্বয়ংক্রিয়ভাবে ভরা থাকে। |
+| `poultry_daily_empty_message` | Log feed and mortality in under 30 seconds — yesterday's feed pre-fills automatically. | ৩০ সেকেন্ডের কম সময়ে খাবার ও মৃত্যুর হিসাব লিখুন — আগের দিনের খাবার স্বয়ংক্রিয়ভাবে ভরা থাকে। |
 | `poultry_sample_weigh_add` | Sample weigh | নমুনা ওজন |
 | `poultry_weigh_mode_bulk` | Bulk sample | একসাথে ওজন |
 | `poultry_weigh_mode_individual` | Individual birds | আলাদা মুরগি |
@@ -654,8 +624,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `poultry_sample_total_kg` | Sample weight (kg) | নমুনার মোট ওজন (কেজি) |
 | `poultry_individual_weights_hint` | Comma-separated weights in grams (e.g. 190, 195, 185, 200) | গ্রামে কমা দিয়ে ওজন লিখুন (যেমন ১৯০, ১৯৫, ১৮৫, ২০০) |
 | `poultry_avg_weight_g` | Avg weight | গড় ওজন |
-| `poultry_uniformity_pct` | Uniformity | সমতা |
-| `poultry_cv_pct` | CV | সিভি |
 | `poultry_fcr_label` | FCR | এফসিআর |
 | `poultry_epef_label` | EPEF | ইপিইএফ |
 | `poultry_weigh_saved` | Sample weighing saved | নমুনা ওজন সংরক্ষিত হয়েছে |
@@ -677,14 +645,12 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `poultry_growth_chart_title` | Bird weight vs standard curve | মুরগির ওজন বনাম আদর্শ মান |
 | `poultry_growth_chart_insight` | Target dashed line shows editable %1$s breed standard. | ড্যাশ রেখা %1$s জাতের সম্পাদনাযোগ্য আদর্শ ওজন দেখায়। |
 | `poultry_close_batch` | Close batch | ব্যাচ বন্ধ করুন |
-| `poultry_close_batch_confirm` | Close batch %1$s and lock its final closing report? | %1$s ব্যাচটি বন্ধ করে চূড়ান্ত রিপোর্ট তৈরি করবেন? |
 | `poultry_closing_report` | Closing report | সমাপনী রিপোর্ট |
 | `poultry_cost_per_bird` | Cost / bird | খরচ / মুরগি |
 | `poultry_cost_per_kg` | Cost / kg live | খরচ / কেজি |
 | `poultry_standard_target_fmt` | Std target: %1$s | আদর্শ লক্ষ্য: %1$s |
 | `poultry_batch_closed_badge` | Closed on %1$s | সমাপ্ত হয়েছে %1$s |
 | `poultry_standard_curves_title` | Breed standards comparison | জাতের আদর্শ মান তুলনা |
-| `poultry_type_sonali` | Sonali / Cock | সোনালী / কক |
 | `poultry_health_vaccine` | Vaccine | টিকা |
 | `poultry_health_medicine` | Medicine | ওষুধ |
 | `poultry_health_biosecurity` | Biosecurity | জীবাণু সুরক্ষা |
@@ -692,7 +658,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `poultry_sample_birds_fmt` | %1$s birds · %2$s | %1$sটি মুরগি · %2$s |
 | `poultry_unif_short` | Unif %1$s | সমতা %1$s |
 | `poultry_fcr_short` | FCR %1$s | এফসিআর %1$s |
-| `poultry_epef_short` | EPEF %1$s | ইপিইএফ %1$s |
 | `poultry_eggs_summary_fmt` | Good %1$s · Cracked %2$s · Broken %3$s | ভালো %1$s · ফাটা %2$s · ভাঙা %3$s |
 | `poultry_eggs_total_count_fmt` | %1$s eggs | %1$sটি ডিম |
 | `poultry_trays_count_fmt` | %1$s trays | %1$s ট্রে |
@@ -706,7 +671,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `poultry_unit_trays` | trays | ট্রে |
 | `poultry_insights_vs_fmt` | %1$s vs %2$s · EPEF %3$s | %1$s বনাম %2$s · ইপিইএফ %3$s |
 
-## 10. Fish Module (98)
+## 10. Fish Module (93)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -715,7 +680,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `fish_pond_name_label` | Pond name | পুকুরের নাম |
 | `fish_area_label` | Water area | জলাশয়ের আয়তন |
 | `fish_depth_label` | Avg depth (m) | গড় গভীরতা (মিটার) |
-| `fish_water_source_label` | Water source | পানির উৎস |
 | `fish_pond_saved` | Pond saved | পুকুর সংরক্ষিত হয়েছে |
 | `fish_cycle_code_label` | Cycle code | চক্র কোড |
 | `fish_cycle_prep_done` | Pond preparation completed (dried, limed, screen net) | পুকুর প্রস্তুতি সম্পন্ন (শুকানো, চুন ও জাল দেওয়া) |
@@ -730,9 +694,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `fish_water_test_add` | Add water test | পানি পরীক্ষা লিখুন |
 | `fish_water_do` | Dissolved O₂ (mg/L) | দ্রবীভূত অক্সিজেন (mg/L) |
 | `fish_water_ph` | pH | পিএইচ (pH) |
-| `fish_water_temp` | Water temp (°C) | পানির তাপমাত্রা (°সে) |
 | `fish_water_ammonia` | Ammonia NH₃ (mg/L) | অ্যামোনিয়া NH₃ (mg/L) |
-| `fish_water_nitrite` | Nitrite (mg/L, optional) | নাইট্রাইট (mg/L, ঐচ্ছিক) |
 | `fish_water_saved` | Water test recorded | পানির মান সংরক্ষিত হয়েছে |
 | `fish_water_alert_title` | Water quality out of safe range | পানির মান নিরাপদ সীমার বাইরে |
 | `fish_water_guidance` | General guidance: check aerators/paddle wheels, pause feeding during severe low DO, or run partial water exchange. Contact a local fishery officer if distress continues. | সাধারণ নির্দেশনা: এয়ারেটর বা প্যাডল হুইল পরীক্ষা করুন, অক্সিজেন খুব কম হলে খাবার বন্ধ রাখুন বা আংশিক পানি পরিবর্তন করুন। সমস্যা থাকলে মৎস্য কর্মকর্তার পরামর্শ নিন। |
@@ -756,8 +718,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `fish_harvest_saved` | Harvest recorded | মাছ ধরার হিসাব সংরক্ষিত হয়েছে |
 | `fish_kpi_biomass` | Est. biomass | আনুমানিক বায়োমাস |
 | `fish_kpi_survival` | Survival | টিকে থাকার হার |
-| `fish_kpi_sgr` | SGR %/d | দৈনিক বৃদ্ধি % |
-| `fish_kpi_feed_pct` | % of biomass | বায়োমাসের % |
 | `fish_water_due_chip` | Water alert | পানি সতর্কতা |
 | `species_rohu` | Rohu | রুই |
 | `species_catla` | Catla | কাতলা |
@@ -809,7 +769,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `fish_cat_treatment` | Pond treatment | পুকুরের পরিচর্যা |
 | `fish_cat_harvest` | Fish harvest | মাছ বিক্রি |
 
-## 11. Crop Module (120)
+## 11. Crop Module (118)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -819,7 +779,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `crop_area_label` | Plot area | জমির পরিমাণ |
 | `crop_soil_type_label` | Soil type (optional) | মাটির ধরন (ঐচ্ছিক) |
 | `crop_irrigation_source_label` | Irrigation source (optional) | সেচের উৎস (ঐচ্ছিক) |
-| `crop_ownership_label` | Ownership | মালিকানা |
 | `crop_own_label` | Own | নিজস্ব |
 | `crop_leased_label` | Leased | বর্গা / লিজ |
 | `crop_lease_cost_label` | Season lease rent | মৌসুমি লিজ খরচ |
@@ -830,7 +789,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `crop_seed_qty_label` | Seed qty (kg) | বীজের পরিমাণ (কেজি) |
 | `crop_seed_cost_label` | Seed cost | বীজের খরচ |
 | `crop_cycle_saved` | Crop cycle started | ফসল মৌসুম শুরু হয়েছে |
-| `crop_stage_label` | Growth stage | ফসলের ধাপ |
 | `crop_stage_germination` | Germination | অঙ্কুরোদগম |
 | `crop_stage_vegetative` | Vegetative | বাড়ন্ত পর্যায় |
 | `crop_stage_flowering` | Flowering | ফুল আসা |
@@ -934,15 +892,12 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `crop_default_season_fmt` | Season %1$s | মৌসুম %1$s |
 | `crop_severity_out_of_five` | %1$s/%2$s | %1$s/%2$s |
 
-## 12. Reports & Exports (74)
+## 12. Reports & Exports (70)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
 | `reports_title` | Reports & exports | রিপোর্ট ও এক্সপোর্ট |
-| `reports_template_label` | Report template | রিপোর্টের ধরন |
-| `reports_project_label` | Project | প্রকল্প |
 | `reports_all_projects` | All farm | পুরো খামার |
-| `reports_period_label` | Period | সময়কাল |
 | `reports_tpl_pnl` | Project P&L | প্রকল্পের লাভ-লোকসান |
 | `reports_tpl_animal` | Animal growth sheet | পশুর বৃদ্ধি তালিকা |
 | `reports_tpl_batch` | Batch closing report | ব্যাচ সমাপনী রিপোর্ট |
@@ -952,7 +907,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `reports_export_pdf` | Export PDF | পিডিএফ এক্সপোর্ট |
 | `reports_export_csv` | Export CSV (Excel) | এক্সেল (CSV) এক্সপোর্ট |
 | `reports_share` | Share file | ফাইল শেয়ার করুন |
-| `reports_preview_title` | Report preview | রিপোর্ট প্রিভিউ |
 | `reports_empty_rows` | No matching records for the selected project and period. | নির্বাচিত প্রকল্প ও সময়ের মধ্যে কোনো তথ্য নেই। |
 | `reports_exported_fmt` | Exported %1$s | %1$s এক্সপোর্ট হয়েছে |
 | `reports_title_pnl_fmt` | Project P&L · %1$s | প্রকল্পের লাভ-লোকসান · %1$s |
@@ -1013,11 +967,10 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `reports_method_scale` | Scale | স্কেল |
 | `reports_method_tape` | Tape | ফিতা |
 
-## 13. Backup, Drive, App Updates & Notifications (117)
+## 13. Backup, Drive, App Updates & Notifications (114)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
-| `drive_backup_pending` | Google Drive backup & restore arrives in Phase 10. | গুগল ড্রাইভ ব্যাকআপ ও পুনরুদ্ধার পরবর্তী ধাপে আসবে। |
 | `notif_channel_reminders_name` | Farm reminders | খামারের রিমাইন্ডার |
 | `notif_channel_reminders_desc` | Vaccinations, weighings, water tests, withdrawals, and tasks | টিকা, ওজন, পানি পরীক্ষা, বিরতি ও কাজের স্মারক |
 | `notif_channel_backup_name` | Backup alerts | ব্যাকআপ সতর্কতা |
@@ -1088,7 +1041,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `notif_phi_body_fmt` | Safe crop harvest date: %1$s | ফসল তোলার নিরাপদ তারিখ: %1$s |
 | `notif_low_stock_title_fmt` | Low stock: %1$s | মজুদ কমে গেছে: %1$s |
 | `notif_low_stock_body_fmt` | Only %1$s %2$s left | মাত্র %1$s %2$s বাকি আছে |
-| `notif_due_tasks_body` | Tap to view today\'s checklist and alerts | আজকের কাজের তালিকা ও সতর্কতা দেখতে ট্যাপ করুন |
+| `notif_due_tasks_body` | Tap to view today's checklist and alerts | আজকের কাজের তালিকা ও সতর্কতা দেখতে ট্যাপ করুন |
 | `notif_channel_updates_name` | App updates | অ্যাপ আপডেট |
 | `notif_channel_updates_desc` | Notifies when a new FarmBook update is published on GitHub | GitHub-এ নতুন ফার্মবুক আপডেট এলে জানানো হয় |
 | `update_notif_title_fmt` | FarmBook v%1$s available | ফার্মবুক v%1$s আপডেট এসেছে |
@@ -1107,7 +1060,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `update_install_available_cta` | View update v%1$s | আপডেট v%1$s দেখুন |
 | `update_sheet_title_fmt` | Update available · v%1$s | নতুন আপডেট পাওয়া গেছে · v%1$s |
 | `update_sheet_subtitle_fmt` | Current: v%1$s · New: v%2$s | বর্তমান: v%1$s · নতুন: v%2$s |
-| `update_whats_new_label` | What\'s new | নতুন কী আছে |
+| `update_whats_new_label` | What's new | নতুন কী আছে |
 | `update_default_changelog` | New improvements and fixes published on GitHub. | GitHub-এ নতুন উন্নতি ও সমাধান প্রকাশ করা হয়েছে। |
 | `update_size_fmt` | Download size: %1$s | ফাইলের আকার: %1$s |
 | `update_download_install_cta` | Download & install | ডাউনলোড ও ইনস্টল করুন |
@@ -1119,11 +1072,9 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `update_downloading_bytes_fmt` | %1$s / %2$s | %1$s / %2$s |
 | `update_ready_title` | Ready to install | ইনস্টলের জন্য প্রস্তুত |
 | `update_ready_step` | Verified SHA-256 package. Opening Android installer… | যাচাইকৃত প্যাকেজ প্রস্তুত। ইনস্টলার খোলা হচ্ছে… |
-| `update_install_now_cta` | Install now | এখনই ইনস্টল করুন |
 | `update_perm_title` | Allow app updates | অ্যাপ আপডেট ইনস্টলের অনুমতি দিন |
 | `update_perm_body` | Android needs permission to install updates downloaded directly from GitHub for FarmBook. | GitHub থেকে সরাসরি ডাউনলোড করা আপডেট ইনস্টল করতে অ্যান্ড্রয়েডের অনুমতি প্রয়োজন। |
 | `update_perm_benefit` | SHA-256 verified before install · works on any network. | ইনস্টলের আগে SHA-256 যাচাই হয় · যেকোনো নেটওয়ার্কে কাজ করে। |
-| `update_perm_allow_cta` | Open settings | সেটিংস খুলুন |
 | `update_err_no_network` | No active internet connection. | কোনো সক্রিয় ইন্টারনেট সংযোগ নেই। |
 | `update_err_rate_limited` | GitHub rate limit reached. Try again later. | GitHub অনুরোধের সীমা পূর্ণ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন। |
 | `update_err_unreachable` | Could not reach GitHub Releases. Try again later. | GitHub Releases-এর সাথে সংযোগ করা যায়নি। পরে আবার চেষ্টা করুন। |
@@ -1135,7 +1086,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `update_err_install` | Could not open Android package installer. | অ্যান্ড্রয়েড ইনস্টলার খোলা যায়নি। |
 | `update_up_to_date_snackbar` | FarmBook v%1$s is up to date | ফার্মবুক v%1$s সর্বশেষ সংস্করণেই আছে |
 
-## 13b. Care Routines, Vaccines, Medicines, Feeding & Crop Sprays (91)
+## 13b. Care Routines, Vaccines, Medicines, Feeding & Crop Sprays (88)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -1146,8 +1097,6 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `routine_notif_due_title_fmt` | Care routine due: %1$s | রুটিনের সময় হয়েছে: %1$s |
 | `routine_advisor_short_fmt` | Advisor: %1$s | পরামর্শদাতা: %1$s |
 | `routine_screen_title` | Vaccines, medicine & feed routines | টিকা, ঔষধ ও খাবারের রুটিন |
-| `routine_more_subtitle_due_fmt` | %1$s active · %2$s due now | %1$sটি চালু · %2$sটি এখনই বাকি |
-| `routine_more_subtitle_fmt` | %1$s active schedules | %1$sটি সক্রিয় রুটিন |
 | `routine_add_cta` | Add routine | নতুন রুটিন যোগ করুন |
 | `routine_edit_title` | Edit care routine | রুটিন সম্পাদনা করুন |
 | `routine_save_cta` | Save routine | রুটিন সংরক্ষণ করুন |
@@ -1158,7 +1107,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `routine_filter_all` | All sectors | সব খাত |
 | `routine_cat_vaccine` | Vaccine | ভ্যাকসিন / টিকা |
 | `routine_cat_medicine` | Medicine | ঔষধ |
-| `routine_cat_vet_rx` | Doctor\'s Rx | ডাক্তারের পরামর্শ / ঔষধ |
+| `routine_cat_vet_rx` | Doctor's Rx | ডাক্তারের পরামর্শ / ঔষধ |
 | `routine_cat_deworming` | Deworming | কৃমিনাশক |
 | `routine_cat_feeding` | Time-to-time feeding | সময়মতো খাবার |
 | `routine_cat_crop_med` | Crop medicine / spray | কৃষি ঔষধ / স্প্রে |
@@ -1169,13 +1118,12 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `routine_unit_months` | Months | মাস |
 | `routine_due_now_heading` | Due now | এখনই দেওয়ার সময় |
 | `routine_upcoming_heading` | Scheduled routines | নির্ধারিত রুটিনসমূহ |
-| `routine_presets_heading` | Quick templates (tap to customize) | দ্রুত নমুনা (ট্যাপ করে সময় ঠিক করুন) |
 | `routine_mark_done_cta` | Done | দিয়েছি |
 | `routine_snooze_cta` | Snooze | পরে |
 | `routine_snooze_1h` | Remind in 1 hour | ১ ঘণ্টা পরে মনে করান |
 | `routine_snooze_tomorrow` | Remind tomorrow morning | আগামীকাল সকালে মনে করান |
 | `routine_manage_cta` | Manage in projects | প্রকল্পে পরিচালনা করুন |
-| `routine_today_card_title` | Today\'s feeding, vaccine & spray alerts | আজকের খাবার, টিকা ও স্প্রের রুটিন |
+| `routine_today_card_title` | Today's feeding, vaccine & spray alerts | আজকের খাবার, টিকা ও স্প্রের রুটিন |
 | `routine_today_empty` | No due routines right now. Set feeding times, cow/poultry vaccines, or crop sprays. | এখন কোনো রুটিন বাকি নেই। খাবার, গরু-মুরগির ভ্যাকসিন বা ফসলের ঔষধের রুটিন সেট করুন। |
 | `routine_empty_title` | No routines added yet | এখনো কোনো রুটিন যোগ করা হয়নি |
 | `routine_empty_message` | Set cow & poultry vaccines, doctor-prescribed medicines, daily feeding times, or crop sprays with exact alerts. | গরু ও মুরগির ভ্যাকসিন, ডাক্তারের ঔষধ, সময়মতো খাবার এবং ফসলের ঔষধের রুটিন যোগ করুন ও সময়মতো নোটিফিকেশন পান। |
@@ -1333,24 +1281,19 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `cow_filter_status_fmt` | Status: %1$s | অবস্থা: %1$s |
 | `cow_select_status_title` | Filter by status | অবস্থা অনুযায়ী ফিল্টার |
 
-## 13g. Simplified 5-Tab Hubs & Compact Filter Bars (9)
+## 13g. Simplified 5-Tab Hubs & Compact Filter Bars (40)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
-| `project_tab_cow_daily` | Milk &amp; Feed | দুধ ও খাবার |
-| `project_tab_poultry_daily` | Daily &amp; Eggs | দৈনিক ও ডিম |
-| `project_tab_fish_daily` | Water &amp; Growth | পানি ও বৃদ্ধি |
-| `project_tab_crop_daily` | Work &amp; Harvest | কাজ ও ফসল |
-| `project_tab_money_insights` | Money &amp; Insights | হিসাব ও বিশ্লেষণ |
+| `project_tab_cow_daily` | Milk & Feed | দুধ ও খাবার |
+| `project_tab_poultry_daily` | Daily & Eggs | দৈনিক ও ডিম |
+| `project_tab_fish_daily` | Water & Growth | পানি ও বৃদ্ধি |
+| `project_tab_crop_daily` | Work & Harvest | কাজ ও ফসল |
+| `project_tab_money_insights` | Money & Insights | হিসাব ও বিশ্লেষণ |
 | `reports_filter_template_fmt` | Report: %1$s | রিপোর্ট: %1$s |
 | `reports_select_template_title` | Select report type | রিপোর্টের ধরন বাছাই |
 | `labour_filter_date_fmt` | Date: %1$s | তারিখ: %1$s |
 | `labour_select_date_title` | Select attendance date | হাজিরার তারিখ বাছাই |
-
-### 13h. Decision Analytics (Accrual P&L, Burn Rate, Net Position & Unit/Cycle Comparisons) (31)
-
-| Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
-|---|---|---|
 | `pnl_accrual_adjustment_title` | Accrual profit adjustment | প্রকৃত সমন্বিত লাভ |
 | `pnl_unpaid_accrued_wages_fmt` | Unpaid wages (%1$s workers) | বকেয়া মজুরি (%1$s জন শ্রমিক) |
 | `pnl_adjusted_true_profit` | True adjusted profit | সমন্বিত নিট লাভ |
@@ -1383,7 +1326,7 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `fish_harvested_label` | Harvested | আহরিত মাছ |
 | `fish_survival_delta_fmt` | Survival %1$s | বেঁচে থাকা %1$s |
 
-## 14. Common Actions, Units & Validation (34)
+## 14. Common Actions, Units & Validation (33)
 
 | Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|
@@ -1420,19 +1363,34 @@ Generated from `app/src/main/res/values/strings.xml` and `app/src/main/res/value
 | `unit_egg_tray` | Tray | ট্রে |
 | `unit_feed_kg` | Kilogram (kg) | কেজি |
 | `unit_feed_bag` | Feed bag | বস্তা |
-| `unit_milk_litre` | Litre | লিটার |
 
-## 15. Plurals (5)
+## 13h. Hardening, Accessibility & Full P&L Exports (17)
+
+| Key | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
+|---|---|---|
+| `onboarding_starter_subtitle_release` | Your farm projects are ready. Start recording daily logs, stock, and income anytime. | আপনার খামারের প্রকল্পগুলো প্রস্তুত। যেকোনো সময় দৈনিক হিসাব, মজুদ ও আয়-ব্যয় লেখা শুরু করুন। |
+| `settings_pin_wrong` | Incorrect PIN. Try again. | ভুল পিন। আবার চেষ্টা করুন। |
+| `kpi_live_birds` | Live birds | জীবিত মুরগি |
+| `kpi_livability` | Livability | বেঁচে থাকার হার |
+| `kpi_biomass` | Biomass | মোট ওজন |
+| `kpi_survival` | Survival | বেঁচে থাকার হার |
+| `kpi_total_area` | Total area | মোট জমি |
+| `kpi_avg_adg` | Avg ADG | গড় দৈনিক বৃদ্ধি |
+| `backup_passphrase_auto_skip` | Auto cloud backup skipped because passphrase protection is enabled. Export encrypted backups manually. | পাসওয়ার্ড সুরক্ষা চালু থাকায় স্বয়ংক্রিয় ক্লাউড ব্যাকআপ বাদ দেওয়া হয়েছে। ম্যানুয়ালি এনক্রিপ্টেড ব্যাকআপ নিন। |
+| `reports_sum_stock_fmt` | Unsold stock value: %1$s | অবিক্রীত মজুদের মূল্য: %1$s |
+| `reports_sum_unpaid_wages_fmt` | Unpaid worker wages: %1$s | বকেয়া শ্রমিক মজুরি: %1$s |
+| `reports_sum_true_profit_fmt` | True adjusted profit: %1$s | প্রকৃত সমন্বিত লাভ: %1$s |
+| `reports_sum_dues_fmt` | Receivables / Payables: %1$s / %2$s | পাওনা / দেনা: %1$s / %2$s |
+| `cow_filter_mode_fmt` | Type: %1$s | ধরন: %1$s |
+| `cow_select_mode_title` | Filter by animal type | পশুর ধরন বাছাই |
+| `cow_sort_fmt` | Sort: %1$s | ক্রমানুসার: %1$s |
+| `cow_select_sort_title` | Sort animals by | তালিকা সাজান |
+
+## 15. Plurals (2)
 
 | Key | Quantity | English (`values/strings.xml`) | Bangla (`values-bn/strings.xml`) |
 |---|---|---|---|
 | `plural_tasks_due_today` | `one` | %1$s farm task due today | আজ %1$sটি খামারের কাজ বাকি |
 | `plural_tasks_due_today` | `other` | %1$s farm tasks due today | আজ %1$sটি খামারের কাজ বাকি |
-| `plural_animals_overdue` | `one` | %1$s animal overdue for weighing | %1$sটি পশুর ওজন মাপার সময় পার হয়েছে |
-| `plural_animals_overdue` | `other` | %1$s animals overdue for weighing | %1$sটি পশুর ওজন মাপার সময় পার হয়েছে |
 | `plural_records_count` | `one` | %1$s record | %1$sটি রেকর্ড |
 | `plural_records_count` | `other` | %1$s records | %1$sটি রেকর্ড |
-| `plural_days_ago` | `one` | %1$s day ago | %1$s দিন আগে |
-| `plural_days_ago` | `other` | %1$s days ago | %1$s দিন আগে |
-| `plural_eggs_count` | `one` | %1$s egg | %1$sটি ডিম |
-| `plural_eggs_count` | `other` | %1$s eggs | %1$sটি ডিম |

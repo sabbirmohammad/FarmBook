@@ -30,6 +30,8 @@ class ProjectModuleRegistryTest {
             assertEquals(type, mod.type)
             assertEquals(5, mod.tabs.size)
             assertEquals(4, mod.kpis.size)
+            assertEquals(4, mod.kpis.map { it.labelRes }.distinct().size)
+            assertEquals(4, mod.kpis.map { it.key }.distinct().size)
             assertTrue(mod.quickActions.isNotEmpty())
         }
     }

@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,8 +60,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -71,6 +76,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.common.locale.AppLocaleHelper
 import com.farmbook.app.core.designsystem.component.DesignGalleryScreen
 import com.farmbook.app.core.designsystem.component.FarmSnackbarHost
@@ -87,6 +93,7 @@ import com.farmbook.app.data.worker.FarmNotificationHelper
 import com.farmbook.app.data.worker.WorkScheduler
 import com.farmbook.app.domain.formulas.ReminderTarget
 import com.farmbook.app.domain.repository.ThemeMode
+import com.farmbook.app.domain.repository.UserPreferences
 import com.farmbook.app.feature.backup.BackupRoute
 import com.farmbook.app.feature.cow.AnimalDetailRoute
 import com.farmbook.app.feature.crop.PlotDetailRoute
@@ -118,75 +125,120 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         captureDeepLink(intent)
         setContent {
-            val mainViewModel: MainViewModel = hiltViewModel()
-            val appState by mainViewModel.uiState.collectAsStateWithLifecycle()
-            var pinUnlocked by rememberSaveable { mutableStateOf(false) }
+            FarmBookRootHost(
+                deepLink = deepLinkIntentState.value,
+                onConsumedDeepLink = { deepLinkIntentState.value = null },
+                onRelockAllowed = { !isChangingConfigurations }
+            )
+        }
+    }
 
-            val darkTheme = when (appState.preferences.themeMode) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+    @Composable
+    private fun FarmBookRootHost(
+        deepLink: Pair<String?, String?>?,
+        onConsumedDeepLink: () -> Unit,
+        onRelockAllowed: () -> Boolean
+    ) {
+        val mainViewModel: MainViewModel = hiltViewModel()
+        val appState by mainViewModel.uiState.collectAsStateWithLifecycle()
+        var pinInitialized by rememberSaveable { mutableStateOf(false) }
+        var pinUnlocked by rememberSaveable { mutableStateOf(false) }
+
+        LaunchedEffect(appState.isReady) {
+            if (appState.isReady && !pinInitialized) {
+                pinInitialized = true
+                pinUnlocked = !appState.preferences.appLockEnabled
             }
+        }
 
-            LaunchedEffect(appState.isReady, appState.preferences.notificationsEnabled) {
-                if (appState.isReady) {
-                    WorkScheduler.syncReminderSchedule(applicationContext, appState.preferences.notificationsEnabled)
+        PinRelockObserver(
+            appLockEnabled = appState.preferences.appLockEnabled,
+            onRelockAllowed = onRelockAllowed,
+            onRelock = { pinUnlocked = false }
+        )
+        SyncPreferenceSideEffects(isReady = appState.isReady, preferences = appState.preferences)
+
+        val darkTheme = when (appState.preferences.themeMode) {
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+        }
+        val isBangla = AppLocaleHelper.isBanglaConfiguration(LocalConfiguration.current)
+        val formatConfig = appState.preferences.toFormatConfig(isBangla)
+
+        FarmBookTheme(
+            darkTheme = darkTheme,
+            highSunMode = appState.preferences.highSunMode,
+            dynamicColor = appState.preferences.dynamicColor,
+            isBangla = isBangla,
+            formatConfig = formatConfig
+        ) {
+            when {
+                !appState.isReady -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(FarmTheme.colors.bg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = FarmTheme.colors.brand)
                 }
-            }
-            LaunchedEffect(
-                appState.isReady,
-                appState.preferences.appUpdate.autoCheckEnabled,
-                appState.preferences.appUpdate.anyNetworkEnabled
-            ) {
-                if (appState.isReady) {
-                    WorkScheduler.syncAppUpdateSchedule(
-                        applicationContext,
-                        appState.preferences.appUpdate.autoCheckEnabled,
-                        appState.preferences.appUpdate.anyNetworkEnabled
+
+                appState.preferences.appLockEnabled &&
+                    !pinUnlocked &&
+                    !appState.preferences.appLockPinHash.isNullOrBlank() -> {
+                    PinUnlockScreen(
+                        expectedHash = appState.preferences.appLockPinHash.orEmpty(),
+                        onUnlocked = { pinUnlocked = true }
                     )
                 }
+
+                else -> FarmBookShell(
+                    onboardingDone = appState.preferences.onboardingCompleted,
+                    autoCheckUpdates = appState.preferences.appUpdate.autoCheckEnabled,
+                    deepLink = deepLink,
+                    onConsumedDeepLink = onConsumedDeepLink
+                )
             }
-            LaunchedEffect(appState.isReady, appState.preferences.languageMode) {
-                if (appState.isReady) {
-                    AppLocaleHelper.applyLanguageMode(appState.preferences.languageMode)
+        }
+    }
+
+    @Composable
+    private fun PinRelockObserver(appLockEnabled: Boolean, onRelockAllowed: () -> Boolean, onRelock: () -> Unit) {
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner, appLockEnabled) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP && appLockEnabled && onRelockAllowed()) {
+                    onRelock()
                 }
             }
-            val isBangla = AppLocaleHelper.isBanglaConfiguration(LocalConfiguration.current)
-            val formatConfig = appState.preferences.toFormatConfig(isBangla)
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+    }
 
-            FarmBookTheme(
-                darkTheme = darkTheme,
-                highSunMode = appState.preferences.highSunMode,
-                dynamicColor = appState.preferences.dynamicColor,
-                isBangla = isBangla,
-                formatConfig = formatConfig
-            ) {
-                when {
-                    !appState.isReady -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(FarmTheme.colors.bg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = FarmTheme.colors.brand)
-                    }
-
-                    appState.preferences.appLockEnabled &&
-                        !pinUnlocked &&
-                        !appState.preferences.appLockPinHash.isNullOrBlank() -> {
-                        PinUnlockScreen(
-                            expectedHash = appState.preferences.appLockPinHash.orEmpty(),
-                            onUnlocked = { pinUnlocked = true }
-                        )
-                    }
-
-                    else -> FarmBookShell(
-                        onboardingDone = appState.preferences.onboardingCompleted,
-                        autoCheckUpdates = appState.preferences.appUpdate.autoCheckEnabled,
-                        deepLink = deepLinkIntentState.value,
-                        onConsumedDeepLink = { deepLinkIntentState.value = null }
-                    )
-                }
+    @Composable
+    private fun SyncPreferenceSideEffects(isReady: Boolean, preferences: UserPreferences) {
+        LaunchedEffect(isReady, preferences.notificationsEnabled) {
+            if (isReady) {
+                WorkScheduler.syncReminderSchedule(applicationContext, preferences.notificationsEnabled)
+            }
+        }
+        LaunchedEffect(
+            isReady,
+            preferences.appUpdate.autoCheckEnabled,
+            preferences.appUpdate.anyNetworkEnabled
+        ) {
+            if (isReady) {
+                WorkScheduler.syncAppUpdateSchedule(
+                    applicationContext,
+                    preferences.appUpdate.autoCheckEnabled,
+                    preferences.appUpdate.anyNetworkEnabled
+                )
+            }
+        }
+        LaunchedEffect(isReady, preferences.languageMode) {
+            if (isReady) {
+                AppLocaleHelper.applyLanguageMode(preferences.languageMode)
             }
         }
     }
@@ -218,11 +270,16 @@ private fun PinUnlockScreen(expectedHash: String, onUnlocked: () -> Unit) {
         Text(stringResource(R.string.app_name), style = FarmTheme.typography.heroNumber)
         OutlinedTextField(
             value = pin,
-            onValueChange = {
-                pin = it.filter(Char::isDigit).take(8)
+            onValueChange = { raw ->
+                pin = AppFormatter.normalizeDigits(raw).filter(Char::isDigit).take(8)
                 wrongPin = false
             },
             label = { Text(stringResource(R.string.settings_pin_hint)) },
+            supportingText = if (wrongPin) {
+                { Text(stringResource(R.string.settings_pin_wrong), color = FarmTheme.colors.loss) }
+            } else {
+                null
+            },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             visualTransformation = PasswordVisualTransformation(),
             isError = wrongPin,
@@ -233,7 +290,7 @@ private fun PinUnlockScreen(expectedHash: String, onUnlocked: () -> Unit) {
             text = stringResource(R.string.action_apply),
             enabled = pin.length >= 4,
             onClick = {
-                if (FarmbookCrypto.hashPin(pin) == expectedHash) {
+                if (FarmbookCrypto.verifyPin(pin, expectedHash)) {
                     onUnlocked()
                 } else {
                     wrongPin = true
@@ -519,8 +576,8 @@ private fun FarmBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BottomTabItem(
@@ -596,6 +653,14 @@ private fun BottomTabItem(
         verticalArrangement = Arrangement.Center
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Text(text = label, style = FarmTheme.typography.caption, color = tint, maxLines = 1)
+        Text(
+            text = label,
+            style = FarmTheme.typography.caption,
+            color = tint,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp)
+        )
     }
 }

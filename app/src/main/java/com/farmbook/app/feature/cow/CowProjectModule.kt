@@ -37,7 +37,7 @@ class CowProjectModule @Inject constructor() : ProjectModule {
     override val kpis: List<KpiDefinition> = listOf(
         KpiDefinition("animals", R.string.unit_animal),
         KpiDefinition("milk_today", R.string.project_tab_milk),
-        KpiDefinition("avg_adg", R.string.project_tab_growth),
+        KpiDefinition("avg_adg", R.string.kpi_avg_adg),
         KpiDefinition("profit", R.string.today_net_profit_label)
     )
 

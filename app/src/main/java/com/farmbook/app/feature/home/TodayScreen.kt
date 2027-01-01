@@ -23,7 +23,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -242,7 +243,11 @@ fun TodayScreen(
                 alerts = state.alerts,
                 onAlertClick = { alert ->
                     val projId = alert.projectId ?: return@AlertsSection
-                    val tabKey = if (alert.kind == TodayAlertKind.LOW_STOCK) "stock" else "overview"
+                    val tabKey = when (alert.kind) {
+                        TodayAlertKind.LOW_STOCK -> "stock"
+                        TodayAlertKind.OVERDUE_WEIGHING -> "herd"
+                        TodayAlertKind.MILK_WITHDRAWAL -> "health"
+                    }
                     onProjectTabClick(projId, tabKey)
                 },
                 modifier = Modifier.padding(horizontal = FarmTheme.spacing.screenPadding)
@@ -272,12 +277,12 @@ private fun TodayHeader(farmName: String, dateLabel: String) {
             ),
         verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        val stackHeader = LocalDensity.current.fontScale >= 1.3f
+        if (stackHeader) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
+            ) {
                 Text(
                     text = farmName,
                     style = FarmTheme.typography.screenTitle,
@@ -290,8 +295,30 @@ private fun TodayHeader(farmName: String, dateLabel: String) {
                         color = FarmTheme.colors.inkMuted
                     )
                 }
+                OfflineChip()
             }
-            OfflineChip()
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = farmName,
+                        style = FarmTheme.typography.screenTitle,
+                        color = FarmTheme.colors.ink
+                    )
+                    if (dateLabel.isNotBlank()) {
+                        Text(
+                            text = dateLabel,
+                            style = FarmTheme.typography.label,
+                            color = FarmTheme.colors.inkMuted
+                        )
+                    }
+                }
+                OfflineChip()
+            }
         }
     }
 }
@@ -425,23 +452,25 @@ private fun ChecklistActionRow(label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .sizeIn(minHeight = FarmTheme.spacing.minTouchTarget)
+            .clip(FarmTheme.shapes.chip)
+            .clickable(onClick = onClick)
+            .padding(horizontal = FarmTheme.spacing.xs, vertical = FarmTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
     ) {
-        IconButton(
-            onClick = onClick,
-            modifier = Modifier.sizeIn(
-                minWidth = FarmTheme.spacing.minTouchTarget,
-                minHeight = FarmTheme.spacing.minTouchTarget
-            )
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.CheckCircleOutline,
-                contentDescription = null,
-                tint = FarmTheme.colors.brand
-            )
-        }
-        Text(text = label, style = FarmTheme.typography.body, color = FarmTheme.colors.ink)
+        Icon(
+            imageVector = Icons.Rounded.AddCircleOutline,
+            contentDescription = null,
+            tint = FarmTheme.colors.brand,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = label,
+            style = FarmTheme.typography.body,
+            color = FarmTheme.colors.ink,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 

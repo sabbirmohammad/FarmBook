@@ -31,6 +31,15 @@ class BackupWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val prefs = preferencesRepository.preferences.first()
+        if (prefs.backup.passphraseEnabled) {
+            preferencesRepository.recordBackupOutcome(
+                atMillis = System.currentTimeMillis(),
+                sizeBytes = 0L,
+                status = applicationContext.getString(R.string.backup_passphrase_auto_skip),
+                resetFailures = false
+            )
+            return Result.success()
+        }
         val backupDir = File(applicationContext.filesDir, "backups").apply { mkdirs() }
         val file = File(backupDir, "auto_${System.currentTimeMillis()}.farmbook")
         val exported = archiveManager.exportArchive(

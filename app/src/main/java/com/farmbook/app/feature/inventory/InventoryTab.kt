@@ -5,19 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,18 +26,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.farmbook.app.R
 import com.farmbook.app.core.common.format.AppFormatter
 import com.farmbook.app.core.common.format.FormatConfig
 import com.farmbook.app.core.common.format.filterDecimalInput
-import com.farmbook.app.core.designsystem.component.EmptyState
 import com.farmbook.app.core.designsystem.component.FarmCard
 import com.farmbook.app.core.designsystem.component.FarmSheet
 import com.farmbook.app.core.designsystem.component.FarmSheetDetent
-import com.farmbook.app.core.designsystem.component.FarmSnackbarTone
-import com.farmbook.app.core.designsystem.component.LocalFarmSnackbar
 import com.farmbook.app.core.designsystem.component.SecondaryButton
 import com.farmbook.app.core.designsystem.theme.FarmTheme
 import com.farmbook.app.domain.model.InventoryBalance
@@ -52,102 +41,6 @@ import com.farmbook.app.domain.model.InventoryItem
 import com.farmbook.app.domain.model.Project
 import com.farmbook.app.domain.model.StockReason
 import com.farmbook.app.feature.common.labelRes
-
-@Composable
-fun InventoryTabRoute(viewModel: InventoryViewModel = hiltViewModel()) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val cfg = FarmTheme.formatConfig
-    val snackbar = LocalFarmSnackbar.current
-    val savedMsg = stringResource(R.string.inv_saved_msg)
-
-    InventoryTabContent(
-        state = state,
-        cfg = cfg,
-        onAddItem = viewModel::addItem,
-        onRecordMovement = { item, projectId, qty, unitCost, reason ->
-            viewModel.recordMovement(item, projectId, qty, unitCost, reason, cfg)
-            snackbar?.show(savedMsg, FarmSnackbarTone.SUCCESS)
-        }
-    )
-}
-
-@Composable
-fun InventoryTabContent(
-    state: InventoryUiState,
-    cfg: FormatConfig = FarmTheme.formatConfig,
-    onAddItem: (String, InventoryCategory, String, String) -> Unit,
-    onRecordMovement: (InventoryItem, String?, String, String, StockReason) -> Unit
-) {
-    var showAddItem by remember { mutableStateOf(false) }
-    var movementTarget by remember { mutableStateOf<Pair<InventoryItem, StockReason>?>(null) }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = FarmTheme.spacing.screenPadding,
-            end = FarmTheme.spacing.screenPadding,
-            top = FarmTheme.spacing.sm,
-            bottom = 96.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.sm)
-    ) {
-        item(key = "add_item_btn") {
-            SecondaryButton(
-                text = stringResource(R.string.inv_add_item),
-                onClick = { showAddItem = true },
-                leadingIcon = Icons.Rounded.Add,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        if (state.balances.isEmpty()) {
-            item(key = "empty") {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    EmptyState(
-                        title = stringResource(R.string.inv_empty_title),
-                        message = stringResource(R.string.inv_empty_message),
-                        ctaText = stringResource(R.string.inv_add_item),
-                        onCtaClick = { showAddItem = true }
-                    )
-                }
-            }
-        } else {
-            items(state.balances, key = { it.item.id }) { bal ->
-                InventoryItemCard(
-                    balance = bal,
-                    cfg = cfg,
-                    onAddStock = { movementTarget = bal.item to StockReason.PURCHASE },
-                    onUseStock = { movementTarget = bal.item to StockReason.USAGE }
-                )
-            }
-        }
-    }
-
-    if (showAddItem) {
-        AddInventoryItemSheet(
-            cfg = cfg,
-            onDismiss = { showAddItem = false },
-            onSave = { name, cat, unit, min ->
-                onAddItem(name, cat, unit, min)
-                showAddItem = false
-            }
-        )
-    }
-
-    movementTarget?.let { (item, reason) ->
-        StockMovementSheet(
-            item = item,
-            reason = reason,
-            projects = state.projects,
-            cfg = cfg,
-            onDismiss = { movementTarget = null },
-            onSave = { projId, qty, cost ->
-                onRecordMovement(item, projId, qty, cost, reason)
-                movementTarget = null
-            }
-        )
-    }
-}
 
 @Composable
 fun InventoryItemCard(balance: InventoryBalance, cfg: FormatConfig, onAddStock: () -> Unit, onUseStock: () -> Unit) {

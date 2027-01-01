@@ -13,6 +13,8 @@ import com.farmbook.app.core.common.units.AreaUnit
 import com.farmbook.app.core.designsystem.component.ChartPeriod
 import com.farmbook.app.data.reports.FarmReportExporter
 import com.farmbook.app.domain.formulas.CropFormulas
+import com.farmbook.app.domain.formulas.FinanceAnalyticsFormulas
+import com.farmbook.app.domain.formulas.FinanceEngineFormulas
 import com.farmbook.app.domain.formulas.FishFormulas
 import com.farmbook.app.domain.formulas.PoultryFormulas
 import com.farmbook.app.domain.formulas.ReportBuilder
@@ -266,6 +268,10 @@ class ReportsViewModel @Inject constructor(
             sumExpense = { appContext.getString(R.string.reports_sum_expense_fmt, it) },
             sumLabour = { appContext.getString(R.string.reports_sum_labour_fmt, it) },
             sumNetProfit = { appContext.getString(R.string.reports_sum_net_profit_fmt, it) },
+            sumStockValue = { appContext.getString(R.string.reports_sum_stock_fmt, it) },
+            sumUnpaidWages = { appContext.getString(R.string.reports_sum_unpaid_wages_fmt, it) },
+            sumTrueAdjustedProfit = { appContext.getString(R.string.reports_sum_true_profit_fmt, it) },
+            sumDues = { rec, pay -> appContext.getString(R.string.reports_sum_dues_fmt, rec, pay) },
             sumAnimals = { appContext.getString(R.string.reports_sum_animals_fmt, it) },
             sumBatches = { appContext.getString(R.string.reports_sum_batches_fmt, it) },
             sumPonds = { appContext.getString(R.string.reports_sum_ponds_fmt, it) },
@@ -313,12 +319,36 @@ class ReportsViewModel @Inject constructor(
         cfg: FormatConfig,
         labels: ReportLabels
     ): ReportDocument {
-        val entries = if (project == null) {
+        val allScopedEntries = if (project == null) {
             financeRepository.observeAllEntries().first()
         } else {
             financeRepository.observeProjectEntries(projId).first()
-        }.filter { !it.date.isBefore(from) && !it.date.isAfter(today) }
-        return ReportBuilder.buildProjectPnlReport(projName, periodLabel, entries, cfg, labels)
+        }
+        val entries = allScopedEntries.filter { !it.date.isBefore(from) && !it.date.isAfter(today) }
+        val stockValueMinor = labourInventoryRepository.observeInventoryBalances().first()
+            .filter { project == null || it.item.projectId == projId }
+            .sumOf { it.stockValueMinor }
+        val wageAccruals = FinanceAnalyticsFormulas.computeWageAccruals(
+            workers = labourInventoryRepository.observeAllWorkers().first(),
+            attendance = labourInventoryRepository.observeAllAttendance().first(),
+            payments = labourInventoryRepository.observeAllWagePayments().first(),
+            scopedProjectId = project?.id
+        )
+        val dueTotals = FinanceEngineFormulas.computeDueSummary(
+            entries = allScopedEntries,
+            unnamedPartyLabel = appContext.getString(R.string.money_due_unnamed_party)
+        )
+        return ReportBuilder.buildProjectPnlReport(
+            projectName = projName,
+            periodLabel = periodLabel,
+            entries = entries,
+            formatConfig = cfg,
+            labels = labels,
+            stockOnHandValueMinor = stockValueMinor,
+            unpaidWagesMinor = wageAccruals.totalUnpaidDueMinor,
+            receivablesMinor = dueTotals.totalReceivableMinor,
+            payablesMinor = dueTotals.totalPayableMinor
+        )
     }
 
     @Suppress("LongParameterList")

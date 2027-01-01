@@ -200,4 +200,41 @@ class ReportBuilderTest {
         assertTrue(doc.rows.first()[4].contains("২,৫০০"))
         assertTrue(doc.summaryLines.first().contains("৳"))
     }
+
+    @Test
+    fun `project pnl report includes unsold stock value unpaid wages true profit and dues when provided`() {
+        val doc = ReportBuilder.buildProjectPnlReport(
+            projectName = "Mixed Farm",
+            periodLabel = "Last 30 days",
+            entries = listOf(
+                LedgerEntry(
+                    projectId = "p1",
+                    kind = LedgerKind.INCOME,
+                    category = "Milk",
+                    amountMinor = 100_000L,
+                    date = today
+                ),
+                LedgerEntry(
+                    projectId = "p1",
+                    kind = LedgerKind.EXPENSE,
+                    category = "Feed",
+                    amountMinor = 40_000L,
+                    date = today
+                )
+            ),
+            stockOnHandValueMinor = 50_000L,
+            unpaidWagesMinor = 15_000L,
+            receivablesMinor = 20_000L,
+            payablesMinor = 10_000L
+        )
+        assertEquals(8, doc.summaryLines.size)
+        assertTrue(doc.summaryLines.any { it.contains("Unsold stock value") && it.contains("500") })
+        assertTrue(doc.summaryLines.any { it.contains("Unpaid worker wages") && it.contains("150") })
+        assertTrue(doc.summaryLines.any { it.contains("True adjusted profit") && it.contains("950") })
+        assertTrue(
+            doc.summaryLines.any {
+                it.contains("Receivables / Payables") && it.contains("200") && it.contains("100")
+            }
+        )
+    }
 }

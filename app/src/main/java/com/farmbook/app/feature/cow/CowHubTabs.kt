@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.farmbook.app.R
@@ -127,10 +128,18 @@ private fun LazyListScope.cowHerdItems(state: CowHubUiState, actions: CowHubActi
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private enum class HerdPickerSheet { MODE, SORT, STATUS }
+
 @Composable
 private fun HerdControlsCard(state: CowHubUiState, actions: CowHubActions) {
-    var showStatusPicker by remember { mutableStateOf(false) }
+    var activeSheet by remember { mutableStateOf<HerdPickerSheet?>(null) }
+    val modeLabel = state.modeFilter?.let { stringResource(it.labelRes()) }
+        ?: stringResource(R.string.cow_filter_all)
+    val sortLabel = when (state.sortOption) {
+        HerdSortOption.TAG -> stringResource(R.string.cow_sort_tag)
+        HerdSortOption.ADG -> stringResource(R.string.cow_sort_adg)
+        HerdSortOption.LAST_WEIGHED -> stringResource(R.string.cow_sort_last_weighed)
+    }
     val statusLabel = state.statusFilter?.let { stringResource(it.labelRes()) }
         ?: stringResource(R.string.cow_filter_all)
 
@@ -156,74 +165,93 @@ private fun HerdControlsCard(state: CowHubUiState, actions: CowHubActions) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("cow_herd_filter_pills"),
+            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs)
         ) {
-            FilterChip(
-                selected = state.modeFilter == null,
-                onClick = { actions.onUpdateFilters(state.searchQuery, null, state.sortOption) },
-                label = { Text(stringResource(R.string.cow_filter_all)) }
-            )
-            AnimalMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = state.modeFilter == mode,
-                    onClick = { actions.onUpdateFilters(state.searchQuery, mode, state.sortOption) },
-                    label = { Text(stringResource(mode.labelRes())) }
+            item(key = "mode_pill") {
+                FilterDropdownPill(
+                    label = stringResource(R.string.cow_filter_mode_fmt, modeLabel),
+                    active = state.modeFilter != null,
+                    onClick = { activeSheet = HerdPickerSheet.MODE }
+                )
+            }
+            item(key = "sort_pill") {
+                FilterDropdownPill(
+                    label = stringResource(R.string.cow_sort_fmt, sortLabel),
+                    active = state.sortOption != HerdSortOption.TAG,
+                    onClick = { activeSheet = HerdPickerSheet.SORT }
+                )
+            }
+            item(key = "status_pill") {
+                FilterDropdownPill(
+                    label = stringResource(R.string.cow_filter_status_fmt, statusLabel),
+                    active = state.statusFilter != AnimalStatus.ACTIVE,
+                    onClick = { activeSheet = HerdPickerSheet.STATUS }
                 )
             }
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(FarmTheme.spacing.xxs)
-        ) {
-            HerdSortChip(
-                selected = state.sortOption == HerdSortOption.TAG,
-                label = stringResource(R.string.cow_sort_tag),
-                onClick = { actions.onUpdateFilters(state.searchQuery, state.modeFilter, HerdSortOption.TAG) }
-            )
-            HerdSortChip(
-                selected = state.sortOption == HerdSortOption.ADG,
-                label = stringResource(R.string.cow_sort_adg),
-                onClick = { actions.onUpdateFilters(state.searchQuery, state.modeFilter, HerdSortOption.ADG) }
-            )
-            HerdSortChip(
-                selected = state.sortOption == HerdSortOption.LAST_WEIGHED,
-                label = stringResource(R.string.cow_sort_last_weighed),
-                onClick = {
-                    actions.onUpdateFilters(state.searchQuery, state.modeFilter, HerdSortOption.LAST_WEIGHED)
-                }
-            )
-            FilterDropdownPill(
-                label = stringResource(R.string.cow_filter_status_fmt, statusLabel),
-                active = state.statusFilter != AnimalStatus.ACTIVE,
-                onClick = { showStatusPicker = true }
-            )
-        }
     }
 
-    if (showStatusPicker) {
-        val options = listOf(
-            ChoiceOption<AnimalStatus?>(value = null, title = stringResource(R.string.cow_filter_all))
-        ) + AnimalStatus.entries.map { st ->
-            ChoiceOption<AnimalStatus?>(value = st, title = stringResource(st.labelRes()))
+    when (activeSheet) {
+        HerdPickerSheet.MODE -> {
+            val options = listOf(
+                ChoiceOption<AnimalMode?>(value = null, title = stringResource(R.string.cow_filter_all))
+            ) + AnimalMode.entries.map { mode ->
+                ChoiceOption<AnimalMode?>(value = mode, title = stringResource(mode.labelRes()))
+            }
+            ChoiceSheet(
+                title = stringResource(R.string.cow_select_mode_title),
+                options = options,
+                selectedValue = state.modeFilter,
+                onSelect = { picked ->
+                    actions.onUpdateFilters(state.searchQuery, picked, state.sortOption)
+                    activeSheet = null
+                },
+                onDismiss = { activeSheet = null }
+            )
         }
-        ChoiceSheet(
-            title = stringResource(R.string.cow_select_status_title),
-            options = options,
-            selectedValue = state.statusFilter,
-            onSelect = { picked ->
-                actions.onUpdateStatusFilter(picked)
-                showStatusPicker = false
-            },
-            onDismiss = { showStatusPicker = false }
-        )
-    }
-}
 
-@Composable
-private fun HerdSortChip(selected: Boolean, label: String, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(label) })
+        HerdPickerSheet.SORT -> {
+            val options = listOf(
+                ChoiceOption(HerdSortOption.TAG, stringResource(R.string.cow_sort_tag)),
+                ChoiceOption(HerdSortOption.ADG, stringResource(R.string.cow_sort_adg)),
+                ChoiceOption(HerdSortOption.LAST_WEIGHED, stringResource(R.string.cow_sort_last_weighed))
+            )
+            ChoiceSheet(
+                title = stringResource(R.string.cow_select_sort_title),
+                options = options,
+                selectedValue = state.sortOption,
+                onSelect = { picked ->
+                    actions.onUpdateFilters(state.searchQuery, state.modeFilter, picked)
+                    activeSheet = null
+                },
+                onDismiss = { activeSheet = null }
+            )
+        }
+
+        HerdPickerSheet.STATUS -> {
+            val options = listOf(
+                ChoiceOption<AnimalStatus?>(value = null, title = stringResource(R.string.cow_filter_all))
+            ) + AnimalStatus.entries.map { st ->
+                ChoiceOption<AnimalStatus?>(value = st, title = stringResource(st.labelRes()))
+            }
+            ChoiceSheet(
+                title = stringResource(R.string.cow_select_status_title),
+                options = options,
+                selectedValue = state.statusFilter,
+                onSelect = { picked ->
+                    actions.onUpdateStatusFilter(picked)
+                    activeSheet = null
+                },
+                onDismiss = { activeSheet = null }
+            )
+        }
+
+        null -> Unit
+    }
 }
 
 @Composable

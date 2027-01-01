@@ -74,6 +74,14 @@ class ProjectScopedHubAndMigrationTest {
             composeRule.onAllNodesWithText("Herd").fetchSemanticsNodes().isNotEmpty()
         }
 
+        // Herd tab shows single-line filter pills opening ChoiceSheets instead of 4-row chip walls
+        composeRule.onNodeWithTag("cow_herd_filter_pills").assertIsDisplayed()
+        composeRule.onNodeWithText("Type: All").performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            composeRule.onAllNodesWithText("Filter by animal type").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("All").onLast().performClick()
+
         // Project-scoped Stock tab allows adding project-specific stock
         composeRule.onNodeWithText("Stock").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 3_000) {

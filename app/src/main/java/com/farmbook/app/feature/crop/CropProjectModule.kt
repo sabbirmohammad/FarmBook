@@ -34,8 +34,8 @@ class CropProjectModule @Inject constructor() : ProjectModule {
     )
 
     override val kpis: List<KpiDefinition> = listOf(
-        KpiDefinition("plots", R.string.unit_plot),
-        KpiDefinition("area", R.string.onboarding_area_unit_label),
+        KpiDefinition("plots", R.string.project_tab_plots),
+        KpiDefinition("area", R.string.kpi_total_area),
         KpiDefinition("cost", R.string.today_cost_label),
         KpiDefinition("margin", R.string.today_net_profit_label)
     )
